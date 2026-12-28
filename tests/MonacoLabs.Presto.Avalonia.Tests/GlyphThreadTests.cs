@@ -212,6 +212,8 @@ public sealed class GlyphThreadTests : CompositorTestBase
     [InlineData("speed")]
     [InlineData("complete")]
     [InlineData("replay")]
+    [InlineData("turn and restart")]
+    [InlineData("complete and seek back")]
     [InlineData("revert")]
     [InlineData("cancel")]
     public void PlaybackControlDrawsAsOnTheUIThread(string control)
@@ -230,27 +232,25 @@ public sealed class GlyphThreadTests : CompositorTestBase
                     animation.Resume();
                     break;
                 case ("seek", 4) or ("seek while paused", 10):
-                    animation.UIThread?.Seek(200);
-                    animation.Compositor?.Seek(200);
+                    animation.Seek(200);
                     break;
-                case ("reverse", 12) or ("reverse and back", 12) or ("reverse a loop", 12):
-                    animation.UIThread?.Reverse();
-                    animation.Compositor?.Reverse();
+                case ("reverse", 12) or ("turn and restart", 12) or ("reverse and back", 12) or ("reverse a loop", 12):
+                    animation.Reverse();
                     break;
                 case ("reverse and back", 18):
                     animation.Play();
                     break;
                 case ("speed", 6):
-                    animation.UIThread?.Speed = 2;
-                    animation.Compositor?.Speed = 2;
+                    animation.Speed = 2;
                     break;
                 case ("complete", 6):
-                    animation.UIThread?.Complete();
-                    animation.Compositor?.Complete();
+                    animation.Complete();
                     break;
-                case ("replay", 26):
-                    animation.UIThread?.Restart();
-                    animation.Compositor?.Restart();
+                case ("replay", 26) or ("turn and restart", 16):
+                    animation.Restart();
+                    break;
+                case ("complete and seek back", 6):
+                    animation.Complete().Seek(160).Resume();
                     break;
                 case ("revert", 14):
                     animation.Revert();
@@ -260,6 +260,27 @@ public sealed class GlyphThreadTests : CompositorTestBase
                     break;
             }
         }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread, 8)]
+    [InlineData(AnimationThread.UIThread, 32)]
+    [InlineData(AnimationThread.Compositor, 8)]
+    [InlineData(AnimationThread.Compositor, 32)]
+    public void ARestartedStaggerStartsEachPieceAfterItsDelayAgain(AnimationThread thread, int at)
+    {
+        var text = ShowGlyphs("OF");
+        var animation = PrestoAvalonia.Animate(text.Glyphs, Mix("Y:40") with { Delay = Presto.Stagger(96) }, thread);
+        Run(at);
+
+        animation.Restart();
+
+        Run(4);
+        Assert.Equal((8, 0d), (YOf(text.Glyphs[0]), YOf(text.Glyphs[1])), (a, b) => Math.Abs(a.Item1 - b.Item1) <= 2 && a.Item2 == b.Item2);
+        Run(8);
+        Assert.Equal(12, YOf(text.Glyphs[0]) - YOf(text.Glyphs[1]), .1);
+        Settle(() => animation.Completed);
+        Assert.Equal([40, 40], text.Glyphs.Select(YOf));
     }
 
     [AvaloniaFact]
@@ -378,6 +399,20 @@ public sealed class GlyphThreadTests : CompositorTestBase
         Presto.Remove(text.Glyphs);
         Assert.False(wave.Running);
         Assert.False(wave.Completed);
+    }
+
+    [AvaloniaFact]
+    public void PiecesPlayASpringThatWouldKeepItsSpeedFromRest()
+    {
+        var glyphs = ShowGlyphs().Glyphs;
+        var spring = new Spring(stiffness: 120, damping: 12);
+        PrestoAvalonia.Animate(glyphs, Mix("X:40"), AnimationThread.Compositor);
+        Run(8);
+
+        var next = PrestoAvalonia.Animate(glyphs, new AnimationParams { ["X"] = 0, Ease = spring, PreserveVelocity = true }, AnimationThread.PreferCompositor);
+
+        Assert.True(next.OnCompositor);
+        Assert.Equal(spring.SettlingDuration, next.Compositor!.Clock!.Duration);
     }
 
     [AvaloniaFact]

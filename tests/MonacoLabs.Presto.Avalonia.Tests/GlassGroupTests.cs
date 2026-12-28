@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Shaders;
 
@@ -110,7 +111,7 @@ public sealed class GlassGroupTests : CompositorTestBase
             foreach (var panels in new[] { plain, fading })
             {
                 var program = GlassProgram.GroupOf(panels);
-                Assert.True(program.IsCompiled);
+                Assert.True(ShaderSupport.CanDraw(program));
                 Assert.Equal(program.Uniforms.Sum(uniform => uniform.Components), GlassProgram.UniformsOf(panels, new Size(100, 100), 32, 1).Length);
                 Assert.Same(program, GlassProgram.GroupOf(panels));
             }
@@ -391,6 +392,24 @@ public sealed class GlassGroupTests : CompositorTestBase
         Assert.All(row[20..31], pixel => AssertNear(Colors.White, pixel));
         Assert.All(row[31..91], pixel => AssertNear(Color.FromRgb(255, 191, 191), pixel, 3));
         AssertNear(Colors.White, row[91]);
+    }
+
+    [AvaloniaFact]
+    public void AnUncompiledProgramGivesEachPanelItsFrostedPanel()
+    {
+        const string Lime = "uniform shader content; half4 main(float2 p) { return half4(0, 1, 0, 1); }";
+
+        AssertNear(Colors.Lime, Draw(ShaderProgram.Shader(Lime)));
+        AssertNear(Colors.Red, Draw(ShaderProgramTests.WithoutTheNativeLibrary(() => ShaderProgram.Shader(Lime))));
+
+        static Color Draw(ShaderProgram program)
+        {
+            var bounds = new Rect(0, 0, 40, 40);
+            var bitmap = new RenderTargetBitmap(new PixelSize(40, 40));
+            using (var context = bitmap.CreateDrawingContext())
+                context.Custom(new GlassGroupDrawOperation(bounds, program, [], 0, [(bounds, Matrix.Identity, 1, 0, Colors.Red)]));
+            return Row(ShowInWindow(new Image { Source = bitmap }), 100)[50];
+        }
     }
 
     [AvaloniaFact]

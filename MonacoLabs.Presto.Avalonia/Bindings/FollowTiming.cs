@@ -10,15 +10,13 @@ internal static class FollowTiming
 
     /// <summary>The timing in force, from <see cref="FollowParams.WhenReduced"/> when <paramref name="reduced"/> is set.</summary>
     /// <exception cref="ArgumentException">Two timing sources are given.</exception>
-    /// <exception cref="FormatException"><see cref="FollowParams.Spring"/> names no spring.</exception>
     /// <exception cref="NotSupportedException">A builder's duration is not a number.</exception>
     public static AnimatableProperty Resolve(FollowParams p, bool reduced)
     {
         var conflict =
-            p.Builder != null && (p.Duration != null || p.Ease != null || p.Spring != null || p.Bounce != null) ? "Builder gives the duration and ease, so Duration, Ease, Spring and Bounce cannot be set with it." :
-            p.Spring != null && (p.Bounce != null || p.Duration != null || p.Ease != null) ? "Spring gives the whole spring, so Bounce, Duration and Ease cannot be set with it." :
+            p.Builder != null && (p.Duration != null || p.Ease != null || p.Bounce != null) ? "Builder gives the duration and ease, so Duration, Ease and Bounce cannot be set with it." :
             p.Bounce != null && p.Ease != null ? "Bounce builds a spring, so Ease cannot be set with it." :
-            p.Ease?.Raw is Spring && p.Duration != null ? "A spring ease sets its own duration; give Bounce and Duration, or Spring=\"bounce,duration\", instead." :
+            p.Ease?.Raw is Spring && p.Duration != null ? "A spring ease sets its own duration; give Bounce and Duration instead." :
             null;
         if (conflict != null)
             throw new ArgumentException(conflict, nameof(p));
@@ -27,8 +25,6 @@ internal static class FollowTiming
             return From(p.WhenReduced!);
         if (p.Builder is { } builder)
             return From(builder);
-        if (p.Spring is { } spring)
-            return Of(ParseSpring(spring), null);
         if (p.Bounce is { } bounce)
             return Of(new Spring(bounce: bounce, duration: p.Duration ?? BounceDuration * Globals.TimeScale), null);
         if (p.Duration != null || p.Ease != null)
@@ -38,7 +34,7 @@ internal static class FollowTiming
         return Of(Springs.Gentle, null);
     }
 
-    /// <summary>A <see cref="Springs"/> preset name, or <c>"bounce,duration"</c>, as <see cref="FollowParams.Spring"/> takes it.</summary>
+    /// <summary>A <see cref="Springs"/> preset name, or <c>"bounce,duration"</c>, as <see cref="FollowExtension.Spring"/> takes it.</summary>
     /// <exception cref="FormatException"><paramref name="text"/> names no spring.</exception>
     public static Spring ParseSpring(string text)
     {

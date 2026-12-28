@@ -702,19 +702,19 @@ public static class PropertyBuilderExtensions
     /// <summary>Animates the image invert filter through the keyframes <paramref name="keyframes"/> adds.</summary>
     public static T Invert<T>(this T builder, Action<TweenKeyframesBuilder> keyframes) where T : PropertyBuilder<T> => builder.Property(PrestoImageBase.InvertProperty, keyframes);
 
-    /// <summary>Animates the image tint filter (<see cref="PrestoImageBase.Tint"/>) to <paramref name="to"/>.</summary>
+    /// <summary>Animates the strength of the image tint (<see cref="PrestoImageBase.Tint"/>) to <paramref name="to"/>. A <c>Glass</c>'s <c>Tint</c> is a color: use <c>Property(…)</c>.</summary>
     public static T Tint<T>(this T builder, TweenValue to) where T : PropertyBuilder<T> => builder.Property(PrestoImageBase.TintProperty, to);
 
-    /// <summary>Animates the image tint filter with its own tween settings.</summary>
+    /// <summary>Animates the strength of the image tint (<see cref="PrestoImageBase.Tint"/>) with its own tween settings. A <c>Glass</c>'s <c>Tint</c> is a color: use <c>Property(…)</c>.</summary>
     public static T Tint<T>(this T builder, TweenValue? to = null, TweenValue? from = null, TweenValue? duration = null,
         TweenValue? delay = null, EaseValue? ease = null, Composition? composition = null,
         Func<double, double>? modifier = null) where T : PropertyBuilder<T> =>
         builder.Property(PrestoImageBase.TintProperty, to, from, duration, delay, ease, composition, modifier);
 
-    /// <summary>Animates the image tint filter to a value computed per target.</summary>
+    /// <summary>Animates the strength of the image tint (<see cref="PrestoImageBase.Tint"/>) to a value computed per target. A <c>Glass</c>'s <c>Tint</c> is a color: use <c>Property(…)</c>.</summary>
     public static T Tint<T>(this T builder, FunctionValue to) where T : PropertyBuilder<T> => builder.Property(PrestoImageBase.TintProperty, to);
 
-    /// <summary>Animates the image tint filter through the keyframes <paramref name="keyframes"/> adds.</summary>
+    /// <summary>Animates the strength of the image tint (<see cref="PrestoImageBase.Tint"/>) through the keyframes <paramref name="keyframes"/> adds. A <c>Glass</c>'s <c>Tint</c> is a color: use <c>Property(…)</c>.</summary>
     public static T Tint<T>(this T builder, Action<TweenKeyframesBuilder> keyframes) where T : PropertyBuilder<T> => builder.Property(PrestoImageBase.TintProperty, keyframes);
 
     /// <summary>Animates the image tint color (<see cref="PrestoImageBase.TintColor"/>) to <paramref name="to"/>.</summary>

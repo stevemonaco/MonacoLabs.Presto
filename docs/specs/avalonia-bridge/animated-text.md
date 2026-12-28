@@ -9,6 +9,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/Controls/AnimatedText.cs
   - MonacoLabs.Presto.Avalonia/Text/GlyphPiece.cs
   - MonacoLabs.Presto.Avalonia/Text/GlyphCutter.cs
+  - MonacoLabs.Presto.Avalonia/Text/ShapedRuns.cs
   - MonacoLabs.Presto.Avalonia/Text/GlyphVisualHandler.cs
   - MonacoLabs.Presto.Avalonia/Text/GlyphPlayback.cs
   - MonacoLabs.Presto.Avalonia/Compositor/GlyphTracks.cs
@@ -157,8 +158,8 @@ depends:
 - A skew or `Foreground` change written by the UI thread, the control's own included, is drawn one compositor frame after it, and so trails the composed members written with it by a frame. Played on the render thread they are in step from their second frame on.
 - `X` and `Y` are one composition property, as the three scales, the three rotations and the two skews are, so an animation that is forced onto the compositor and takes over one of them leaves the others standing where they were.
 - A piece that has moved to the UI thread stays there until its animation ends, is replaced or starts over new pieces, a loop included.
-- On the render thread each piece loops by itself, and `Seek` and `Restart` put every piece at the same time of its own run, which drops the stagger, as for visuals (BRIDGE-THREAD). On the UI thread a staggered loop repeats as a whole.
-- After a `Seek` or `Restart` has dropped the stagger, new pieces have it again.
+- On the render thread each piece loops by itself, and `Seek` puts every piece at the same time of its own run, which drops the stagger, as for visuals (BRIDGE-THREAD), until a `Restart`. On the UI thread a staggered loop repeats as a whole.
+- After a `Seek` has dropped the stagger, new pieces have it again.
 - The skew of a word or line is applied inside its glyphs' own transforms, so a glyph that also moves or turns on its own does so unskewed, where a control inside a skewed one would not.
 - A snapshot shows the members as the UI thread holds them when it is taken, cropped to the control's bounds as any control's is.
 - Writes to pieces the control has replaced change nothing.
@@ -251,6 +252,6 @@ depends:
 ## Open items
 
 - A loop does not return to the render thread once nothing on the UI thread combines with it any more, as a control's does (BRIDGE-THREAD-088), so an idle wave moves there glyph by glyph as the pointer passes.
-- No embedded test font covers a right-to-left script. Right-to-left flow is tested on Latin text, whose punctuation and spaces do form right-to-left runs; shaped right-to-left clusters (Arabic joining, Hebrew marks) are untested.
+- Joined right-to-left scripts such as Arabic are untested: the embedded test font covers Hebrew, whose letters and points are drawn at rest as a `TextBlock` draws them.
 - A transform of the `Foreground` brush changed in place (the `Angle` of a `RotateTransform` it keeps) is not followed until something else about the brush changes; a `TextBlock` follows it.
 - An inherited `Foreground` that plays on the compositor jumps from the first color to the last (BRIDGE-ANIMATEDTEXT-039); a `TextBlock` shows it playing. A control shown first while one plays draws nothing until it ends.

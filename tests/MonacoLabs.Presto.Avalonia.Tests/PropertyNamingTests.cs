@@ -88,6 +88,19 @@ public class PropertyNamingTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void AStaggerReadsItsOrderFromATypedProperty()
+    {
+        Border[] borders = [new(), new(), new()];
+        for (var i = 0; i < borders.Length; i++)
+            Grid.SetRow(borders[i], 2 - i);
+
+        Presto.Animate(borders, new() { ["X"] = Presto.Stagger(10, new() { UseProperty = PrestoKeys.Of(Grid.RowProperty) }), Duration = 100 });
+        Frames.Advance(200);
+
+        Assert.Equal([20d, 10d, 0d], borders.Select(border => PrestoAvalonia.Get(border, "X")));
+    }
+
+    [AvaloniaFact]
     public void TransformShorthandsKeepTheirOwnName()
     {
         var border = new Border();

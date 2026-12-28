@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
@@ -138,6 +139,10 @@ public class Sheet : Control, IGestureMember, IHideExit
     private bool _popupCloses;
     // A close of the flyout went ahead, so the Closings a Popover.Close adds are no new dismissals.
     private bool _closing;
+    // From DetentIndex reaching 0 until Closed is raised for it, or the sheet opens again.
+    private bool _owesClosed;
+    // Closed waits for the dispatcher's next turn, as a handler that removes or reopens the sheet would break what runs now.
+    private bool _holdsClosed;
 
     static Sheet()
     {
@@ -169,6 +174,9 @@ public class Sheet : Control, IGestureMember, IHideExit
         PointerCaptureLost += HandleCaptureLost;
         SetEdgeClasses();
     }
+
+    /// <summary>Raised once per close, however it was closed, when the sheet has gone off screen or, with a first detent above 0, come to rest on it.</summary>
+    public event EventHandler? Closed;
 
     /// <summary>Raised when the user asks to dismiss the sheet, before it closes; canceling it keeps the sheet open.</summary>
     public event EventHandler<DismissingEventArgs>? Dismissing;
@@ -274,6 +282,19 @@ public class Sheet : Control, IGestureMember, IHideExit
 
     private bool Anchored => Presentation == SheetPresentation.Anchored && Anchor is { IsEffectivelyVisible: true } anchor && TopLevel.GetTopLevel(anchor) is not null;
 
+    // Open, and not in the flyout or on its way there: the scrim takes input and automation sees the sheet.
+    private bool OpenAtEdge
+    {
+        get => _scrim.IsHitTestVisible;
+        set
+        {
+            _scrim.IsHitTestVisible = value;
+            OverlayPeer.Refresh(this);
+        }
+    }
+
+    private bool Peeks => _panel.IsVisible && _stops is [> 0, ..];
+
     private bool Horizontal => Edge is Edge.Left or Edge.Right;
 
     private string Axis => Horizontal ? "X" : "Y";
@@ -289,11 +310,15 @@ public class Sheet : Control, IGestureMember, IHideExit
         base.OnPropertyChanged(change);
         if (change.Property == DetentIndexProperty)
         {
+            _owesClosed = DetentIndex == 0;
             IsOpen = DetentIndex > 0;
             if (_held is not null || (IsOpen && Anchored))
                 Present();
             else if (!_settling)
                 Settle();
+            // Out of the tree there is nothing on screen, and an arrange to land the sheet may never come.
+            if (_held is null && !this.IsAttachedToVisualTree())
+                RaiseClosed();
         }
         else if (change.Property == IsOpenProperty)
         {
@@ -304,7 +329,7 @@ public class Sheet : Control, IGestureMember, IHideExit
             // A single detent coerces the index back to 0 without a change, so nothing else closes the sheet.
             if (IsOpen && DetentIndex == 0)
                 IsOpen = false;
-            _scrim.IsHitTestVisible = IsOpen && _held is null;
+            OpenAtEdge = IsOpen && _held is null;
         }
         else if (change.Property == DetentsProperty)
         {
@@ -355,11 +380,17 @@ public class Sheet : Control, IGestureMember, IHideExit
         base.OnDetachedFromVisualTree(e);
         if (_dragging)
             Drop();
-        if (_batch is not null)
-            Place();
         if (_held is not null)
             ReleaseFlyout().Hide();
+        // A hidden panel already rests at 0, and landing it would show the edge strip of a sheet whose anchor leaves with it.
+        else if (_stops.Length > 0 && _panel.IsVisible)
+            Place();
+        RaiseClosed();
     }
+
+    /// <inheritdoc/>
+    protected override AutomationPeer OnCreateAutomationPeer() => new OverlayPeer(this, _panel, () => OpenAtEdge || Peeks,
+        () => OpenAtEdge && Scrim is not null ? AutomationControlType.Window : AutomationControlType.Pane);
 
     /// <inheritdoc/>
     protected override Size MeasureOverride(Size availableSize)
@@ -381,6 +412,8 @@ public class Sheet : Control, IGestureMember, IHideExit
         var length = Horizontal ? width : height;
         var content = Horizontal ? _layers.DesiredSize.Width : _layers.DesiredSize.Height;
         var stops = Detents.Select(d => Math.Clamp(d.IsStar ? d.Value * length : d.IsAuto ? content : d.Value, 0, length)).DefaultIfEmpty(0).ToArray();
+        for (var i = 1; i < stops.Length; i++)
+            stops[i] = Math.Max(stops[i - 1], stops[i]);
         var deepest = stops[^1];
         var edge = EdgeSwipe;
         _scrim.Arrange(new Rect(finalSize));
@@ -403,7 +436,12 @@ public class Sheet : Control, IGestureMember, IHideExit
         {
             _stops = stops;
             if (!_dragging && _held is null)
+            {
+                _holdsClosed = true;
                 Place();
+                PostClosed();
+            }
+            OverlayPeer.Refresh(this);
         }
         return finalSize;
     }
@@ -438,9 +476,13 @@ public class Sheet : Control, IGestureMember, IHideExit
                 if (_dragging || _stops.Length == 0 || !animate.Animations.Values.Single().Completed)
                     return;
                 if (_batch is not null)
+                {
                     _glideEnded?.Invoke();
-                else if (_stops[Index(DetentIndex)] == 0)
+                    return;
+                }
+                if (_stops[Index(DetentIndex)] == 0)
                     Show(false);
+                RaiseClosed();
             },
         });
         // The animatable's OnUpdate can run before the property renders in a frame, so the render itself is followed.
@@ -668,6 +710,22 @@ public class Sheet : Control, IGestureMember, IHideExit
         Show(target > 0);
         ReleaseBatch();
         Animator().Set(Axis, Direction * target, 0);
+        RaiseClosed();
+    }
+
+    private void RaiseClosed()
+    {
+        if (!_owesClosed || _holdsClosed)
+            return;
+        _owesClosed = false;
+        Closed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void PostClosed()
+    {
+        _holdsClosed = false;
+        if (_owesClosed)
+            Dispatcher.UIThread.Post(RaiseClosed);
     }
 
     // Moves an open sheet into its flyout, or out of it once the flyout has closed; Avalonia cannot show a flyout mid-close.
@@ -695,7 +753,7 @@ public class Sheet : Control, IGestureMember, IHideExit
         _animate?.Set(Axis, 0, 0);
         Show(false);
         ReleaseBatch();
-        _scrim.IsHitTestVisible = false;
+        OpenAtEdge = false;
         _layers.Child = null;
         _held = Flyout ?? (_defaultFlyout ??= new Flyout());
         _held.Content = Content;
@@ -754,9 +812,11 @@ public class Sheet : Control, IGestureMember, IHideExit
     {
         var hiding = _hiding;
         ReleaseFlyout();
+        _holdsClosed = true;
         if (!hiding)
             IsOpen = false;
-        _scrim.IsHitTestVisible = IsOpen && !Anchored;
+        PostClosed();
+        OpenAtEdge = IsOpen && !Anchored;
         if (!IsOpen)
             return;
         if (Anchored)
@@ -781,7 +841,7 @@ public class Sheet : Control, IGestureMember, IHideExit
         }
         else
         {
-            _scrim.IsHitTestVisible = true;
+            OpenAtEdge = true;
             _stops = [];
             InvalidateMeasure();
         }

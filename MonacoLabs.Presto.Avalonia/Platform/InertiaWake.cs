@@ -9,7 +9,8 @@ namespace MonacoLabs.Presto.Platform;
 /// <remarks>
 /// Works around Avalonia 12.1 on Android: the dispatcher runs <c>Input</c> jobs only while the looper's queue reports idle,
 /// which on recent Android it does not while any message is queued, even a timer due later; an inertia step is such a job,
-/// so a fling stalls while any <see cref="DispatcherTimer"/> is armed. Remove once Avalonia checks pending input reliably.
+/// so a fling stalls while any <see cref="DispatcherTimer"/> is armed. <see cref="PrestoAvalonia.EnsureInitialized"/>
+/// installs this on Android only. Remove once Avalonia checks pending input reliably.
 /// </remarks>
 internal static class InertiaWake
 {
@@ -23,11 +24,12 @@ internal static class InertiaWake
     /// <summary>Whether the wake timer is running.</summary>
     internal static bool Waking => s_timer is not null;
 
-    public static void Install()
-    {
-        InputElement.ScrollGestureInertiaStartingEvent.AddClassHandler<InputElement>(static (_, e) => Start(e.Id), handledEventsToo: true);
-        InputElement.ScrollGestureEndedEvent.AddClassHandler<InputElement>(static (_, e) => End(e.Id), handledEventsToo: true);
-    }
+    /// <returns>The class handlers it added, for tests to remove.</returns>
+    public static IDisposable[] Install() =>
+    [
+        InputElement.ScrollGestureInertiaStartingEvent.AddClassHandler<InputElement>(static (_, e) => Start(e.Id), handledEventsToo: true),
+        InputElement.ScrollGestureEndedEvent.AddClassHandler<InputElement>(static (_, e) => End(e.Id), handledEventsToo: true),
+    ];
 
     private static void Start(int id)
     {

@@ -136,7 +136,7 @@ The recipe families that drive a medium rather than a transform: stroke drawing 
 ## Decisions
 
 - **Filled marks are separate geometries.** Reason: an open stroke filled draws as a solid wedge, so a filled icon needs the mark's outline. Rejected: widening an open geometry automatically in `MorphIcon`, since icon data often leaves out the closing `Z` and would be widened by mistake.
-- **`ColorSpace` and `Hue` are trailing optional parameters.** See BRIDGE-TOKENS.
+- **`ColorSpace` and `Hue` are tokens.** See BRIDGE-TOKENS.
 - **`Recolor` takes a nullable key, null meaning `Background`.** Its `property` is a `PropertyKey?` defaulting to null, and `RecolorExtension` keeps its string `Property`, which converts. Reason: a struct parameter cannot default to a string constant, and a key parameter takes `PrestoKeys.Of(...)` as well as a name.
 - **`Recolor` carries itself as its reduced form.** Reason: a recolor is the same under reduced motion because a color change is not motion, and without a reduced form `ReduceAll` snaps it, which made Tempo restate its accents. Rejected: leaving `ReduceAll` to snap recolors; an app that wants recolors snapped sets `Duration(0)` in its own reduced form.
 - **`Play` and `PlayFrames` are thin wrappers.** See BRIDGE-FRAMES.

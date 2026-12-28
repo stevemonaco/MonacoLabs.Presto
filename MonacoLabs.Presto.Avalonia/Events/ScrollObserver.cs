@@ -104,11 +104,11 @@ public sealed class ScrollObserver : IRevertible, IReleasable
                 Duration = snap.Delay ?? DefaultSnapDelay * Globals.TimeScale,
                 OnComplete = _ => StartSnap(),
             });
-            var snapEase = snap.Ease ?? Eases.OutQuad;
+            var snapEase = (snap.Ease ?? Eases.OutQuad).Resolve(this, 0, 1, out var spring);
             _snapTween = Presto.CreateTimer(new TimerParams
             {
                 Autoplay = false,
-                Duration = snap.Duration ?? DefaultSnapDuration * Globals.TimeScale,
+                Duration = spring?.SettlingDuration ?? snap.Duration ?? DefaultSnapDuration * Globals.TimeScale,
                 OnUpdate = self => WriteSnap(self.Progress == 1 ? _snapTo : Utils.Lerp(_snapFrom, _snapTo, snapEase(self.Progress))),
                 OnComplete = _ => ScrollWriter.Of(Container!.Scroller).Release(this),
             });
@@ -235,7 +235,7 @@ public sealed class ScrollObserver : IRevertible, IReleasable
             _detachWatched.DetachedFromVisualTree += HandleTargetDetached;
         }
         Repeat = _parameters.Repeat ?? true;
-        Horizontal = (_parameters.Axis ?? ScrollAxis.Vertical) == ScrollAxis.Horizontal;
+        Horizontal = (_parameters.Axis ?? Orientation.Vertical) == Orientation.Horizontal;
         _enter = _parameters.Enter ?? "end start";
         _leave = _parameters.Leave ?? "start end";
         var pin = _parameters.Pin == true ? Horizontal ? TransformShorthand.X : TransformShorthand.Y : (TransformShorthand?)null;

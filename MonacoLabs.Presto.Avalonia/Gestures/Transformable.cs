@@ -49,6 +49,11 @@ public sealed class Transformable : IRevertible, IReleasable
 
     internal Transformable(Control target, TransformableParams parameters)
     {
+        // Negated, so NaN is refused too.
+        if (!(parameters.MinScale > 0))
+            throw new ArgumentOutOfRangeException(nameof(parameters), parameters.MinScale, "MinScale must be positive.");
+        if (!(parameters.MaxScale >= parameters.MinScale))
+            throw new ArgumentOutOfRangeException(nameof(parameters), parameters.MaxScale, "MaxScale must not be below MinScale.");
         GestureOwners.Claim(target, this);
         _engine = Engine.Current;
         _engine.CurrentScope?.Register(this);
@@ -280,8 +285,8 @@ public sealed class Transformable : IRevertible, IReleasable
     private static double Angle(Vector v) => Math.Atan2(v.Y, v.X) * 180 / Math.PI;
 
     private Rect ContainerBox(Visual parent) =>
-        _parameters.Container is { } control && control.TranslatePoint(default, parent) is { } at
-            ? new Rect(at, control.Bounds.Size)
+        _parameters.Container is { } control && OverlayLayers.Between(control, parent) is { } toParent
+            ? new Rect(control.Bounds.Size).TransformToAABB(toParent)
             : new Rect(parent.Bounds.Size);
 
     private Rect PanRange(Visual parent, double scale, double rotation) => PanRange(ContainerBox(parent), scale, rotation);

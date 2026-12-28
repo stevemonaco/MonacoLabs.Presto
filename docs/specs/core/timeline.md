@@ -137,8 +137,8 @@ A `Timeline` is a timer (CORE-TIMER) whose children are animations and plain tim
 
 ### Set, Call, Label, Sync
 
-- **CORE-TIMELINE-026** — `Set` shall add a child with a `Constants.MinValue` duration and `Replace` composition, without modifying the parameters it is given.
-  - Tests: `TimelineCallbacksTests.TimelineSet`, `TimelineCallbacksTests.SetDoesNotMutateTheParametersItIsGiven`
+- **CORE-TIMELINE-026** — `Set` shall add a child with a `Constants.MinValue` duration, whatever the ease of its parameters or the timeline's defaults, and `Replace` composition, without modifying the parameters it is given.
+  - Tests: `TimelineCallbacksTests.TimelineSet`, `TimelineCallbacksTests.TimelineSetIgnoresASpring`, `TimelineCallbacksTests.SetDoesNotMutateTheParametersItIsGiven`
 - **CORE-TIMELINE-027** — The values a `Set` child writes shall be written again every time the playhead crosses its position, loops included.
   - Tests: `TimelineCallbacksTests.TimelineMixSetAndAdd`, `TimelineCallbacksTests.SetValuesUpdateOnLoop`
 - **CORE-TIMELINE-028** — `Call` shall invoke its callback with the timeline each time the playhead crosses its position, forwards or backwards.
@@ -149,6 +149,8 @@ A `Timeline` is a timer (CORE-TIMER) whose children are animations and plain tim
   - Tests: `TimelineCallbacksTests.CallWithOddFloatingPointValuesA`, `TimelineCallbacksTests.CallWithOddFloatingPointValuesB`, `TimelineCallbacksTests.CallCallbacksOnAZeroDurationTimeline`
 - **CORE-TIMELINE-031** — `Label` shall store the time its position resolves to under its name, replacing any earlier label of that name; without a position, the timeline's current end.
   - Tests: `TimelineCallbacksTests.TimelineLabelsPositions`
+- **CORE-TIMELINE-065** — `Labels` shall be a live read-only view of the stored labels, the same instance on every read, that cannot be cast to a dictionary that writes.
+  - Tests: `TimelinesTests.LabelsAreAReadOnlyView`
 - **CORE-TIMELINE-047** — `Label(name, out label, position)` shall store the label as `Label(name, position)` does and give a `TimelineLabel` with that name.
   - Tests: `TimelinesTests.LabelWithAnOutHandleStoresTheSameTimeAsLabel`
 - **CORE-TIMELINE-048** — `Label(label, position)` shall store the label under `label.Name` as `Label(name, position)` does.
@@ -170,7 +172,7 @@ A `Timeline` is a timer (CORE-TIMER) whose children are animations and plain tim
 ### Pause points
 
 - **CORE-TIMELINE-062** — When a frame the engine plays would carry the playhead across a pause point in its direction of travel, the timeline shall render at the time that puts the point's iteration time on the playhead, pause, and then invoke `onPause` with the timeline: in every iteration of a looping timeline, whichever way reversal and alternation run it, and under a `PlaybackEase`.
-  - Tests: `TimelinePlayheadTests.APlayedFrameStopsExactlyOnAPausePoint`, `TimelinePlayheadTests.PlayingBackwardsStopsOnThePointToo`, `TimelinePlayheadTests.ALoopingTimelineStopsInEveryIteration`, `TimelinePlayheadTests.UnderAPlaybackEaseAPointStopsWhereItsChildrenAre`
+  - Tests: `TimelinePlayheadTests.APlayedFrameStopsExactlyOnAPausePoint`, `TimelinePlayheadTests.PlayingBackwardsStopsOnThePointToo`, `TimelinePlayheadTests.ALoopingTimelineStopsInEveryIteration`, `TimelinePlayheadTests.UnderAPlaybackEaseAPointStopsWhereItsChildrenAre`, `TimelinePlayheadTests.UnderANegativeLoopDelayAPointStopsOnlyInTheIterationsThatReachIt`, `TimelinePlayheadTests.ACallbackThatMovesThePlayheadOnThePointsTickIsNotPaused`
 - **CORE-TIMELINE-063** — A pause point the playhead rests on shall not stop it, so `Resume`, `Play` and `Reverse` move on. Seeks, scrubs, `TweenTo` and a parent's sync shall pass through pause points.
   - Tests: `TimelinePlayheadTests.ResumingLeavesThePointItRestsOn`, `TimelinePlayheadTests.SeeksScrubsAndTweenToPassThroughPausePoints`
 - **CORE-TIMELINE-064** — `AddPause` shall resolve its position as `Call` does, at the end by default, and extend `IterationDuration` to a point past the end.
@@ -180,8 +182,8 @@ A `Timeline` is a timer (CORE-TIMER) whose children are animations and plain tim
 
 - **CORE-TIMELINE-033** — `Remove`, given a `PropertyKey` or null for every property, shall remove the targets' tweens from this timeline's children only (CORE-COMPOSITION), without notifying the adapters.
   - Tests: `TimelineCallbacksTests.RemoveNestedAnimations`, `UtilsTargetsTests.RemoveTargetsFromTimeline`
-- **CORE-TIMELINE-034** — When `Remove` unlinks children, the timeline's `IterationDuration` shall shrink to the survivors and pause points while its `Duration` stays as it was.
-  - Tests: `TimelineCallbacksTests.RemoveNestedAnimations`, `TimelinePlayheadTests.APointPastTheEndExtendsTheTimeline`
+- **CORE-TIMELINE-034** — When `Remove` unlinks children, the timeline's `Duration` shall stay as it was, and its `IterationDuration` shall shrink to the survivors and pause points, or stay too while its `IterationCount` is above 1.
+  - Tests: `TimelineCallbacksTests.RemoveNestedAnimations`, `TimelinePlayheadTests.APointPastTheEndExtendsTheTimeline`, `UtilsTargetsTests.ALoopingTimelineKeepsItsLoopsAfterRemove`
 - **CORE-TIMELINE-035** — `Stretch` shall stretch every child by the same factor and scale every label and pause point. It shall scale the offset of every child, a child of `Constants.MinValue` duration included, by that factor, even when the child's stretched duration rounds to its current one. On a timeline whose `Duration` is 0, one nothing was added to, it shall do nothing, labels included.
   - Tests: `ControlsTests.StretchATimeline`, `ControlsTests.StretchingAnEmptyTimelineDoesNothing`, `ControlsTests.StretchATimelineScalesKeyframeDelaysOfAnimationChildren`, `TimelinePlayheadTests.StretchScalesPausePoints`, `ControlsTests.StretchATimelineInSmallStepsScalesASetterChildsOffset`
 - **CORE-TIMELINE-036** — `Refresh` shall refresh every animation child (CORE-ANIMATION).
@@ -227,6 +229,8 @@ A `Timeline` is a timer (CORE-TIMER) whose children are animations and plain tim
 - A child with `ImmediateRender` false resolves its from values when it is added, unlike a root animation, which resolves them when its property is reached (CORE-ANIMATION).
 - `TweenTo` on a looping timeline lands in the first iteration, as `Seek(label)` does.
 - A pause point at 0 or at the end stops nothing beyond what the end does.
+- An iteration a negative `LoopDelay` cuts short does not stop at a pause point past the cut.
+- A callback that moves the playhead on the frame that reaches a pause point leaves the timeline playing, without that point's `onPause` (CORE-CALLBACKS-046).
 - A crossing inside one frame that returns before the frame ends, under a non-monotone `PlaybackEase`, is not seen.
 - A synced timeline's pause points do not stop it or its parent: only the engine's played frames check them.
 - `Refresh` reaches animation children only; a synced timer is driven through an animation child, so it is covered.
@@ -266,6 +270,7 @@ A `Timeline` is a timer (CORE-TIMER) whose children are animations and plain tim
 - **Child loops survive a callback unlinking a sibling.** See CORE-ENGINE.
 - **Params are init-only records with a key indexer.** See CORE-ANIMATION.
 - **Labels are handles, positions stay one type.** `TimelineLabel` is its own type with a `Name` and an implicit conversion to `TimelinePosition`; arithmetic yields a `TimelinePosition`. Reason: a handle reads as a label at call sites, can be stored and seeked to and passed as a stagger start (`Start = label.Name`), while `Add` keeps one position parameter type. Rejected: making a label a bare `TimelinePosition` (loses the name); a `CallerArgumentExpression`-named label (unreliable on `out var`).
+- **`Labels` is a read-only view.** Only `Label` adds a label and only `Stretch` moves one. Reason: a dictionary an app could write to made its type and its lack of checks a promise, and `Label` already places a label, relative positions included. The view wraps the dictionary, since a dictionary typed as an interface can be cast back.
 - **The `out` overload places and names a label in one call.** `Label(name, out label, position)` keeps the fluent chain unbroken; the declared-first `Label(TimelineLabel, position)` serves labels stored as fields. There is no implicit `string` → `TimelineLabel` conversion. Reason: it would make `Label("x", 0)` ambiguous between the two overloads.
 - **Typed positions resolve exactly as their string twins.** `label + n` is `"label+=n"`, `PreviousEnd - n` is `"<-=n"`, `End + n` is `"+=n"`, and a typed label not on the timeline throws like an unknown string label (CORE-TIMELINE-016). Successive `+`/`-` fold into one offset. Reason: one resolution rule; the `out` overload makes an unplaced label rare.
 - **`+`/`-` on a string position add to its resolved time.** `(TimelinePosition)"L" + 10` resolves the string as before, then adds the folded offset, so it equals `"L+=10"`. Reason: one rule for every anchor (resolve, then add the offset), and the string parse path stays untouched. Rejected: rewriting the string (allocates, and has no meaning for `"*=2"`).
@@ -274,7 +279,7 @@ A `Timeline` is a timer (CORE-TIMER) whose children are animations and plain tim
 - **`Set` never mutates its params.** `Timeline.Set` adds a copy with the setter's duration and `Replace` composition. Reason: upstream's `.set()` writes both into the caller's object, so reusing it for a later `.add()` quietly made that a setter too. Rejected: upstream's mutation.
 - **`Seek(TimelineLabel)` seeks to the label's raw time and throws for an unknown label.** It is `Seek(Labels[label.Name], muteCallbacks)` returning the timeline, and a label not on the timeline throws `KeyNotFoundException`, as the `Labels` lookup it replaces does. Reason: seeking to a section is what labels are kept for, and a seek has no upstream end-fallback to stay consistent with; silently seeking to the end would hide the mistake. Rejected: `TimeOf(TimelinePosition)` (resolving relative anchors like `PreviousEnd` at seek time has no clear meaning once children are added); seeking to the end for an unknown label.
 - **Unset timeline parameters compose and inherit.** Without `Composition` a timeline composes its children, and without `PlaybackEase` or `OnRender` it takes the engine defaults' (CORE-TIMELINE-041 to 043). Reason: overlapping children that animate one property then hand it over in order, as separate animations would; the ease and render callback fall back to the defaults like every other timer parameter.
-- **`Timeline.Remove` keeps `Duration`.** `Remove` shrinks `IterationDuration` to the surviving children but leaves `Duration` as it was, so the timeline still runs to its old end (CORE-TIMELINE-034). Reason: kept from upstream and pinned by the ported `TimelineCallbacksTests.RemoveNestedAnimations`; changing it rewrites a ported timing test, which belongs in a timing change of its own. Rejected: shrinking `Duration` too.
+- **`Timeline.Remove` keeps `Duration`.** `Remove` shrinks `IterationDuration` to the surviving children but leaves `Duration` as it was, so the timeline still runs to its old end (CORE-TIMELINE-034). Reason: kept from upstream and pinned by the ported `TimelineCallbacksTests.RemoveNestedAnimations`; changing it rewrites a ported timing test, which belongs in a timing change of its own. A timeline that repeats keeps its `IterationDuration` as well. Reason: a shorter iteration inside the same duration means more iterations, so a 4 × 500 ms timeline cut to 200 ms wrapped nine times and stopped at 81 of 100. Rejected: shrinking `Duration` too, which for a running loop moves the playhead into another iteration.
 - **A zero-duration animation is shifted once built.** An animation whose resolved duration is zero (explicit, from the defaults, a function, or collapsed by `ReduceAll`) is shifted by `Constants.MinValue` once built; a plain timer is shifted before. Reason: a function's value is per target and only the built child knows it, and calling it early would run user code twice.
 - **`ReduceAll` collapses timeline positions.** See CORE-REDUCED.
 - **What a timeline plays but cannot seek reaches it through two internal hooks.** One on the child hears every render, the other on the timeline hears pause, resume and cancel (CORE-TIMELINE-050, -051). Reason: `Call` is silent in a muted seek and cannot tell a seek from play, `Pause` and `Resume` reach no child, and a natural end cancels the children, so their cancel does not mean the user canceled. The hooks are internal because their one user is the particle effects of the UI package. Rejected: a public child type or callbacks, which would be API for one caller; a tween that writes the child's time, which is not written again once past its end, so completing a running effect would go unnoticed.

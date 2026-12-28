@@ -51,7 +51,7 @@ internal static class OpenPopups
     };
 
     // A popup opened from inside a native popup has that popup's root as its top level.
-    private static TopLevel? RootOf(Visual visual)
+    internal static TopLevel? RootOf(Visual visual)
     {
         var root = TopLevel.GetTopLevel(visual);
         while (root is PopupRoot popup)

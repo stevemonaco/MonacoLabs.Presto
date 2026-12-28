@@ -26,7 +26,7 @@ internal sealed class GlassDrawOperation(RoundedRect shape, ShaderProgram progra
     public void Render(ImmediateDrawingContext context)
     {
         var backend = RenderBackends.For(context);
-        if (program.IsCompiled && backend.Supports(RenderFeature.Backdrop))
+        if (backend.Draws(program) && backend.Supports(RenderFeature.Backdrop))
         {
             backend.FillBackdrop(program, uniforms, shape, frost, tileMode);
             return;

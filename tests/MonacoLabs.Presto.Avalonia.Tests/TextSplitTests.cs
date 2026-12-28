@@ -1068,6 +1068,58 @@ public sealed class TextSplitTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void SplittingASplitBlockRevertsTheFirstAndKeepsTheText()
+    {
+        var block = ShowText();
+        var cleaned = 0;
+        var first = PrestoAvalonia.SplitText(block).AddEffect(_ => () => cleaned++);
+
+        var second = PrestoAvalonia.SplitText(block, new() { Words = null, Chars = new() });
+
+        Assert.Equal(1, cleaned);
+        Assert.Empty(first.Words);
+        Assert.Equal(string.Concat(SentenceWords), string.Concat(second.Chars.Select(TextSplitter.GraphemeOf)));
+
+        first.Refresh();
+
+        Assert.Empty(second.Chars);
+        Assert.Equal(SentenceWords.Length, first.Words.Count);
+        first.Revert();
+        Assert.Equal(Sentence, block.Text);
+    }
+
+    [AvaloniaFact]
+    public void ABlockSplitTwiceBeforeItHasAWidthKeepsTheSecondSplit()
+    {
+        var block = new TextBlock { Text = Sentence, TextWrapping = TextWrapping.Wrap };
+        var first = PrestoAvalonia.SplitText(block);
+        var second = PrestoAvalonia.SplitText(block);
+
+        Show(block);
+
+        Assert.Empty(first.Words);
+        Assert.Equal(SentenceWords.Length, second.Words.Count);
+        second.Revert();
+        Assert.Equal(Sentence, block.Text);
+    }
+
+    [AvaloniaFact]
+    public void RevertingAnOldSplitLeavesTheNewOne()
+    {
+        var block = ShowText();
+        var first = PrestoAvalonia.SplitText(block);
+        first.Revert();
+        var second = PrestoAvalonia.SplitText(block);
+
+        first.Revert();
+
+        Assert.Equal(SentenceWords.Length, second.Words.Count);
+        Assert.Same(second.Words[0], Root(block).GetLogicalDescendants().OfType<TextPiece>().First());
+        second.Revert();
+        Assert.Equal(Sentence, block.Text);
+    }
+
+    [AvaloniaFact]
     public void RevertRestoresTheOriginalTextBlock()
     {
         var block = ShowText();

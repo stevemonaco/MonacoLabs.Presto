@@ -36,8 +36,38 @@ public sealed class MorphSurfaceKeyTests : MorphSurfaceTestBase
         }
         Land(surface);
 
-        AssertClose(s_large, BoxOf(to));
+        AssertClose(s_large, WindowRect(to, WindowOf(surface)));
         AssertReleased(from, to);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(FlowDirection.LeftToRight, FlowDirection.RightToLeft)]
+    [InlineData(FlowDirection.RightToLeft, FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft, FlowDirection.RightToLeft)]
+    public void APieceStandsWhereItsElementWasDrawnUnderEitherFlowDirection(FlowDirection direction, FlowDirection contentDirection)
+    {
+        var (from, to) = (Edged(Piece(10, 40)), Edged(Piece(20, 80)));
+        var surface = ShowSurface(Small(from), HorizontalAlignment.Left);
+        var window = WindowOf(surface);
+        (window.FlowDirection, ((Panel)surface.Content!).FlowDirection) = (direction, contentDirection);
+        Tick();
+        var stood = (Extent(window, Colors.Red), Extent(window, Colors.Blue));
+
+        var next = Large(to);
+        next.FlowDirection = contentDirection;
+        surface.Content = next;
+        Tick();
+
+        Assert.NotNull(stood.Item1);
+        Assert.Equal(stood, (Extent(window, Colors.Red), Extent(window, Colors.Blue)));
+
+        // The left half in blue tells a mirrored picture from a right one.
+        static Border Edged(Border piece)
+        {
+            piece.Child = new Border { Width = piece.Width / 2, Background = Brushes.Blue, HorizontalAlignment = HorizontalAlignment.Left };
+            piece.Background = Brushes.Red;
+            return piece;
+        }
     }
 
     [AvaloniaFact]
@@ -82,7 +112,7 @@ public sealed class MorphSurfaceKeyTests : MorphSurfaceTestBase
         Tick();
         AssertClose(new Rect(110, 10, 80, 40), Drawn(surface));
         Land(surface);
-        AssertClose(new Rect(70, 20, 160, 80), BoxOf(wide));
+        AssertClose(new Rect(70, 20, 160, 80), WindowRect(wide, WindowOf(surface)));
     }
 
     [AvaloniaFact]
@@ -154,7 +184,7 @@ public sealed class MorphSurfaceKeyTests : MorphSurfaceTestBase
         Assert.InRange((after.Height - last.Height) / (last.Height - before.Height), 28d / 16, 3);
         Assert.InRange((after.X - last.X) / (last.X - before.X), 28d / 16, 3);
         Land(surface);
-        AssertClose(new Rect(40, 30, 120, 120), BoxOf(third));
+        AssertClose(new Rect(40, 30, 120, 120), WindowRect(third, WindowOf(surface)));
         AssertReleased(third);
     }
 
@@ -184,7 +214,7 @@ public sealed class MorphSurfaceKeyTests : MorphSurfaceTestBase
         AssertClose(last, Drawn(surface));
         Assert.Equal(opacity, ViewOf(surface).Opacity, .01);
         Land(surface);
-        AssertClose(s_small, BoxOf(back));
+        AssertClose(s_small, WindowRect(back, WindowOf(surface)));
         AssertReleased(to, back);
     }
 
@@ -233,7 +263,7 @@ public sealed class MorphSurfaceKeyTests : MorphSurfaceTestBase
         AssertClose(last, Drawn(surface));
         Assert.Equal((0d, 0d), (from.Opacity, to.Opacity));
         Land(surface);
-        AssertClose(s_small, BoxOf(from));
+        AssertClose(s_small, WindowRect(from, WindowOf(surface)));
         AssertReleased(from, to);
     }
 
@@ -355,9 +385,7 @@ public sealed class MorphSurfaceKeyTests : MorphSurfaceTestBase
 
     private static Image ViewOf(MorphSurface surface) => Assert.Single(Views(surface));
 
-    private static Rect Drawn(MorphSurface surface) => BoxOf(ViewOf(surface));
-
-    private static Rect BoxOf(Visual visual) => new Rect(visual.Bounds.Size).TransformToAABB(visual.TransformToVisual(TopLevel.GetTopLevel(visual)!)!.Value);
+    private static Rect Drawn(MorphSurface surface) => WindowRect(ViewOf(surface), WindowOf(surface));
 
     protected override void Land(MorphSurface surface)
     {

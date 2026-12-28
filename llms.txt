@@ -1,6 +1,6 @@
 # MonacoLabs.Presto
 
-> A .NET animation library initially ported from anime.js v4.5.0: a framework-agnostic engine (timers, animations, timelines, stagger, eases) plus an Avalonia adapter that makes controls first-class targets, and a package of ready-made animated controls (`MonacoLabs.Presto.Avalonia.Controls`). Packages target net10.0; the adapter needs Avalonia 12.2.2 or later.
+> A .NET animation library initially ported from anime.js v4.5.0: a framework-agnostic engine (timers, animations, timelines, stagger, eases) plus an Avalonia adapter that makes controls first-class targets, and a package of ready-made animated controls and behaviors (`MonacoLabs.Presto.Avalonia.Controls`). Packages target net10.0; the adapter needs Avalonia 12.2.2 or later.
 
 Start with GUIDE.md, the complete user manual in one long file; the section links below jump into it. The specs are the source of truth for exact behavior.
 
@@ -23,7 +23,7 @@ One `using MonacoLabs.Presto;` covers most of the API, and in XAML `xmlns:presto
 - [Motion values](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#motion-values): properties driven by a scroll, a drag, the pointer or a binding (`Follow`).
 - [Render thread](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#render-thread): motion that survives a busy UI thread, layout animation and connected animations.
 - [Effects](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#effects): blur, shadows, 3D, clips, image filters, SkSL shaders and [glass](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#glass) that bends the content behind it.
-- [Reduced motion](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#reduced-motion), [C# differences](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#c-differences) from anime.js, and [trimming and NativeAOT](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#trimming-and-nativeaot).
+- [Reduced motion](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#reduced-motion), [accessibility](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#accessibility) (what the controls tell a screen reader, and the names an app gives them), [C# differences](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#c-differences) from anime.js, and [trimming and NativeAOT](https://github.com/stevemonaco/MonacoLabs.Presto/blob/main/GUIDE.md#trimming-and-nativeaot).
 
 ## Optional
 

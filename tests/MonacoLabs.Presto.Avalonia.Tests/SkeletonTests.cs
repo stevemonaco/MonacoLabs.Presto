@@ -417,6 +417,19 @@ public sealed class SkeletonTests : CompositorTestBase
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheBonesAndTheirLightAddNothingToTheAutomationTree(bool reduced)
+    {
+        Presto.Defaults.ReducedMotion = reduced;
+        var span = Span(Bone(0, 0), Bone(50, 0), new TextBlock { Text = "Loading" });
+        Show(span);
+        Run(5);
+
+        Assert.Equal(["Text Loading"], AutomationTree.Elements(span));
+    }
+
     private static Border Bone(double x, double y)
     {
         var bone = new Border { Width = 40, Height = 20, Background = Brushes.Red, [Canvas.LeftProperty] = x, [Canvas.TopProperty] = y };

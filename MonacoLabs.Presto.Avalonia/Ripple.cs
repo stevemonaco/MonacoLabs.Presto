@@ -22,9 +22,10 @@ namespace MonacoLabs.Presto;
 /// lays the element out or takes its input. Its timing comes from <see cref="Recipes.Tokens"/>: it grows over
 /// <see cref="MotionTokens.Medium"/> and fades over <see cref="MotionTokens.Short"/>, still growing as it fades.
 /// Dragging out of the element, losing the pointer capture or scrolling an ancestor <see cref="ScrollViewer"/> cancels
-/// the press. Inside a scroller a touch press waits 100 ms before it shows, so a fling never ripples, and a tap released
-/// sooner still shows a short ripple. Under <see cref="PrestoDefaults.ReducedMotion"/>, read at the press, there is no
-/// ink: a press shows the pressed tint, whatever <see cref="StateLayerProperty"/> says.
+/// the press, and losing focus cancels a key press. Inside a scroller a touch press waits 100 ms before it shows, so a
+/// fling never ripples, and a tap released sooner still shows a short ripple. Under
+/// <see cref="PrestoDefaults.ReducedMotion"/>, read at the press, there is no ink: a press shows the pressed tint,
+/// whatever <see cref="StateLayerProperty"/> says.
 /// </remarks>
 public static class Ripple
 {
@@ -204,6 +205,13 @@ public static class Ripple
 
         private void HandlePropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
+            if (e.Property == InputElement.IsFocusedProperty && _keyHeld && !_host.IsFocused)
+            {
+                _keyHeld = false;
+                // A pointer press that took over from the key stands.
+                if (_pointer is null)
+                    End(released: false);
+            }
             if (e.Property == InputElement.IsPointerOverProperty || e.Property == InputElement.IsFocusedProperty || e.Property == StateLayerProperty)
                 UpdateTint();
         }

@@ -121,21 +121,23 @@ depends:
 
 ### Remove
 
-- **CORE-PRESTO-028** — When `renderable` is null, `Remove` shall remove the tweens of `targets` from every animation on `Engine.Current`, timeline children included.
-  - Tests: `UtilsTargetsTests.RemoveTarget`, `UtilsTargetsTests.RemoveTargetsWithObjectsRef`, `UtilsTargetsTests.RemoveTargetsFromMultipleAnimationsAtOnce`, `UtilsTargetsTests.RemoveTargetsFromTimeline`
+- **CORE-PRESTO-028** — When `timer` is null, `Remove` shall remove the tweens of `targets` from every animation on `Engine.Current` that is neither completed nor canceled, timeline children included, whether it plays, is paused or has not been played; except a root outside the engine's child list whose tweens to remove all compose by `Overlap` or still wait for their start under `ImmediateRender` false (CORE-COMPOSITION-046), which are in no sibling list.
+  - Tests: `UtilsTargetsTests.RemoveTarget`, `UtilsTargetsTests.RemoveTargetsWithObjectsRef`, `UtilsTargetsTests.RemoveTargetsFromMultipleAnimationsAtOnce`, `UtilsTargetsTests.RemoveTargetsFromTimeline`, `UtilsTargetsTests.RemoveReachesAPausedAnimation`, `UtilsTargetsTests.RemoveReachesAnAnimationThatWasNeverPlayed`, `UtilsTargetsTests.RemoveReachesAPausedTimelinesChildren`, `UtilsTargetsTests.RemoveReachesAPausedAdditiveAnimation`, `UtilsTargetsTests.RemoveMissesAPausedAnimationThatIsInNoSiblingList`, `LeaksTests.TheEngineLetsGoOfTheTargetsRemovedFromAPausedAnimation`
 - **CORE-PRESTO-029** — When removal leaves an animation with no tweens, `Remove` shall cancel it, leaving it `Canceled` and `Paused`.
   - Tests: `UtilsTargetsTests.CancelAnimationsWithNoTweensLeftAfterCallingRemove`, `UtilsTargetsTests.RemoveTarget`
+- **CORE-PRESTO-059** — When an animation emptied by `Remove` is restarted, it shall play its duration and complete.
+  - Tests: `UtilsTargetsTests.AnAnimationEmptiedByRemoveCompletesWhenRestarted`
 - **CORE-PRESTO-030** — When an animation keeps at least one tween, `Remove` shall leave it running and not canceled.
   - Tests: `UtilsTargetsTests.DoNotCancelAnimationsIfTweensLeftAfterCallingRemove`
-- **CORE-PRESTO-031** — When removal unlinks timeline children, `Remove` shall recompute the timeline's `IterationDuration` from the survivors; when it empties a timeline of children, it shall clear its children flag and cancel the timeline.
-  - Tests: `UtilsTargetsTests.RemoveTargetsFromTimeline`, `TimelineCallbacksTests.RemoveNestedAnimations`
-- **CORE-PRESTO-032** — When `renderable` is given, `Remove` shall remove tweens only from that timer and its descendants.
+- **CORE-PRESTO-031** — When removal unlinks timeline children, `Remove` shall recompute the `IterationDuration` of a timeline that plays once from the survivors, while one that repeats keeps it (CORE-TIMELINE-034); when it empties a timeline of children, it shall clear its children flag and cancel the timeline.
+  - Tests: `UtilsTargetsTests.RemoveTargetsFromTimeline`, `TimelineCallbacksTests.RemoveNestedAnimations`, `UtilsTargetsTests.ALoopingTimelineKeepsItsLoopsAfterRemove`
+- **CORE-PRESTO-032** — When `timer` is given, `Remove` shall remove tweens only from that timer and its descendants.
   - Tests: `UtilsTargetsTests.RemoveTargetsOnASpecificAnimation`
 - **CORE-PRESTO-033** — When a `property` key is given, `Remove` shall remove only the tweens whose canonical property name equals the key's canonical form on that target.
-  - Tests: `UtilsTargetsTests.RemoveSpecificTweenProperty`, `UtilsTargetsTests.RemoveSpecificTweenPropertyAndCancelTheAnimationIfNoTweensAreLeft`
-- **CORE-PRESTO-034** — When `renderable` is null, `Remove` shall then call `Removed(targets, property)` on every registered adapter, in registration order.
+  - Tests: `UtilsTargetsTests.RemoveSpecificTweenProperty`, `UtilsTargetsTests.RemoveSpecificTweenPropertyAndCancelTheAnimationIfNoTweensAreLeft`, `UtilsTargetsTests.RemoveOfOnePropertyLeavesAPausedAnimationsOthers`
+- **CORE-PRESTO-034** — When `timer` is null, `Remove` shall then call `Removed(targets, property)` on every registered adapter, in registration order.
   - Tests: `TargetsTests.RemovingEverythingTellsTheAdapters`
-- **CORE-PRESTO-035** — When `renderable` is given, `Remove` shall not notify the adapters.
+- **CORE-PRESTO-035** — When `timer` is given, `Remove` shall not notify the adapters.
   - Tests: `TargetsTests.RemovingOneRenderableLeavesTheAdaptersAlone`
 - **CORE-PRESTO-036** — `Remove` shall return the parsed targets (flattened, nulls skipped, duplicates kept once), which is empty for null targets.
   - Tests: `UtilsTargetsTests.UndefinedTargetsHaveNothingToGetOrRemove`
@@ -207,6 +209,8 @@ depends:
 - `Set` forces only the duration; a `Delay` in the params or the defaults still reaches its tweens, and what that does to the immediate write is unpinned.
 - `Get` reads only the first target; the rest are ignored.
 - `Remove` on targets with no tweens anywhere is a no-op apart from notifying the adapters.
+- An animation that `Remove` cancels may start another on the same target from its `OnPause`; that one plays on (`UtilsTargetsTests.RemoveLeavesAnAnimationThatItsOwnCancelStarts`).
+- An animation still lists a removed target in `Animation.Targets`, so the target lives as long as something holds the animation.
 - `GetAnimations` takes one target, not a targets parameter; a collection passed as `target` matches nothing.
 
 ## Threading and lifetime
@@ -222,13 +226,14 @@ depends:
 
 ## Allocation
 
-- Not on the tick path. `Get`, `Remove` and `GetAnimations` allocate a parsed target list and, for `GetAnimations`, the result list. `Delay` allocates its timer, its `ThenOrCancel` task completion source and, given a cancelable token, the token registration, its boxed state, a boxed copy of the registration and the continuation task that unregisters it (no closure; one thread-pool work item when the timer ends).
+- Not on the tick path. `Get`, `Remove` and `GetAnimations` allocate a parsed target list and, for `GetAnimations`, the result list; `Remove` without a `timer` also allocates the set of paused roots it finds. `Delay` allocates its timer, its `ThenOrCancel` task completion source and, given a cancelable token, the token registration, its boxed state, a boxed copy of the registration and the continuation task that unregisters it (no closure; one thread-pool work item when the timer ends).
 
 ## Provenance
 
 - `utils.get`/`set`/`remove` live on `Presto` rather than a `utils` namespace; `$` (selectors) and `cleanInlineStyles` have no equivalent. Reason: there are no selectors, and animated writes leave no inline styles to clean.
 - `Get` with a unit converts only angle units; other units are adopted (no DOM to measure against).
 - `Remove` also tells registered adapters so they can stop work they drive outside the engine; upstream has the WAAPI-specific equivalent.
+- `Remove` reaches paused and unplayed animations, where upstream walks only the engine's children and misses them (see "`Remove` finds paused animations through the lists that composition keeps").
 - `GetAnimations` has no upstream counterpart; it omits paused animations once released (see "`GetAnimations` omits paused animations").
 - `Set` with null parameters throws `ArgumentNullException` rather than being a no-op like upstream's `set(targets)`; the parameters are required.
 
@@ -238,11 +243,11 @@ depends:
 - **`Set` announces like the factories.** `Set` raises the timer-created hook after it has written. Reason: a host hook that sees every other root missed `Set` animations, so whatever it tracks or lists skipped them. Rejected: keeping `Set` silent because it completes before returning.
 - **The params overloads win over their lambda twins.** The `AnimationParams` overloads of `Animate` and `Set` carry `[OverloadResolutionPriority(1)]`. Reason: a target-typed `new() { … }` argument then keeps binding to the params overload beside the `Action<AnimationBuilder>` one.
 - **`GetAnimations` omits paused animations.** Reason: the engine drops paused tickables from its children, so listing them would need a per-target registry maintained by every state change, and code that pauses already holds the handle. Rejected: a per-target registry of paused animations.
-- **`Delay` waits on a plain timer.** `Presto.Delay` is backed by a `CreateTimer` and returns its `ThenOrCancel` task; why an engine-time wait exists is in CORE-TIMER's Decisions. Rejected: a dedicated engine-side delay list, which would duplicate timer scheduling.
+- **`Delay` waits on a plain timer.** `Presto.Delay` is backed by a `CreateTimer` and returns its `ThenOrCancel` task, because `Then` never resolves for an interrupted timer; a token cancel goes through the timer's cancel, so the exception carries no token. Why an engine-time wait exists is in CORE-TIMER's Decisions. Rejected: a dedicated engine-side delay list, which would duplicate timer scheduling.
 - **Token cancellation is posted to `SynchronizationContext.Current` when present.** `Delay` captures the context and thread current at the call, and a cancel from any other thread posts `Timer.Cancel()` to that context. Reason: `CancellationTokenSource.CancelAfter` fires on the thread pool and must not touch an engine's lists. Posted rather than sent, because a sent cancel blocks the canceling thread until the engine's thread runs it, which deadlocks when that thread is itself waiting synchronously on the canceler; the cost is that the task is canceled a moment after `Cancel` returns. A cancel on the calling thread is compared by thread, not by context, since a UI framework hands out more than one context instance for the same thread. Rejected: `Register(useSynchronizationContext: true)`, which sends. With no context, as in a headless host or a manually clocked test, there is nothing to marshal to and cancellation runs inline on the canceling thread, as before. Rejected: a dispatcher abstraction in core `Engine`, since the core stays UI-framework-agnostic.
 - **`Delay` unregisters from a queued continuation, not at a synchronous point.** The registration is passed as state to a static continuation of the `ThenOrCancel` task, which calls `Unregister()`. Reason: that task runs continuations asynchronously (CORE-CALLBACKS), so any continuation of it is queued, `ExecuteSynchronously` or not, and the one cleanup costs a thread-pool work item; `Unregister()` rather than `Dispose()` because `Dispose()` waits for a running callback, and nothing here needs that wait. Rejected: a synchronous release from the timer's resolve and cancel paths, which needs a field on every `Timer` for one caller; completing the task synchronously, which would run awaiters inside the tick (CORE-PRESTO-054).
-- **Library code that must finish on interruption waits with `ThenOrCancel`.** This covers `Delay` and the bridge's `ThemeReveal`. Reason: each runs cleanup or completes a caller's task, and neither could tell an interruption from a completion. A token cancel completes `Delay`'s task through the timer's cancel, so the exception carries no token.
 - **`Remove` without a property removes them all.** Reason: removing a target is the cleanup before discarding it, which must stop everything animating it; the property argument narrows that.
+- **`Remove` finds paused animations through the lists that composition keeps.** Besides the engine's children it walks the replace and additive sibling lists of each target, parked ones included, and removes from the roots found there that the engine does not run. Reason: a paused animation resumed after the cleanup went on moving its target, and the lists already exist and are keyed by target, so nothing new is stored and no target is kept alive. A root that composes by `Overlap`, or waits for its start under `ImmediateRender` false, is in no list and is missed unless it is named as `timer`. Rejected: a registry of paused animations only for those cases. A canceled animation, or a completed one the engine has released, has left the lists and is not reached; restarting it is a new decision by the caller. One seeked to its end while paused is still in them, and is. `GetAnimations` still omits paused animations, since it answers what is running, while `Remove` is the cleanup before a target is discarded. The packages' own code that only stops what is writing a property (a user scroll, a chevron's link, a Lottie view starting on the render thread) removes the running animations alone, so an animation the app keeps for later stays whole.
 - **`$` and `cleanInlineStyles` are not ported.** Reason: there are no selectors, and animated writes leave no inline styles to clean.
 
 ## Non-goals

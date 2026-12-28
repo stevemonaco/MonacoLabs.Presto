@@ -511,7 +511,7 @@ public sealed class PageTransitionTests : CompositorTestBase
     public async Task ACompositorRunTakesOverAUIThreadScrimWithoutDrawingItTwice()
     {
         var page = ShowPage();
-        var dim = new PrestoPageTransition { Exit = Presto.Build().Scrim(1).Blur(2).Duration(100).Ease("linear") };
+        var dim = new PrestoPageTransition { Exit = Presto.Build().Scrim(1).Duration(100).Ease("linear"), Thread = AnimationThread.UIThread };
         using var first = new CancellationTokenSource();
         _ = dim.Start(page, null, true, first.Token);
         Frames.Advance(50);
@@ -554,6 +554,213 @@ public sealed class PageTransitionTests : CompositorTestBase
         Assert.NotEqual(Colors.Blue, stood);
         Assert.Equal(stood, Assert.IsAssignableFrom<ISolidColorBrush>(page.Background).Color);
         Assert.Null(CompositorRegistry.Holder(page, CompositorTrackKind.Brush, Border.BackgroundProperty));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("shared axis", AnimationThread.UIThread)]
+    [InlineData("shared axis", AnimationThread.PreferCompositor)]
+    [InlineData("fade through", AnimationThread.UIThread)]
+    [InlineData("fade through", AnimationThread.PreferCompositor)]
+    [InlineData("push", AnimationThread.UIThread)]
+    [InlineData("push", AnimationThread.PreferCompositor)]
+    [InlineData("slide", AnimationThread.UIThread)]
+    [InlineData("slide", AnimationThread.PreferCompositor)]
+    [InlineData("no back pair", AnimationThread.UIThread)]
+    [InlineData("no back pair", AnimationThread.PreferCompositor)]
+    public void AReturningPageMovesFromWhereItStandsToRest(string pair, AnimationThread thread)
+    {
+        var transition = pair switch
+        {
+            "shared axis" => Recipes.PageSharedAxis(PageAxis.X, distance: 60, duration: 200, ease: Eases.None),
+            "fade through" => Recipes.PageFadeThrough(duration: 200, ease: Eases.None),
+            "push" => Recipes.PagePush(Edge.Right, duration: 200, ease: Eases.None),
+            "slide" => Recipes.PageSlide(Edge.Right, duration: 200, ease: Eases.None),
+            _ => new PrestoPageTransition { Enter = Presto.Build().X(from: 100).Duration(200).Ease("linear"), Exit = Presto.Build().X(-100).Opacity(0).Duration(200).Ease("linear") },
+        };
+        transition.Thread = thread;
+        var page = ShowPage();
+        using var first = new CancellationTokenSource();
+        _ = transition.Start(page, null, true, first.Token);
+        Run(2);
+        var stood = Drawn(page);
+
+        first.Cancel();
+        var back = transition.Start(null, page, false, CancellationToken.None);
+
+        Assert.NotEqual([0, 0, 0, 0], stood);
+        Assert.Equal(stood, Drawn(page));
+        Tick();
+        AssertDrawnAt(page, stood[0], 1 - stood[2]);
+        Assert.Equal(thread == AnimationThread.UIThread, Holders(page).Count == 0);
+        var last = stood;
+        while (!back.IsCompleted)
+        {
+            Frames.Advance(Frame);
+            var now = Drawn(page);
+            for (var i = 0; i < now.Length; i++)
+                Assert.InRange(Math.Abs(now[i]), Math.Abs(last[i]) - (Math.Abs(stood[i]) * .3) - .001, Math.Abs(last[i]) + .001);
+            last = now;
+            Tick(Frame);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.All(last, away => Assert.Equal(0, away, 3));
+        AssertNothingLeft(page);
+        Assert.Equal(0, (double)Presto.Get(page, "Scrim")!);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public async Task AReturningPageUnderAnotherTransitionBringsEveryPropertyToRest(AnimationThread thread)
+    {
+        var page = ShowPage();
+        var push = new PrestoPageTransition { Exit = Presto.Build().X(-100).Scrim(.4).Duration(100).Ease("linear"), Thread = thread };
+        using var first = new CancellationTokenSource();
+        _ = push.Start(page, null, true, first.Token);
+        Frames.Advance(50);
+        var stood = Drawn(page);
+
+        first.Cancel();
+        var back = new PrestoPageTransition { Enter = Presto.Build().Opacity(from: 0).Duration(200).Ease("linear"), Thread = thread }
+            .Start(null, page, true, CancellationToken.None);
+
+        Assert.InRange(stood[0], -80, -20);
+        Assert.Equal(stood, Drawn(page));
+        Frames.Advance(100);
+        var halfway = Drawn(page);
+        Assert.InRange(halfway[0] / stood[0], .3, .6);
+        Assert.InRange(halfway[3] / stood[3], .3, .6);
+        Assert.Equal(0, halfway[2]);
+        Settle(() => back.IsCompleted);
+        await back;
+        AssertNothingLeft(page);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public async Task AReturnInterruptedAgainLeavesFromWhereItStands(AnimationThread thread)
+    {
+        var page = ShowPage();
+        var transition = new PrestoPageTransition { Enter = SlideIn, Exit = Presto.Build().X(-100).Opacity(0).Duration(100).Ease("linear"), Thread = thread };
+        using var first = new CancellationTokenSource();
+        using var second = new CancellationTokenSource();
+        _ = transition.Start(page, null, true, first.Token);
+        Frames.Advance(60);
+        first.Cancel();
+        _ = transition.Start(null, page, true, second.Token);
+        Frames.Advance(30);
+        var stood = Drawn(page);
+
+        second.Cancel();
+        var leave = transition.Start(page, null, true, CancellationToken.None);
+
+        Assert.InRange(stood[0], -60, -10);
+        Assert.Equal(stood, Drawn(page));
+        Frames.Advance(50);
+        Assert.True(Drawn(page)[0] < stood[0], "the page did not leave from where it stood");
+        Settle(() => leave.IsCompleted);
+        await leave;
+        Assert.False(page.IsVisible);
+        page.IsVisible = true;
+        TickFor(Frame * 2);
+        AssertNothingLeft(page);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void AReturnWithoutABackPairPlaysTheExitsEaseReversed(AnimationThread thread)
+    {
+        var page = ShowPage();
+        var transition = new PrestoPageTransition { Exit = Presto.Build().X(-100).Duration(200).Ease("inCubic"), Thread = thread };
+        using var first = new CancellationTokenSource();
+        _ = transition.Start(page, null, true, first.Token);
+        Frames.Advance(180);
+        var stood = Drawn(page)[0];
+
+        first.Cancel();
+        _ = transition.Start(null, page, false, CancellationToken.None);
+        Frames.Advance(100);
+
+        Assert.InRange(Drawn(page)[0] / stood, .05, .2);
+    }
+
+    [AvaloniaFact]
+    public void AReturningPagePlaysAKeyframedEntranceAsOneTween()
+    {
+        var page = ShowPage();
+        using var first = new CancellationTokenSource();
+        _ = new PrestoPageTransition { Exit = Presto.Build().X(-100).Y(-100).Duration(100).Ease("linear") }.Start(page, null, true, first.Token);
+        Frames.Advance(50);
+        var stood = Drawn(page);
+        first.Cancel();
+
+        var keyed = Presto.Build().Keyframes(keys => keys.At(50, frame => frame.X(300)).At(100, frame => frame.X(0)))
+            .Y(keys => keys.To(300).To(0)).Duration(200).Ease("linear");
+        _ = new PrestoPageTransition { Enter = keyed }.Start(null, page, true, CancellationToken.None);
+
+        Assert.Equal(stood, Drawn(page));
+        Frames.Advance(100);
+        Assert.InRange(Drawn(page)[0] / stood[0], .3, .6);
+        Assert.InRange(Drawn(page)[1] / stood[1], .3, .6);
+        Assert.Throws<NotSupportedException>(() => { _ = new PrestoPageTransition { Enter = keyed, Thread = AnimationThread.Compositor }.Start(null, page, true, CancellationToken.None); });
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.PreferCompositor)]
+    [InlineData(AnimationThread.Compositor)]
+    public async Task APropertyTheCompositorCannotPlayBringsTheReturnToTheUIThread(AnimationThread thread)
+    {
+        var (page, other) = ShowPair();
+        using var first = new CancellationTokenSource();
+        _ = new PrestoPageTransition { Exit = Presto.Build().Blur(10).Opacity(0).Duration(100).Ease("linear") }.Start(page, other, true, first.Token);
+        Frames.Advance(50);
+        var (blur, opacity) = ((double)Presto.Get(page, "Blur")!, page.Opacity);
+
+        first.Cancel();
+        var back = new PrestoPageTransition { Enter = FadeIn, Exit = FadeOut, Thread = thread }.Start(other, page, true, CancellationToken.None);
+
+        Assert.InRange(blur, 2, 8);
+        Assert.Equal(opacity, OpacityOf(page), 5);
+        var forced = thread == AnimationThread.Compositor;
+        Assert.Equal(forced ? 0 : blur, (double)Presto.Get(page, "Blur")!, 5);
+        Assert.All(new[] { page, other }, host => Assert.Equal(forced, CompositorRegistry.Holder(host, CompositorTrackKind.Opacity) != null));
+        Settle(() => back.IsCompleted);
+        await back;
+        TickFor(Frame * 2);
+        Assert.Null(page.Effect);
+        AssertNothingLeft(page);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("no builder")]
+    [InlineData("excluded effect")]
+    [InlineData("brush without a codec")]
+    public void WhatAReturningPageCannotPlayGoesToRestAtOnce(string cause)
+    {
+        var page = ShowPage();
+        var image = new ImageBrush();
+        page.Background = image;
+        var exit = Presto.Build().Blur(10).Property("Background", to: "#ff0000", from: "#00ff00").Duration(100).Ease("linear");
+        using var first = new CancellationTokenSource();
+        _ = new PrestoPageTransition { Exit = exit }.Start(page, null, true, first.Token);
+        Frames.Advance(50);
+        first.Cancel();
+
+        _ = new PrestoPageTransition
+        {
+            Enter = cause switch
+            {
+                "no builder" => null,
+                "excluded effect" => Presto.Build().ShadowBlur(from: 20).Duration(100),
+                _ => FadeIn,
+            }
+        }.Start(null, page, true, CancellationToken.None);
+
+        Assert.Same(image, page.Background);
+        Assert.Equal(cause == "brush without a codec", page.Effect is BlurEffect);
     }
 
     [AvaloniaFact]
@@ -716,6 +923,32 @@ public sealed class PageTransitionTests : CompositorTestBase
         Assert.False(b.IsAnimating(Visual.ZIndexProperty));
         Assert.Equal(0.5, c.Opacity, 3);
         Assert.Equal(50, X(d), 3);
+    }
+
+    [AvaloniaFact]
+    public void HostsSharingATransitionSeekIndependently()
+    {
+        var (a, b, c, d, e) = (new Border(), new Border(), new Border(), new Border(), new Border());
+        Show(new StackPanel { Children = { new Grid { Children = { a, b, e } }, new Grid { Children = { c, d } } } });
+        var transition = new PrestoPageTransition { Enter = SlideIn, Exit = FadeOut };
+
+        transition.Update(0.5, a, b, true, 0, []);
+        transition.Update(0.25, c, d, true, 0, []);
+        Assert.Equal(50, X(b), 3);
+        Assert.Equal(0.5, a.Opacity, 3);
+        Assert.Equal(75, X(d), 3);
+
+        transition.Update(0.25, a, e, true, 0, []);
+        Assert.Equal(0, X(b));
+        Assert.Equal(75, X(e), 3);
+        Assert.Equal(75, X(d), 3);
+        Assert.Equal(0.75, c.Opacity, 3);
+
+        transition.Reset(e);
+        Assert.Equal(0, X(e));
+        Assert.Equal(1, a.Opacity);
+        Assert.Equal(75, X(d), 3);
+        Assert.Equal(0.75, c.Opacity, 3);
     }
 
     [AvaloniaFact]
@@ -894,6 +1127,12 @@ public sealed class PageTransitionTests : CompositorTestBase
         Assert.InRange(drawnOpacity, opacity - 0.16, opacity + 0.16);
     }
 
+    // How far the page is drawn from rest, on either thread: X, Y, transparency and scrim.
+    private static double[] Drawn(Border page)
+    {
+        var mirror = MirrorOf(page);
+        return [mirror.X, mirror.Y, 1 - mirror.Opacity, mirror.Scrim];
+    }
     private static double Dimmed(Border page) => 1 - (Row(page, (int)page.Bounds.Height / 2)[(int)page.Bounds.Width / 2].R / 255.0);
 
     private static void AssertNothingAnimated(Border page)

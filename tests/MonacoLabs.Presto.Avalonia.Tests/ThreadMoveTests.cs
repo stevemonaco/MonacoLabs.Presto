@@ -162,7 +162,7 @@ public sealed class ThreadMoveTests : CompositorTestBase
             if (frame == 14)
                 animation.Play();
             if (frame == 18)
-                Reverse(animation);
+                animation.Reverse();
         });
 
     [AvaloniaFact]
@@ -170,14 +170,8 @@ public sealed class ThreadMoveTests : CompositorTestBase
         AssertMovesUnseen(Slide(), moveAt: 24, frames: 60, (animation, frame) =>
         {
             if (frame == 28)
-                Reverse(animation);
+                animation.Reverse();
         });
-
-    private static void Reverse(ThreadedAnimation animation)
-    {
-        animation.UIThread?.Reverse();
-        animation.Compositor?.Reverse();
-    }
 
     [AvaloniaFact]
     public async Task CallbacksFireOnceAcrossTheMove()

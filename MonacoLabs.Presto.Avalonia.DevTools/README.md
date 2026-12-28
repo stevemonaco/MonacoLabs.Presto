@@ -37,6 +37,10 @@ not yet played ones are listed too; when attaching by hand, set `Presto.Engine.D
 The panel floats over the bottom of the window on every platform. On the desktop, the button at its top right moves it to
 a window of its own and back, and `PrestoDevTools.Mode = DevToolsMode.Window` opens it there from the start.
 
+Compositor scenes, `ShaderCanvas`es and render-thread `LottieView` playback run on engines of their own, which freeze,
+step and speed do not reach. A line under the list counts the ones in the window; click it to see each with the control
+that hosts it, and hover an entry to outline that control.
+
 The layers button in the bar shows Avalonia's own diagnostic overlays on the app, and the arrow beside it chooses among
 the frame rate, dirty rects, and the layout and render time graphs.
 

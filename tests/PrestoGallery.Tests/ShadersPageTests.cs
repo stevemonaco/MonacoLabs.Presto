@@ -47,7 +47,7 @@ public sealed class ShadersPageTests
             var panel = page.GetControl<CodePanel>(name);
             using var reader = new StreamReader(AssetLoader.Open(new Uri($"avares://PrestoGallery/{panel.Header}")));
             Assert.Equal(reader.ReadToEnd(), panel.Code);
-            Assert.Equal(hosted.Program.Source, panel.Code);
+            Assert.Equal(hosted.Program.Sksl, panel.Code);
         }
     }
 

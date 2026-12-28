@@ -2,6 +2,8 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -28,6 +30,46 @@ public sealed class FilteredImageTests : CompositorTestBase
         }
 
         return data;
+    }
+
+    [AvaloniaFact]
+    public void OnlyANamedOneIsAnImageToAutomation()
+    {
+        var image = Place(new FilteredImage { Source = Picture() });
+        var peer = AutomationTree.Peer(image);
+        AssertIsElement(false);
+
+        AutomationProperties.SetName(image, "Skyline");
+        AssertIsElement(true);
+        Assert.Equal((AutomationControlType.Image, "Skyline"), (peer.GetAutomationControlType(), peer.GetName()));
+        AutomationProperties.SetName(image, " ");
+        AssertIsElement(false);
+
+        AutomationProperties.SetLabeledBy(image, new TextBlock { Text = "Caption" });
+        AssertIsElement(true);
+        Assert.Equal("Caption", peer.GetName());
+        AutomationProperties.SetAccessibilityView(image, AccessibilityView.Raw);
+        AssertIsElement(false);
+
+        image.ClearValue(AutomationProperties.LabeledByProperty);
+        AutomationProperties.SetAccessibilityView(image, AccessibilityView.Content);
+        AssertIsElement(true);
+
+        void AssertIsElement(bool expected) => Assert.Equal((expected, expected), (peer.IsControlElement(), peer.IsContentElement()));
+    }
+
+    [AvaloniaFact]
+    public void AnimatedFiltersRaiseNoAutomationEvent()
+    {
+        var image = Place(new FilteredImage { Source = Picture() });
+
+        AutomationTree.AssertSilent(image, () =>
+        {
+            image.Animate(b => b.Grayscale(1).Duration(100));
+            Run(10);
+        });
+
+        Assert.Equal(1, image.Grayscale);
     }
 
     [AvaloniaTheory]
@@ -624,6 +666,28 @@ public sealed class FilteredImageTests : CompositorTestBase
         var image = Place(new FilteredImage { Source = cropped, Stretch = Stretch.Fill, Width = 40, Height = 20, ShaderEffect = LensOf(2) });
 
         Assert.All(Pixels(image), pixel => AssertNear(Colors.Lime, pixel));
+    }
+
+    [AvaloniaFact]
+    public void AOnePixelCropDrawsPlainFilteredAndThroughASourceProgram()
+    {
+        var stripes = new RenderTargetBitmap(new PixelSize(3, 3));
+        using (var context = stripes.CreateDrawingContext())
+        {
+            context.FillRectangle(Brushes.Red, new Rect(0, 0, 3, 3));
+            context.FillRectangle(Brushes.Lime, new Rect(1, 0, 1, 3));
+        }
+
+        AssertDraws(Colors.Lime, _ => { });
+        AssertDraws(Colors.Magenta, image => image.Invert = 1);
+        AssertDraws(Colors.Lime, image => image.ShaderEffect = LensOf(1));
+
+        void AssertDraws(Color expected, Action<FilteredImage> effect)
+        {
+            var image = new FilteredImage { Source = new CroppedBitmap(stripes, new PixelRect(1, 0, 1, 3)), Stretch = Stretch.Fill, Width = 40, Height = 40 };
+            effect(image);
+            Assert.All(Pixels(Place(image)), pixel => AssertNear(expected, pixel));
+        }
     }
 
     [AvaloniaFact]

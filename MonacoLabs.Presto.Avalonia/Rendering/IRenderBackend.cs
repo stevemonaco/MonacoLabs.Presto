@@ -17,6 +17,12 @@ internal interface IRenderBackend
     /// <summary>Whether this backend has <paramref name="feature"/>; the members behind an unsupported one throw <see cref="NotSupportedException"/>.</summary>
     bool Supports(RenderFeature feature);
 
+    /// <summary>
+    /// Whether this backend draws <paramref name="program"/> into its context, as it has <see cref="RenderFeature.Shaders"/> and compiled the
+    /// program. It does not look at the program's children: a host draws only a program whose children it binds.
+    /// </summary>
+    bool Draws(ShaderProgram program);
+
     /// <summary>Compiles <paramref name="chain"/> over <paramref name="bounds"/> into a filter <see cref="PushFilterLayer"/> takes, which the caller keeps and disposes.</summary>
     IDisposable Compile(FilterChain chain, Rect bounds);
 
@@ -63,7 +69,7 @@ internal interface IRenderBackend
     /// <summary>
     /// Fills <paramref name="shape"/> through <paramref name="program"/> with <paramref name="uniforms"/>, laid out as
     /// <see cref="ShaderEffect.Snapshot"/> is, its <c>p</c> in DIPs from the shape's top left, with <paramref name="blend"/> over
-    /// what is under it; an uncompiled program draws nothing. Needs <see cref="RenderFeature.Shaders"/>.
+    /// what is under it; a program the backend did not compile draws nothing. Needs <see cref="RenderFeature.Shaders"/>.
     /// </summary>
     void FillProgram(ShaderProgram program, ImmutableArray<float> uniforms, RoundedRect shape, Blend blend);
 

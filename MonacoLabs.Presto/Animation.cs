@@ -48,7 +48,7 @@ public sealed class Animation : Timer
             ? KeyframeExpander.Expand(keyframes, parameters, OwnerEngine.Defaults.Duration.AsDouble ?? 0)
             : (IReadOnlyList<KeyValuePair<string, TweenValue>>)parameters.Properties;
 
-        var animSpring = (parameters.Ease ?? animDefaults.Ease).Raw as Spring;
+        var animSpring = fastSet ? null : (parameters.Ease ?? animDefaults.Ease).Raw as Spring;
         var animPlaybackEase = parameters.PlaybackEase ?? animDefaults.PlaybackEase;
         var playbackEase = animPlaybackEase is { } value ? value.Resolve(this, 0, 1, out _) : null;
 
@@ -57,18 +57,23 @@ public sealed class Animation : Timer
         if (animSpring != null)
         {
             // Lets the spring's onComplete callback reach the animation it settles.
-            animSpring.Parent = this;
+            if (parameters.TakesOver == null)
+                animSpring.Parent = this;
             tEasing = animSpring.Ease;
             tDuration = animSpring.SettlingDuration;
         }
         else
         {
             tEasing = parameters.Ease ?? (playbackEase != null ? (EaseValue)Eases.None : animDefaults.Ease);
-            tDuration = fastSet ? (TweenValue)Constants.MinValue : parameters.Duration ?? animDefaults.Duration;
+            tDuration = parameters.Duration ?? animDefaults.Duration;
         }
 
         var tDelay = parameters.Delay ?? animDefaults.Delay;
         var tModifier = parameters.Modifier ?? animDefaults.Modifier;
+        var joinsLater = parameters.CreatedDetached || (_deferred && parent == null);
+        // One that joins its siblings later takes over when its duration is long fixed, and one played reversed starts at its end.
+        var preservesVelocity = (parameters.PreserveVelocity ?? animDefaults.PreserveVelocity) &&
+            parent == null && !joinsLater && !fastSet && !reduceAll && !_reversed && playbackEase == null;
         // A large target count defaults to no composition, which skips the sibling bookkeeping entirely.
         var tComposition = parameters.Composition ?? (fastSet || Targets.Count >= Constants.K ? Composition.Overlap : animDefaults.Composition);
         var absoluteOffsetTime = _offset + (parent?._offset ?? 0);
@@ -145,7 +150,7 @@ public sealed class Animation : Timer
                     var physics = tweenToValue?.Raw is Inertia or Projectile ? tweenToValue.Value.Raw : null;
                     if (physics != null)
                     {
-                        // Its duration is only known once the previous keyframe resolves (INERTIA-PLAN §7).
+                        // Its duration is only known once the previous keyframe resolves.
                         if (propertyValue.IsArray)
                             throw new ArgumentException($"An {physics.GetType().Name} cannot be a keyframe or part of a from/to pair ('{declaredName}').", nameof(parameters));
                         tweenToValue = null;
@@ -154,7 +159,8 @@ public sealed class Animation : Timer
                     }
 
                     var tweenFromValue = GetFunctionValue(key?.From, target, ti, groupTargets, chainedTween, ref fromFunc);
-                    var tweenEase = (key?.Ease ?? tEasing).Resolve(target, ti, total, out var keySpring);
+                    Spring? keySpring = null;
+                    var tweenEase = fastSet ? Eases.None : (key?.Ease ?? tEasing).Resolve(target, ti, total, out keySpring);
 
                     TweenValue tweenDurationValue;
                     if (key?.Duration is { } keyDuration)
@@ -165,9 +171,12 @@ public sealed class Animation : Timer
                     else
                         tweenDurationValue = tDuration;
 
-                    var tweenDuration = reduceAll && physics is not Projectile ? Constants.MinValue
+                    var tweenDuration = fastSet ? Constants.MinValue / frames.Length
+                        : reduceAll && physics is not Projectile ? Constants.MinValue
                         : keySpring != null ? keySpring.SettlingDuration
                         : JsNumber.ToNumber(GetFunctionValue(tweenDurationValue, target, ti, groupTargets, chainedTween)?.Raw, 0);
+                    if (tweenDuration is < 0 or double.NaN)
+                        tweenDuration = 0;
                     // The animation delay only applies to the first keyframe.
                     var tweenDelay = reduceAll ? 0 : JsNumber.ToNumber(GetFunctionValue(key?.Delay ?? (tweenIndex == 0 ? tDelay : (TweenValue)0), target, ti, groupTargets, chainedTween)?.Raw, 0);
                     var tweenModifier = key?.Modifier ?? tModifier;
@@ -188,11 +197,26 @@ public sealed class Animation : Timer
 
                     var prevSibling = prevTween;
 
+                    Ease[]? tweenChannelEases = null;
+                    Ease? tweenRestEase = null;
+                    var spring = keySpring ?? (key?.Ease == null ? animSpring : null);
+                    // Only sampled, which must not complete the caller's spring.
+                    if (parameters.TakesOver != null && spring != null)
+                        tweenEase = spring.PureEase;
+                    var takesOver = preservesVelocity && spring != null && prevTween == null && tweenComposition == Composition.Replace &&
+                        tweenDelay == 0 && tweenDuration > 0 && physics == null && codec is not DiscreteCodec;
+                    var moving = !takesOver ? null
+                        : parameters.TakesOver is { } running ? running.GetValueOrDefault(propertyName)
+                        : Composer.MovingSibling(siblings!);
+                    // Before the composition below, which resets the tween it takes over.
+                    var velocities = moving == null ? null : ThrownSpring.ScreenVelocities(moving);
+
                     // The previous keyframe of a property that joins its siblings later is not among them yet.
-                    var joinsLater = parameters.CreatedDetached || (_deferred && parent == null);
                     if (tweenComposition != Composition.Overlap && !(joinsLater && prevTween != null))
                     {
-                        prevSibling = Composer.PreviousSibling(siblings!, absoluteStartTime, overrideLater: !joinsLater) ?? prevTween;
+                        if (parent == null && !joinsLater && prevTween == null && tweenComposition == Composition.Replace)
+                            Composer.TakeOverLate(siblings!, absoluteUpdateStartTime, this);
+                        prevSibling = Composer.PreviousSibling(siblings!, absoluteStartTime, joinsLater ? null : this) ?? prevTween;
                     }
 
                     var fromEnd = isFromToArray ? GetFunctionValue(ArrayItem(tweenToValue!.Value, 0), target, ti, groupTargets, chainedTween, ref fromFunc) : tweenFromValue;
@@ -215,8 +239,19 @@ public sealed class Animation : Timer
                             frames = [frame, new TweenParams { To = then.To, Duration = then.Duration, Ease = then.Ease }];
                     }
 
+                    if (velocities != null)
+                    {
+                        // A keyframe's share of the animation's spring, or a duration of its own, plays the spring faster or slower than it settles.
+                        var pace = spring!.SettlingDuration / tweenDuration;
+                        if (ThrownSpring.TakeOver(moving!, velocities, _speed * pace, ScratchFrom, ScratchTo, spring) is { } thrown)
+                        {
+                            (tweenEase, tweenChannelEases, tweenRestEase) = (thrown.Ease, thrown.ChannelEases, thrown.RestEase);
+                            tweenDuration = thrown.SettlingDuration / pace;
+                        }
+                    }
+
                     // Rounding minimizes the floating point errors of working in seconds.
-                    var tweenUpdateDuration = Helpers.Round(tweenDuration == 0 || double.IsNaN(tweenDuration) ? Constants.MinValue : tweenDuration, 12);
+                    var tweenUpdateDuration = Helpers.Round(tweenDuration > 0 ? tweenDuration : Constants.MinValue, 12);
                     lastTweenChangeEndTime = Helpers.Round(tweenStartTime + tweenUpdateDuration, 12);
 
                     var tween = new Tween(this, propertyName, target, accessor)
@@ -224,6 +259,8 @@ public sealed class Animation : Timer
                         _toFunc = toFunc,
                         _fromFunc = fromFunc,
                         _ease = tweenEase,
+                        _channelEases = tweenChannelEases,
+                        _restEase = tweenRestEase,
                         _fromNumbers = Helpers.CloneNumbers(ScratchFrom.Numbers),
                         _toNumbers = Helpers.CloneNumbers(ScratchTo.Numbers),
                         _strings = ScratchTo.Strings is { } strings ? (string[])strings.Clone() : [],
@@ -314,7 +351,7 @@ public sealed class Animation : Timer
         var duration = Helpers.ClampInfinity(((iterationDuration + _loopDelay) * IterationCount) - _loopDelay);
 
         Id = parameters.Id ?? animationId.ToString();
-        Duration = iterationDuration == Constants.MinValue || duration == 0 || double.IsNaN(duration) ? Constants.MinValue : duration;
+        Duration = iterationDuration != Constants.MinValue && duration > 0 ? duration : Constants.MinValue;
         IterationDuration = iterationDuration;
         _onRender = parameters.OnRender ?? animDefaults.OnRender;
         _ease = playbackEase;
@@ -416,13 +453,11 @@ public sealed class Animation : Timer
         return false;
     }
 
-    private static bool IsPlaying(Timer timer)
+    internal static bool IsPlaying(Timer timer)
     {
         if (timer._canceled || timer.Completed)
             return false;
-        while (timer.Parent is { } parent)
-            timer = parent;
-        return !timer.Paused;
+        return !RootOf(timer).Paused;
     }
 
     /// <summary>Has every single number tween read the value its property holds now, as something else may have moved it since.</summary>
@@ -432,7 +467,7 @@ public sealed class Animation : Timer
         var moved = false;
         for (var tween = _headTween; tween != null; tween = tween._next)
         {
-            if (tween._valueType is not (ValueKind.Number or ValueKind.Unit) || tween._discrete != null)
+            if (tween._valueType is not (ValueKind.Number or ValueKind.Unit) || tween._discrete != null || tween._composition == Composition.Additive)
                 continue;
             ValueParser.Decompose(tween.Accessor.GetValue(tween.Target), ScratchFrom, tween.Accessor.Codec);
             if (tween._unit is { } unit && ScratchFrom.Unit != unit)
@@ -513,6 +548,9 @@ public sealed class Animation : Timer
             tween._strings = ScratchTo.Strings is { } strings ? (string[])strings.Clone() : [];
             tween._valueType = ScratchTo.Kind;
             tween._unit = ScratchTo.Unit;
+            // A thrown spring's velocity is relative to the old distance, and a channel that stood still has an ease that never moves it.
+            tween._ease = tween._restEase ?? tween._ease;
+            tween._channelEases = null;
             if (tween._numbers.Length != tween._toNumbers.Length)
                 tween._numbers = Helpers.CloneNumbers(ScratchFrom.Numbers);
             // The scramble that follows starts from, and may settle on, the text this one now ends with.
@@ -523,6 +561,8 @@ public sealed class Animation : Timer
         if (Duration == Constants.MinValue && Parent == null)
         {
             Restart();
+            // Not a move: the render whose callback refreshed goes on.
+            _moves--;
         }
         else if (Duration == Constants.MinValue && _currentTime >= Duration)
         {
@@ -578,10 +618,10 @@ public sealed class Animation : Timer
     // [x,y] -> one from/to frame; [x,y,z] -> [[x,y], z]
     private static TweenValue[] NormalizeKeyframes(TweenValue propertyValue, bool fastSet)
     {
+        if (fastSet && propertyValue.Raw is TweenParams { To: { } to })
+            propertyValue = to;
         if (propertyValue.Raw is not TweenValue[] items)
-        {
             return fastSet ? [new TweenParams { To = TweenValue.FromTo(propertyValue, propertyValue) }] : [propertyValue];
-        }
         if (Array.Exists(items, static item => item.Raw is Inertia or Projectile))
             throw new ArgumentException("An Inertia or Projectile cannot be a keyframe or part of a from/to pair.");
         if (items.Length < 2 || items[0].IsParams)
@@ -631,7 +671,7 @@ public sealed class Animation : Timer
     internal static void ResolveAtStart(Tween tween, Tween? prevTween)
     {
         var prevSibling = prevTween ?? (tween._composition == Composition.Overlap ? null
-            : Composer.PreviousSibling(Composer.GetTweenSiblings(tween.Target, tween.Property, tween.Parent.OwnerEngine), tween._absoluteStartTime, overrideLater: false));
+            : Composer.PreviousSibling(Composer.GetTweenSiblings(tween.Target, tween.Property, tween.Parent.OwnerEngine), tween._absoluteStartTime, taker: null));
         object? inlineValue = null;
         var hasInlineValue = false;
         ResolveEnds(tween._rawFrom, tween._rawTo, prevTween, prevSibling, false, tween._composition == Composition.Offset, tween.Target, tween.Accessor, ref inlineValue, ref hasInlineValue);

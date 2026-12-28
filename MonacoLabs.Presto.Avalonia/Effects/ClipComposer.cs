@@ -13,8 +13,8 @@ namespace MonacoLabs.Presto.Effects;
 /// is laid out from the visual's bounds and follows them while installed, so a <c>%</c> inset or a circle tracks a resize.
 /// </summary>
 /// <remarks>
-/// <c>ClipCircle</c> is a radius fraction, 1 reaching the corner farthest from the center. MOTION-KIT §3.2 gives it a center
-/// too, which one scalar cannot carry, so the center is the companion <c>ClipCircleCenter</c>, a <see cref="RelativePoint"/>
+/// <c>ClipCircle</c> is a radius fraction, 1 reaching the corner farthest from the center. One scalar cannot
+/// carry the center too, so that is the companion <c>ClipCircleCenter</c>, a <see cref="RelativePoint"/>
 /// defaulting to 50%,50%. A visual holds one clip, so an inset and a circle cannot animate it at once; one after the other
 /// switches the kind. An inset that ends at 0 on every side is removed, as is a circle whose radius is at rest at 1: ended there, or not animated.
 /// </remarks>

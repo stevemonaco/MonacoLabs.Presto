@@ -4,8 +4,10 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using MonacoLabs.Presto.Lottie;
+using MonacoLabs.Presto.Lottie.Prebuilt;
 
 namespace MonacoLabs.Presto.Tests.Lottie;
 
@@ -141,6 +143,21 @@ public sealed class LottieRenderThreadTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void AnUnplayedTweenOfTheFrameSurvivesItsStart()
+    {
+        var view = LottieViewTests.Place(View(null));
+        var prepared = Presto.Animate(view, new() { ["Frame"] = 7, Duration = 50, Ease = "linear", Autoplay = false });
+
+        view.Playback = new();
+        Moved(view);
+        view.Playback = null;
+        prepared.Play();
+        Play(200);
+
+        Assert.Equal(7, view.Frame);
+    }
+
+    [AvaloniaFact]
     public void ItDrawsItsFinalFrameAndIdlesWhileTheUIThreadIsBlocked()
     {
         var expected = LottieViewTests.Place(new LottieView { Composition = LottieViewTests.Bar(), Frame = 10 });
@@ -158,6 +175,26 @@ public sealed class LottieRenderThreadTests : CompositorTestBase
         Assert.Null(view.Handler);
         Assert.Equal((10d, 80d), (view.Frame, Holds(view)));
         Assert.Equal(1, _completed);
+    }
+
+    [AvaloniaFact]
+    public void ShowingAfterTheEndDoesNotRunTheEngineAgain()
+    {
+        var host = LottieViewTests.Place(View(null));
+        var handler = new LottieVisualHandler(new LottiePlayerHandle(LottieViewTests.Bar()), 0, Presto.Defaults with { }, (_, _) => _completed++);
+        var visual = ElementComposition.GetElementVisual(host)!.Compositor.CreateCustomVisual(handler);
+        ElementComposition.SetElementChildVisual(host, visual);
+        visual.SendHandlerMessage(LottieRecipes.Frames(0, 10, 100, loop: false));
+        Assert.True(Pump(() => _completed == 1 && !handler.Engine!.IsRunning), "the playback never ended");
+
+        visual.SendHandlerMessage(new LottieVisualHandler.HiddenMessage(true));
+        Tick(Frame);
+        visual.SendHandlerMessage(new LottieVisualHandler.HiddenMessage(false));
+        Tick(Frame);
+
+        Assert.False(handler.Engine!.IsRunning);
+        visual.SendHandlerMessage(LottieVisualHandler.DetachMessage);
+        Tick();
     }
 
     [AvaloniaTheory]
@@ -335,5 +372,44 @@ public sealed class LottieRenderThreadTests : CompositorTestBase
         Tick();
         Tick();
         Assert.Equal(built + 2, LottieVisualHandler.LayerPaintBuilds);
+    }
+
+    [AvaloniaFact]
+    public void TheViewIsListedAsRenderThreadWorkUntilItsPlaybackCompletes()
+    {
+        var view = Playing(Once);
+        Assert.Equal(["Lottie LottieView"], WorkOf(view));
+
+        view.IsVisible = false;
+        Tick();
+        Assert.Equal(["Lottie LottieView"], WorkOf(view));
+
+        view.IsVisible = true;
+        Assert.True(Pump(() => _completed == 1), "the playback never ended");
+        Assert.Empty(WorkOf(view));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Stop")]
+    [InlineData("Seek")]
+    [InlineData("Detach")]
+    [InlineData("UIThread")]
+    public void TheViewIsNoLongerListedOnceItsRenderThreadPlaybackIsCutShort(string cut)
+    {
+        var view = Playing();
+
+        view.Playback = new() { Speed = 2 };
+        Assert.Equal(["Lottie LottieView"], WorkOf(view));
+
+        if (cut == "Stop")
+            view.Playback = null;
+        else if (cut == "Seek")
+            view.Frame = 5;
+        else if (cut == "Detach")
+            WindowOf(view).Content = null;
+        else
+            view.Playback = new() { Thread = AnimationThread.UIThread };
+
+        Assert.Empty(WorkOf(view));
     }
 }

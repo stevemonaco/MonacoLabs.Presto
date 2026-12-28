@@ -184,6 +184,41 @@ public sealed class FollowerTests : BridgeTestBase
         Assert.Equal(AvaloniaProperty.UnsetValue, follower.Value);
     }
 
+    [AvaloniaTheory]
+    [InlineData("Double", double.NaN)]
+    [InlineData("Double", double.PositiveInfinity)]
+    [InlineData("Float", double.NaN)]
+    [InlineData("Float", double.PositiveInfinity)]
+    [InlineData("Point", double.NaN)]
+    [InlineData("Point", double.PositiveInfinity)]
+    public void AValueThatIsNotFiniteShowsAtOnceAndTheNextOneEases(string kind, double broken)
+    {
+        object At(double x) => kind switch
+        {
+            "Double" => x,
+            "Float" => (float)x,
+            _ => new Point(x, 5),
+        };
+        var follower = new Follower(At(0).GetType(), new(), null);
+        double Shown() => follower.Value is Point point ? point.X : Convert.ToDouble(follower.Value);
+        follower.Target(At(0));
+        follower.Target(At(100));
+        Frames.Advance(48, 16);
+
+        follower.Target(At(broken));
+        Frames.Advance(16);
+        Assert.Equal(broken, Shown());
+        Assert.Null(Presto.Engine._head);
+
+        follower.Target(At(20));
+        Assert.Equal(20, Shown());
+        follower.Target(At(120));
+        Frames.Advance(48, 16);
+        Assert.InRange(Shown(), 20.01, 119.99);
+        Frames.Advance(2000, 16);
+        Assert.Equal(120, Shown());
+    }
+
     [AvaloniaFact]
     public void AValueIsConvertedToThePropertyType()
     {
@@ -298,8 +333,6 @@ public sealed class FollowerTests : BridgeTestBase
         Assert.Equal("linear", durationEase.Ease!.Value.Raw);
         Assert.False(durationEase.PreserveVelocity);
 
-        AssertSpring(FollowTiming.Resolve(new() { Spring = "Snappy" }, false), .15, 300);
-        AssertSpring(FollowTiming.Resolve(new() { Spring = "0.2,400" }, false), .2, 400);
         AssertSpring(FollowTiming.Resolve(new() { Bounce = .3, Duration = 200 }, false), .3, 200);
         AssertSpring(FollowTiming.Resolve(new(), false), 0, 500);
         AssertSpring(FollowTiming.Resolve(new() { Ease = Springs.Bouncy }, false), .35, 500);
@@ -328,20 +361,24 @@ public sealed class FollowerTests : BridgeTestBase
     public void ConflictingTimingSourcesThrow()
     {
         Assert.Throws<ArgumentException>(() => FollowTiming.Resolve(new() { Builder = Presto.Build(), Duration = 100 }, false));
-        Assert.Throws<ArgumentException>(() => FollowTiming.Resolve(new() { Spring = "Gentle", Bounce = .2 }, false));
         Assert.Throws<ArgumentException>(() => FollowTiming.Resolve(new() { Bounce = .2, Ease = "linear" }, false));
         Assert.Throws<ArgumentException>(() => FollowTiming.Resolve(new() { Ease = Springs.Gentle, Duration = 100 }, false));
-        Assert.Throws<FormatException>(() => new Follower(typeof(double), new() { Spring = "Wobbly" }, null));
     }
 
     [AvaloniaFact]
     public void SpringPresetsParseByNameOrBounceAndDuration()
     {
-        AssertSpring(FollowTiming.Resolve(new() { Spring = " stiff " }, false), 0, 250);
-        AssertSpring(FollowTiming.Resolve(new() { Spring = "Bouncy" }, false), .35, 500);
-        AssertSpring(FollowTiming.Resolve(new() { Spring = "0.1, 350" }, false), .1, 350);
-        Assert.Throws<FormatException>(() => FollowTiming.Resolve(new() { Spring = "0.1" }, false));
-        Assert.Throws<FormatException>(() => FollowTiming.Resolve(new() { Spring = "bouncy,300" }, false));
+        Assert.Equal((0, 250), Parse(" stiff "));
+        Assert.Equal((.35, 500), Parse("Bouncy"));
+        Assert.Equal((.1, 350), Parse("0.1, 350"));
+        Assert.Throws<FormatException>(() => Parse("0.1"));
+        Assert.Throws<FormatException>(() => Parse("bouncy,300"));
+
+        static (double Bounce, double Duration) Parse(string text)
+        {
+            var spring = FollowTiming.ParseSpring(text);
+            return (spring.Bounce, spring.Duration);
+        }
     }
 
     private static LinearGradientBrush Gradient(Color start, Color end) => new() { GradientStops = { new(start, 0), new(end, 1) } };

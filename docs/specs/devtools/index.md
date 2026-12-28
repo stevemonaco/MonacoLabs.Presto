@@ -1,6 +1,6 @@
 # MonacoLabs.Presto.Avalonia.DevTools specs
 
-One spec per feature; format and usage in [../README.md](../README.md). Find a type's spec by its \	ypes\ list, or search this folder for the type name.
+One spec per feature; format and usage in [../README.md](../README.md). Find a type's spec by its `types` list, or search this folder for the type name.
 
 ## Overlay
 

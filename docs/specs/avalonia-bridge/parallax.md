@@ -8,8 +8,8 @@ sources:
   - MonacoLabs.Presto.Avalonia/Parallax.cs
   - MonacoLabs.Presto.Avalonia/ParallaxScene.cs
   - MonacoLabs.Presto.Avalonia/ParallaxSceneExtension.cs
-  - MonacoLabs.Presto.Avalonia/Presence.cs
-  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.cs
+  - MonacoLabs.Presto.Avalonia/ExitGhost.cs
+  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.Values.cs
   - MonacoLabs.Presto.Avalonia/Events/PointerTracker.cs
   - MonacoLabs.Presto.Avalonia/Events/ScrollContainer.cs
   - MonacoLabs.Presto.Avalonia/Events/ScrollGeometry.cs
@@ -70,7 +70,7 @@ A host declares a camera (`Parallax.Scene`) and each control below it declares h
 
 - **BRIDGE-PARALLAX-010** — The pointer value shall be, on each axis, the negated offset of the pointer from the host's center over half its size, clamped to −1 and 1.
   - Tests: `ParallaxTests.EachLayerMovesByItsDepthAgainstThePointerAndRestsAtItsLayoutPosition`, `ParallaxTests.AWindowCanBeTheHost`
-- **BRIDGE-PARALLAX-011** — The pointer value shall follow the pointer through the scene's `Spring`, parsed as `FollowParams.Spring` is (BRIDGE-FOLLOW-059, -060), and be clamped again after it, so a spring that overshoots never moves a layer past its travel.
+- **BRIDGE-PARALLAX-011** — The pointer value shall follow the pointer through the scene's `Spring`, parsed as the `Spring` of `{presto:Follow}` is (BRIDGE-FOLLOW-059, -060), and be clamped again after it, so a spring that overshoots never moves a layer past its travel.
   - Tests: `ParallaxTests.ThePointerIsFollowedThroughTheSpringAndLeavingTheHostSpringsBack`, `ParallaxTests.ASpringThatOvershootsIsHeldWithinTheTravel`
 - **BRIDGE-PARALLAX-012** — When `Spring` names no spring, setting it shall throw `FormatException`.
   - Tests: `ParallaxTests.ASpringThatIsNoSpringThrows`

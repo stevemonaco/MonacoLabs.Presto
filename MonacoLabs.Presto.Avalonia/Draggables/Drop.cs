@@ -12,13 +12,13 @@ public static class Drop
         AvaloniaProperty.RegisterAttached<Control, string?>("Group", typeof(Drop));
 
     /// <summary>Whether draggables consider the zone; true by default.</summary>
-    public static readonly AttachedProperty<bool> IsEnabledProperty =
-        AvaloniaProperty.RegisterAttached<Control, bool>("IsEnabled", typeof(Drop), defaultValue: true);
+    public static readonly AttachedProperty<bool> EnabledProperty =
+        AvaloniaProperty.RegisterAttached<Control, bool>("Enabled", typeof(Drop), defaultValue: true);
 
     static Drop()
     {
         GroupProperty.Changed.AddClassHandler<Control>(HandleGroupChanged);
-        IsEnabledProperty.Changed.AddClassHandler<Control>((zone, e) =>
+        EnabledProperty.Changed.AddClassHandler<Control>((zone, e) =>
         {
             if (e.NewValue is false)
                 DropZones.Leave(zone);
@@ -32,10 +32,10 @@ public static class Drop
     public static void SetGroup(Control control, string? value) => control.SetValue(GroupProperty, value);
 
     /// <summary>Gets whether draggables consider <paramref name="control"/> as a zone.</summary>
-    public static bool GetIsEnabled(Control control) => control.GetValue(IsEnabledProperty);
+    public static bool GetEnabled(Control control) => control.GetValue(EnabledProperty);
 
     /// <summary>Sets whether draggables consider <paramref name="control"/> as a zone.</summary>
-    public static void SetIsEnabled(Control control, bool value) => control.SetValue(IsEnabledProperty, value);
+    public static void SetEnabled(Control control, bool value) => control.SetValue(EnabledProperty, value);
 
     private static void HandleGroupChanged(Control zone, AvaloniaPropertyChangedEventArgs e)
     {

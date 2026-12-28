@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Compositor;
@@ -20,6 +21,9 @@ public abstract class BridgeTestBase : MonacoLabs.Presto.Tests.EngineTestBase
     /// <summary>Archivo's variable face: <c>wght</c> 100–900 (default 600) and <c>wdth</c> 62–125 (default 100).</summary>
     protected static readonly FontFamily ArchivoVariable = new("avares://MonacoLabs.Presto.Avalonia.Tests/Fonts/Variable#Archivo");
 
+    /// <summary>Noto Sans Hebrew cut down to the Hebrew letters and points and ASCII, its no-break space made as wide as its space.</summary>
+    protected static readonly FontFamily Hebrew = new("avares://MonacoLabs.Presto.Avalonia.Tests/Fonts/Hebrew#Noto Sans Hebrew");
+
     protected BridgeTestBase()
     {
         // A plain [Fact] resets the engine off the UI thread, canceling an earlier test's leftovers from the wrong thread.
@@ -27,7 +31,9 @@ public abstract class BridgeTestBase : MonacoLabs.Presto.Tests.EngineTestBase
         PrestoAvalonia.EnsureInitialized();
         Presto.Engine.FrameSource = Frames; // EnsureInitialized installs the Avalonia source over the base's manual one
         Presto.Engine._timeOffset = 0;
-        Presto.Engine.TimerCreated = DetachTracker.Track; // the base clears the hook EnsureInitialized installed
+        // The base clears the hooks EnsureInitialized installed.
+        Presto.Engine.TimerCreated = DetachTracker.Track;
+        Presto.Engine.TimerRevived = DetachTracker.Revive;
         PrestoAvalonia.WhenDetached = WhenDetached.Pause;
         // Earlier tests leave their windows open, and their triggers would replay on this test's flag changes.
         Followers(Presto.Engine).Clear();
@@ -125,16 +131,14 @@ public abstract class BridgeTestBase : MonacoLabs.Presto.Tests.EngineTestBase
     protected static PixelRect Ink(Window window)
     {
         using var frame = window.CaptureRenderedFrame()!;
-        using var locked = frame.Lock();
+        var (pixels, stride) = PixelsOf(frame);
         var (width, height) = (frame.PixelSize.Width, frame.PixelSize.Height);
-        var pixels = new byte[locked.RowBytes * height];
-        Marshal.Copy(locked.Address, pixels, 0, pixels.Length);
         int left = width, top = height, right = -1, bottom = -1;
         for (var y = 0; y < height; y++)
         {
             for (var x = 0; x < width; x++)
             {
-                var at = (y * locked.RowBytes) + (x * 4);
+                var at = (y * stride) + (x * 4);
                 if (pixels[at] + pixels[at + 1] + pixels[at + 2] > 300)
                     continue;
                 (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
@@ -142,6 +146,25 @@ public abstract class BridgeTestBase : MonacoLabs.Presto.Tests.EngineTestBase
         }
         return new PixelRect(left, top, right - left + 1, bottom - top + 1);
     }
+
+    protected static (byte[] Pixels, int Stride) PixelsOf(WriteableBitmap bitmap)
+    {
+        using var locked = bitmap.Lock();
+        var pixels = new byte[locked.RowBytes * locked.Size.Height];
+        Marshal.Copy(locked.Address, pixels, 0, pixels.Length);
+        return (pixels, locked.RowBytes);
+    }
+
+    protected static (byte[] Pixels, int Stride) PixelsOf(Window window)
+    {
+        // What was taken out of the tree leaves the scene a frame later.
+        window.CaptureRenderedFrame()?.Dispose();
+        using var frame = window.CaptureRenderedFrame()!;
+        return PixelsOf(frame);
+    }
+
+    /// <summary>The box of <paramref name="visual"/> as drawn in <paramref name="window"/>, mirrored or not.</summary>
+    protected static Rect WindowRect(Visual visual, Visual window) => new Rect(visual.Bounds.Size).TransformToAABB(visual.TransformToVisual(window)!.Value);
 
     /// <summary>Renders two frames so the compositor commits removed visuals, then forces a full GC cycle.</summary>
     protected static void FlushAndCollect(Window window)

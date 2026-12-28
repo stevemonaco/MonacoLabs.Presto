@@ -53,6 +53,11 @@ public sealed class AnimatedTextTests : CompositorTestBase
                 control.SetValue(TextBlock.TextProperty, "fit office final");
                 control.SetValue(TextBlock.FontFamilyProperty, ArchivoVariable);
                 break;
+            case "hebrew":
+                control.SetValue(TextBlock.TextProperty, "שָׁלוֹם (עולם), abc 12 יופי\nתודה");
+                control.SetValue(TextBlock.FontFamilyProperty, Hebrew);
+                control.SetValue(Visual.FlowDirectionProperty, FlowDirection.RightToLeft);
+                break;
             case "cut short":
                 control.VerticalAlignment = VerticalAlignment.Center;
                 control.Height = 19;
@@ -147,6 +152,7 @@ public sealed class AnimatedTextTests : CompositorTestBase
     [InlineData("features")]
     [InlineData("padded")]
     [InlineData("ligatures")]
+    [InlineData("hebrew")]
     [InlineData("cut short")]
     public void AtRestItHasTheSizeAndDrawingOfATextBlockWithTheSameProperties(string look)
     {
@@ -338,7 +344,7 @@ public sealed class AnimatedTextTests : CompositorTestBase
         ThreadedAnimation? played = null;
         text.AddEffect(control => played = PrestoAvalonia.Animate(control.Glyphs, reveal, thread));
         Run(60);
-        Assert.True(played!.OnCompositor ? played.Compositor!.Completed : played.UIThread!.Completed);
+        Assert.True(played!.Completed);
 
         // The first width breaks the lines elsewhere but keeps their count and so the length of the run; the second adds lines.
         foreach (var width in (double[])[280, 180])

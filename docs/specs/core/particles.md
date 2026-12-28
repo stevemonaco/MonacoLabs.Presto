@@ -196,10 +196,10 @@ depends:
 
 ### Validation
 
-- **CORE-PARTICLES-046** — The constructor shall throw `ArgumentOutOfRangeException` when `MaxParticles` is negative, when `Lifetime.Min` is not above 0 (NaN included), or when `Lifetime.Max` is not at least `Lifetime.Min`; a `MaxParticles` of 0 is valid and never spawns.
-  - Tests: `ParticleSystemTests.ConstructorRejectsNegativeMaxParticlesAndNonPositiveOrInvertedLifetime`
-- **CORE-PARTICLES-047** — `Step` shall throw `ArgumentOutOfRangeException` for a negative `dt`; a `dt` of 0 is valid.
-  - Tests: `ParticleSystemTests.StepRejectsNegativeDtAndAcceptsZero`
+- **CORE-PARTICLES-046** — The constructor shall throw `ArgumentOutOfRangeException` when `MaxParticles` is negative, when `Lifetime.Min` is not above 0 (NaN included), when `Lifetime.Max` is not at least `Lifetime.Min`, or when `Rate` is not finite, and `ArgumentException` when `Colors` is empty; a `MaxParticles` of 0 is valid and never spawns.
+  - Tests: `ParticleSystemTests.ConstructorRejectsNegativeMaxParticlesAndNonPositiveOrInvertedLifetime`, `ParticleSystemTests.ANonFiniteRateThrows`, `ParticleSystemTests.EmptyColorsThrow`
+- **CORE-PARTICLES-047** — `Step` shall throw `ArgumentOutOfRangeException` for a `dt` that is negative or not finite; a `dt` of 0 is valid.
+  - Tests: `ParticleSystemTests.StepRejectsNegativeDtAndAcceptsZero`, `ParticleSystemTests.ANonFiniteStepThrows`
 - **CORE-PARTICLES-053** — `ParticleCurve.Through` and the `ParticleGradient` constructor shall throw `ArgumentException` for no stops, an age outside 0..1 or NaN, or ages that decrease.
   - Tests: `ParticleCurveTests.StopsNeedAgesFrom0To1InOrder`
 - **CORE-PARTICLES-054** — The `ParticleSystem` constructor shall throw `ArgumentException` when `ColorOverLife` is set together with `ColorMix` or `EndColor`.
@@ -264,7 +264,7 @@ depends:
 - **A path is driven by the system's own clock, from `Start`, and not by its emission.** Reason: a trail, the head it follows and what happens on arrival must agree to the frame, and only the step sees them all; a head is a burst with no emission, and has to fly on after `Stop`. Rejected: animating the head elsewhere and moving the emitter from it, on two clocks that drift apart.
 - **`Attached` moves particles by the origin's change each step.** The rotation follows the heading the same way. Reason: it needs no new fields in `ParticleState`, and velocity and forces still apply in world space on top, so an attached particle can also drift. Rejected: a separate local-space position, which doubles the work of the step for a rarely used mode.
 - **A path loops through a `LoopCount`, not a flag.** Reason: a comet that flies two laps and lands is as natural as an endless orbit, and `LoopCount` is how every other Presto clock counts repeats, `true` included. Rejected: a `bool`, which leaves the finite case to a timer outside the scene's clock; `Alternate`, which no sample asks for, since a path that should come back can be drawn closed or there and back.
-- **`Loop` and `Offset` are init-only properties, not positional parameters.** Reason: `EmitterPath`'s primary constructor is shipped, and a new positional parameter changes its signature; both are also rarely set, which the positional list is not for.
+- **`EmitterPath` has properties, not positional parameters.** `Path` and `Duration` are `required`, the rest `init`. Reason: a member added to a positional record changes its constructor and `Deconstruct`, which breaks. Rejected: a positional start with later members as `init` properties beside it, which `Loop` and `Offset` were.
 - **`Offset` is in milliseconds.** Reason: time is milliseconds in every Presto API; `Duration / 4` reads as a quarter lap at the call site, and one unit serves paths of different durations in step. It must be finite and not negative: on a looping path, three quarters ahead is a quarter behind. Rejected: a fraction of a lap, a second unit for the same clock.
 - **`PathTime` counts on through the laps, unwrapped.** Reason: in step then means the same clock for paths of any `Duration` or lap count, and a rider started in step on lap 3 of 5 finishes with the one it follows. Rejected: a lap-relative progress, which loses which lap it is on.
 - **An open path's seam jumps; attached particles jump with it; inherited velocity does not.** Reason: attached particles belong to the emitter wherever it is, while a spawn's inherited velocity is the emitter's motion, and a jump of a whole path in one step is not motion. Using the move along the path is one rule: on a closed path it is the plain displacement. Rejected: making a looping path close itself, which changes the curve a caller drew.
@@ -275,6 +275,7 @@ depends:
 - **The `Start` burst inherits nothing.** Reason: it is spawned outside any step, where the emitter has no velocity yet, and a restart would otherwise reuse a stale one.
 - **`InheritVelocity` with `Attached` throws.** Reason: an attached particle already moves with its emitter, so inheriting would count that motion twice. Rejected: one silently winning.
 - **A step of 0 leaves a moved origin pending.** Reason: the bridge steps a scene by 0 on the first frame after a wake (BRIDGE-PARTICLES-056), which would otherwise swallow a move, and a displacement over no time has no velocity.
+- **Numbers are checked where they enter.** `Colors` and `Rate` throw in the constructor, the step in `Step`, positive infinity included: it would end every particle and leave the path's clock infinite. Reason: the constructor already checks the other numbers, and an exception there names the caller, where one from a scene's step comes from the render thread. Rejected: capping the spawns of one long step, which would change the random draws of long finite steps, and no real step is long enough to matter.
 - **Particles are not seekable; pause is per effect.** See BRIDGE-PARTICLES.
 - **Reduced motion emits nothing; hand-built scenes are exempt.** See BRIDGE-PARTICLES.
 - **Particle caps drop over-cap spawns.** See BRIDGE-PARTICLES.

@@ -18,7 +18,7 @@ public record AnimationParams : TimerParams
     /// <summary>A <c>with</c> copy shares this dictionary; every consumer only reads it.</summary>
     internal OrderedDictionary<string, TweenValue> Properties { get; init; } = new();
 
-    /// <summary>How long each property takes, in milliseconds, or a <see cref="FunctionValue"/> giving each target its own.</summary>
+    /// <summary>How long each property takes, in milliseconds, or a <see cref="FunctionValue"/> giving each target its own; a negative or NaN one counts as 0.</summary>
     public new TweenValue? Duration { get; init; }
 
     /// <summary>How long each property waits before it starts, in milliseconds, or a <see cref="FunctionValue"/> or <see cref="Stagger"/> giving each target its own.</summary>
@@ -41,6 +41,13 @@ public record AnimationParams : TimerParams
     /// When false, each property is left alone until the playhead reaches its tween.
     /// </summary>
     public bool? ImmediateRender { get; init; }
+
+    /// <summary>
+    /// Whether a <see cref="Spring"/> that replaces a tween still moving the same property starts at the speed the value has, instead of
+    /// from rest; <c>false</c> by default. The carried speed also changes how long the spring takes to settle.
+    /// </summary>
+    /// <remarks>Only the first keyframe of an animation that starts at once keeps the speed; a delayed one and a timeline's child start from rest.</remarks>
+    public bool? PreserveVelocity { get; init; }
 
     /// <summary>Animates the properties through a sequence of frames rather than straight to a single value.</summary>
     public Keyframes? Keyframes { get; init; }
@@ -66,6 +73,12 @@ public record AnimationParams : TimerParams
 
     /// <summary>Creates the animation canceled, its tweens in no sibling list until it is first reset, restarted or seeked.</summary>
     internal bool CreatedDetached { get; init; }
+
+    /// <summary>
+    /// The moving tween each property takes over from, by canonical name, for a target of its own that has no siblings to find it among,
+    /// as the compositor's mirror has. One that is paused, waiting or done is left out. Such an animation is only sampled, so its springs do not complete.
+    /// </summary>
+    internal IReadOnlyDictionary<string, Tween>? TakesOver { get; init; }
 
     /// <summary>What a host replays the animation for when it changes, opaque to the core.</summary>
     internal object? ReplayOn { get; init; }
@@ -99,6 +112,7 @@ public record AnimationParams : TimerParams
             Modifier = r.Modifier ?? Modifier,
             Composition = r.Composition ?? Composition,
             ImmediateRender = r.ImmediateRender ?? ImmediateRender,
+            PreserveVelocity = r.PreserveVelocity ?? PreserveVelocity,
             OnRender = r.OnRender ?? OnRender,
             Id = r.Id ?? Id,
             LoopDelay = r.LoopDelay ?? LoopDelay,

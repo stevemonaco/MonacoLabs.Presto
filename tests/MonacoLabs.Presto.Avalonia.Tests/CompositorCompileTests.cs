@@ -12,7 +12,7 @@ namespace MonacoLabs.Presto.Tests;
 /// Covers the compile half of COMPOSITOR-PLAN §4.3. tests/suites/waapi.test.js is DOM and WAAPI only and has no portable
 /// counterpart, so these assert the same behavior against the compiled key frame tracks instead.
 /// </summary>
-public sealed class CompositorCompileTests : BridgeTestBase
+public sealed class CompositorCompileTests : CompositorTestBase
 {
     [AvaloniaFact]
     public void XAndYCompileIntoOneSampledTranslationTrack()
@@ -72,10 +72,7 @@ public sealed class CompositorCompileTests : BridgeTestBase
         {
             var progress = i / 50d;
             animation.Seek(progress * animation.Duration);
-            var k = Math.Max(1, Array.FindIndex(track.Keys, key => key >= progress));
-            var local = (progress - track.Keys[k - 1]) / (track.Keys[k] - track.Keys[k - 1]);
-            var sampled = track.Values[k - 1][0] + ((track.Values[k][0] - track.Values[k - 1][0]) * track.Easings[k].Ease(local));
-            Assert.Equal((double)PrestoAvalonia.Get(border, "X")!, sampled, 1e-6);
+            Assert.Equal((double)PrestoAvalonia.Get(border, "X")!, ValueAt(track, progress), 1e-6);
         }
     }
 
@@ -643,6 +640,22 @@ public sealed class CompositorCompileTests : BridgeTestBase
     }
 
     [AvaloniaTheory]
+    [InlineData(null, true, true)]
+    [InlineData(null, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, false)]
+    public void PreserveVelocityComesFromTheParamsThenTheEngineDefaults(bool? set, bool byDefault, bool keeps)
+    {
+        Presto.Defaults.PreserveVelocity = byDefault;
+        var bar = ShowBar();
+        MoveTo(bar, new() { ["X"] = 100, Duration = 1000, Ease = "linear" }, 400, AnimationThread.Compositor);
+
+        var track = Assert.Single(Compile(bar, new() { ["X"] = 0, Ease = s_spring, PreserveVelocity = set }));
+
+        Assert.Equal(keeps, ValueAt(track, .01) > ValueAt(track, 0));
+    }
+
+    [AvaloniaTheory]
     [InlineData(null, true, false)]
     [InlineData(null, false, true)]
     [InlineData(true, false, false)]
@@ -681,6 +694,170 @@ public sealed class CompositorCompileTests : BridgeTestBase
             Assert.Null(thrown);
         else
             Assert.Equal("ImmediateRender has no counterpart on the compositor.", Assert.IsType<NotSupportedException>(thrown).Message);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("X", 100, 0, .1)]
+    [InlineData("X", 100, 40, .1)]
+    [InlineData("Rotate", "1turn", 0, 2 * Math.PI / 1000)]
+    [InlineData("Opacity", 0, 1, -.001)]
+    [InlineData("Scrim", 1, 0, .001)]
+    public void ATakeoversSpringStartsAtTheSpeedOfTheMirrorAndFollowsTheUIThreadsCurve(string property, object to, double then, double speed)
+    {
+        var move = new AnimationParams { [property] = to is string turn ? turn : Convert.ToDouble(to), Duration = 1000, Ease = "linear" };
+        var spring = new AnimationParams { [property] = then, Ease = s_spring, PreserveVelocity = true };
+        var (bar, twin) = (ShowBar(), ShowBar());
+        var old = MoveTo(bar, move, 400, AnimationThread.Compositor);
+        MoveTo(twin, move, 400, AnimationThread.UIThread);
+        old.Seek(400);
+
+        var track = Assert.Single(Compile(bar, PrestoAvalonia.ForCompositor(spring)));
+        var onUI = Presto.Animate(twin, spring);
+
+        Assert.NotEqual(s_spring.SettlingDuration, onUI.Duration);
+        Assert.Equal(onUI.Duration, track.Duration.TotalMilliseconds, 1e-3);
+        // A sampled track averages the turn over its first segment, a hundredth of the run.
+        Assert.Equal(speed, (ValueAt(track, .001) - ValueAt(track, 0)) / (.001 * onUI.Duration), Math.Abs(speed) * (track.Keys.Length == 2 ? .05 : .5));
+        for (var i = 0; i <= 100; i++)
+        {
+            onUI.Seek(i / 100d * onUI.Duration);
+            var expected = property == "Rotate" ? MirrorOf(twin).Rotate * Math.PI / 180 : Convert.ToDouble(PrestoAvalonia.Get(twin, property));
+            Assert.Equal(property is "Opacity" or "Scrim" ? Math.Clamp(expected, 0, 1) : expected, ValueAt(track, i / 100d), 1e-3);
+        }
+    }
+
+    [AvaloniaFact]
+    public void ARecolorsSpringStartsAtTheSpeedOfTheMirrorAndFollowsTheUIThreadsCurve()
+    {
+        var move = new AnimationParams { ["Background"] = "#0000ff", Duration = 1000, Ease = "linear" };
+        var spring = new AnimationParams { ["Background"] = "#00ff00", Ease = s_spring, PreserveVelocity = true };
+        var (bar, twin) = (ShowBar(), ShowBar());
+        var old = MoveTo(bar, move, 400, AnimationThread.Compositor);
+        MoveTo(twin, move, 400, AnimationThread.UIThread);
+        old.Seek(400);
+
+        var track = Assert.Single(Compile(bar, PrestoAvalonia.ForCompositor(spring)));
+        var atRest = Assert.Single(Compile(bar, PrestoAvalonia.ForCompositor(spring with { PreserveVelocity = false })));
+        var onUI = Presto.Animate(twin, spring);
+
+        Assert.Equal(onUI.Duration, track.Duration.TotalMilliseconds, 1e-3);
+        Assert.True(ColorAt(track, 3).B > ColorAt(atRest, 3).B + 3, "the blue it was gaining stopped at once");
+        for (var i = 0; i <= 100; i++)
+        {
+            onUI.Seek(i / 100d * onUI.Duration);
+            AssertNear(((ISolidColorBrush)twin.Background!).Color, ColorAt(track, i), 1);
+        }
+
+        static Color ColorAt(CompiledTrack track, int key) => Color.FromUInt32((uint)track.Values[key][0]);
+    }
+
+    [AvaloniaFact]
+    public void AGradientsAngleAndOffsetsEachKeepTheirSpeed()
+    {
+        static TweenValue Cone(double angle, double offset) =>
+            TweenValue.Of(new ConicGradientBrush { Angle = angle, GradientStops = [new GradientStop(Colors.Red, 0), new GradientStop(Colors.Blue, offset)] });
+        var bar = ShowBar();
+        MoveTo(bar, new() { ["Background"] = TweenValue.FromTo(Cone(0, .5), Cone(100, .5)), Duration = 1000, Ease = "linear" }, 400, AnimationThread.Compositor);
+
+        var tracks = Compile(bar, new() { ["Background"] = Cone(0, .5), Ease = s_spring, PreserveVelocity = true });
+
+        var angle = Assert.Single(tracks, track => track.Address.Member == "Angle");
+        Assert.True(ValueAt(angle, .01) > ValueAt(angle, 0) + .5, "the angle turned back at once");
+        Assert.Equal(0, angle.Values[^1][0], 1e-6);
+        Assert.All(Assert.Single(tracks, track => track.Address is { Member: "Offset", Stop: 1 }).Values, value => Assert.Equal(.5, value[0], 1e-6));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("delayed")]
+    [InlineData("not a spring")]
+    [InlineData("without ImmediateRender")]
+    [InlineData("reversed")]
+    [InlineData("another property")]
+    [InlineData("paused")]
+    [InlineData("completed")]
+    [InlineData("waiting")]
+    public void WithoutAMovingPropertyOrASpringToThrowATakeoverStartsFromRest(string kind)
+    {
+        var bar = ShowBar();
+        var move = new AnimationParams { ["X"] = 100, Duration = 1000, Ease = "linear", Delay = kind == "waiting" ? 5000 : 0 };
+        var old = MoveTo(bar, move, kind switch { "completed" => 1000, "waiting" => 0, _ => 400 }, AnimationThread.Compositor);
+        if (kind == "paused")
+            old.Pause();
+        var plain = new CompositorAnimationParams { ["X"] = 0, Ease = s_spring };
+        plain = kind switch
+        {
+            "delayed" => plain with { Delay = 100 },
+            "not a spring" => plain with { Ease = "outQuad", Duration = 300 },
+            "without ImmediateRender" => plain with { ImmediateRender = false },
+            "reversed" => plain with { Reversed = true },
+            "another property" => new() { ["Y"] = 50, Ease = s_spring },
+            _ => plain,
+        };
+
+        var expected = Assert.Single(Compile(bar, plain));
+        var actual = Assert.Single(Compile(bar, plain with { PreserveVelocity = true }));
+
+        Assert.Equal(expected.Duration, actual.Duration);
+        Assert.Equal(expected.Delay, actual.Delay);
+        Assert.Equal(expected.Keys, actual.Keys);
+        Assert.Equal(expected.Values, actual.Values);
+        for (var i = 0; i <= 20; i++)
+            Assert.Equal(ValueAt(expected, i / 20d), ValueAt(actual, i / 20d));
+    }
+
+    [AvaloniaFact]
+    public void TargetsAtDifferentSpeedsGetTheirOwnTracks()
+    {
+        Border[] bars = [ShowBar(), ShowBar()];
+        var first = MoveTo(bars[0], new() { ["X"] = 100, Duration = 1000, Ease = "linear" }, 400, AnimationThread.Compositor);
+        MoveTo(bars[1], new() { ["X"] = 100, Duration = 500, Ease = "linear" }, 200, AnimationThread.Compositor);
+        first.Seek(400);
+
+        var compiled = CompositorCompiler.Compile(bars, new() { ["X"] = 0, Ease = s_spring, PreserveVelocity = true });
+
+        double Moved(int i) => ValueAt(compiled[i].Tracks[0], 5 / compiled[i].Tracks[0].Duration.TotalMilliseconds) - ValueAt(compiled[i].Tracks[0], 0);
+        Assert.Equal(40, ValueAt(compiled[0].Tracks[0], 0), 1e-6);
+        Assert.Equal(40, ValueAt(compiled[1].Tracks[0], 0), 1e-6);
+        Assert.Equal(.5, Moved(0), .1);
+        Assert.Equal(1, Moved(1), .1);
+    }
+
+    [AvaloniaFact]
+    public void ATakeoverThatKeepsTheSpeedLeavesTheCallersSpringAlone()
+    {
+        var raised = 0;
+        var spring = new Spring(stiffness: 120, damping: 12, onComplete: _ => raised++);
+        var bar = ShowBar();
+        MoveTo(bar, new() { ["X"] = 100, Duration = 1000, Ease = "linear" }, 400, AnimationThread.Compositor);
+
+        var tracks = Compile(bar, new() { ["X"] = 0, ["Rotate"] = 90, ["ScaleX"] = new TweenParams { To = 2, Ease = spring }, Ease = spring, PreserveVelocity = true });
+        foreach (var track in tracks)
+        {
+            for (var i = 0; i <= 200; i++)
+                ValueAt(track, i / 200d);
+        }
+
+        Assert.Equal(0, raised);
+        Assert.False(spring.Completed);
+        Assert.Null(spring.Parent);
+    }
+
+    private static readonly Spring s_spring = new(stiffness: 120, damping: 12);
+
+    /// <summary>Starts <paramref name="move"/> on <paramref name="visual"/> and leaves it playing at <paramref name="time"/>.</summary>
+    private ThreadedAnimation MoveTo(Visual visual, AnimationParams move, double time, AnimationThread thread)
+    {
+        var animation = PrestoAvalonia.Animate(visual, move, thread);
+        Frames.Advance(Frame);
+        return animation.Seek(time);
+    }
+
+    /// <summary>What <paramref name="track"/> draws of its first component at <paramref name="progress"/>.</summary>
+    private static double ValueAt(CompiledTrack track, double progress)
+    {
+        var k = Math.Max(1, Array.FindIndex(track.Keys, key => key >= (float)progress));
+        var local = (progress - track.Keys[k - 1]) / (track.Keys[k] - track.Keys[k - 1]);
+        return track.Values[k - 1][0] + ((track.Values[k][0] - track.Values[k - 1][0]) * track.Easings[k].Ease(local));
     }
 
     private static CompiledTrack[] Compile(Visual visual, CompositorAnimationParams parameters) =>

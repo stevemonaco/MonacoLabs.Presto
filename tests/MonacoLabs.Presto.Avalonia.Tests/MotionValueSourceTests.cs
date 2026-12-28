@@ -45,9 +45,9 @@ public sealed class MotionValueSourceTests : BridgeTestBase
     public void ScrollValuesFollowTheOffsetOnBothAxes()
     {
         var (_, scroller, _) = ShowScroller();
-        var x = PrestoAvalonia.ScrollValue(scroller, ScrollAxis.Horizontal);
+        var x = PrestoAvalonia.ScrollValue(scroller, Orientation.Horizontal);
         var y = PrestoAvalonia.ScrollValue(scroller);
-        var progressX = PrestoAvalonia.ScrollValue(scroller, ScrollAxis.Horizontal, progress: true);
+        var progressX = PrestoAvalonia.ScrollValue(scroller, Orientation.Horizontal, progress: true);
         var progressY = PrestoAvalonia.ScrollValue(scroller, progress: true);
 
         ScrollTo(scroller, 200, 100);
@@ -84,7 +84,7 @@ public sealed class MotionValueSourceTests : BridgeTestBase
         var vertical = ScrollStage.Show();
         var horizontal = ScrollStage.Show(Orientation.Horizontal);
         var down = PrestoAvalonia.ScrollRemainingValue(vertical.Scroller);
-        var across = PrestoAvalonia.ScrollRemainingValue(horizontal.Scroller, ScrollAxis.Horizontal);
+        var across = PrestoAvalonia.ScrollRemainingValue(horizontal.Scroller, Orientation.Horizontal);
 
         Assert.Equal(500d, down.Value);
         Assert.Equal(500d, across.Value);

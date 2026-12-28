@@ -175,6 +175,8 @@ The engine is the root clock: it owns the linked list of running root timers and
   - Tests: `ClockTests.FpsHigherThanDefaultFrameRateRaisesDefault`
 - **CORE-ENGINE-050** — When `Clock.Speed` is set below 1e-11, the clock shall store 1e-11, so it never stops or runs backwards.
   - Tests: `ClockTests.SpeedClampsToMinValue`
+- **CORE-ENGINE-073** — `Clock` shall have no constructor an app can call, so nothing outside the core derives from it.
+  - Tests: untested
 - ~~**CORE-ENGINE-051**~~ — Removed: the engine's `Speed` now clamps like `Clock.Speed` (CORE-ENGINE-071).
 - **CORE-ENGINE-071** — When the engine's `Speed` is set below 1e-11, the engine shall store 1e-11, so it never stops or runs backwards.
   - Tests: `ParametersTests.EngineSpeedBelowMinValueClampsAndKeepsTimersFinite`

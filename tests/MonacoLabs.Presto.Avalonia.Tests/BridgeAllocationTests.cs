@@ -393,7 +393,7 @@ public sealed class BridgeAllocationTests : CompositorTestBase
         var bare = BytesPerOffsetWrite(ScrollStage.Show().Scroller);
         var stage = ScrollStage.Show();
         var shadow = new Border();
-        Scroll.SetCueEdge(shadow, ScrollEdge.Bottom);
+        Scroll.SetCueEdge(shadow, Edge.Bottom);
         Scroll.SetCueFor(shadow, stage.Scroller);
         stage.Panel.Children.Add(shadow);
         Scroll.SetFadeEdges(stage.Scroller, 24);
@@ -699,6 +699,30 @@ public sealed class BridgeAllocationTests : CompositorTestBase
 
         Assert.True(idle == 0 && hovered == 0 && rested == 0,
             $"{idle:0.##} bytes per tick idle, {hovered:0.##} hovered, {rested:0.##} at rest");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, AnimationThread.UIThread, 192)]
+    [InlineData(true, AnimationThread.UIThread, 192)]
+    [InlineData(false, AnimationThread.Compositor, 0)]
+    [InlineData(true, AnimationThread.Compositor, 0)]
+    public void ASpringyHoverInterruptedMidFlightTicksWithinBudget(bool diagnostics, AnimationThread thread, int budget)
+    {
+        Presto.Engine.Diagnostics.Enabled = diagnostics;
+        var box = Box();
+        PrestoAvalonia.SetThread(box, thread);
+        // Slow enough to be in flight through every measured frame.
+        Motion.SetHover(box, Presto.Build().Scale(1.1).Ease(Eases.Spring(stiffness: 1, damping: .5)));
+        var window = Show(box);
+        window.MouseMove(new Point(25, 25));
+        Play(480, 16);
+        window.MouseMove(new Point(150, 150));
+        Tick();
+
+        var returning = BytesPerTick();
+
+        Assert.NotEmpty(PlayingOn(box));
+        Assert.True(returning <= budget, $"{returning:0.##} bytes per tick");
     }
 
     [AvaloniaTheory]

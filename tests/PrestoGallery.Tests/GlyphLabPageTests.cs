@@ -3,6 +3,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto;
+using MonacoLabs.Presto.Tests;
 using PrestoGallery.Showcase.Pages;
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -86,6 +87,24 @@ public sealed class GlyphLabPageTests
         SceneHarness.AssertPlain(word, "SHARDS");
         Assert.Equal(1, word.Opacity, 3);
         Assert.Empty(OverlayLayer.GetOverlayLayer(word)!.GetVisualDescendants().OfType<Path>());
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public void WhereTheRendererCannotReadOutlinesTheLettersStillAdvanceWithoutContours()
+    {
+        using var other = OtherSkiaBindings.Enter();
+        var page = new GlyphLabPage();
+        var window = SceneHarness.Show(page, 1280, 1800, frames: 2);
+        var word = page.GetControl<TextBlock>("ShatterWord");
+        page.GetControl<ToggleSwitch>("ContoursToggle").IsChecked = true;
+
+        SceneHarness.Click(window, word);
+        TestFrames.Tick((1400 / 16) + 62);
+
+        Assert.Empty(page.GetControl<Canvas>("ContourLayer").Children);
+        SceneHarness.AssertPlain(page.GetControl<TextBlock>("Glyph"), "B");
+        SceneHarness.AssertPlain(word, "GLYPHS");
         SceneHarness.Close(window);
     }
 

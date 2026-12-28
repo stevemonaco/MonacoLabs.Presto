@@ -17,15 +17,15 @@ public sealed class MorphIconExtension : MarkupExtension
     public Geometry? To { get; set; }
 
     /// <summary>Milliseconds to show <see cref="To"/> before morphing back; 0, the default, keeps it.</summary>
-    public double Hold { get; set; }
+    public double HoldDuration { get; set; }
 
     /// <summary>Whether the icon is scaled into the bounds of the path's own; on by default.</summary>
     public bool Fit { get; set; } = true;
 
     /// <inheritdoc/>
-    public override object ProvideValue(IServiceProvider serviceProvider) => new MorphIconAction(To, Hold > 0 ? Hold : null, Fit);
+    public override object ProvideValue(IServiceProvider serviceProvider) => new MorphIconAction(To, HoldDuration > 0 ? HoldDuration : null, Fit);
 
-    private sealed class MorphIconAction(Geometry? to, double? hold, bool fit) : CueAction
+    private sealed class MorphIconAction(Geometry? to, double? holdDuration, bool fit) : CueAction
     {
         private readonly ConditionalWeakTable<Path, Geometry> _own = new();
 
@@ -46,13 +46,13 @@ public sealed class MorphIconExtension : MarkupExtension
             else
             {
                 // A first value only says where a watch starts, which a momentary or unconditional icon has no state for.
-                if (first && (value is not true || hold != null))
+                if (first && (value is not true || holdDuration != null))
                     return;
                 icon = to ?? throw new InvalidOperationException("{presto:MorphIcon} needs To, unless the value it is given is a Geometry.");
-                if (value is true && hold == null && path.Data is { } own)
+                if (value is true && holdDuration == null && path.Data is { } own)
                     _own.TryAdd(path, own);
             }
-            var morph = Recipes.MorphIcon(path, icon, hold, fit);
+            var morph = Recipes.MorphIcon(path, icon, holdDuration, fit);
             if (first)
                 morph.Complete();
         }

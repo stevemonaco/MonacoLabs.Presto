@@ -50,6 +50,8 @@ depends:
   - Tests: `ReorderTests.DraggingAcrossSeveralRowsMovesOneStepPerRowInOrderDownAndUp`, `ReorderContainerTests.ADraggableOnAListBoxItemNeverGrabsBecauseTheItemHandlesThePress`
 - **BRIDGE-REORDER-002** (inherited) — When `Reorder.Enabled` becomes false mid-drag, the list shall drop the drag without the settle spring: the lift is reverted, the `ZIndex` raise and the axis shorthand are removed at once, and later pointer moves move nothing.
   - Tests: `ReorderTests.DisablingMidDragRevertsTheDragAndStopsListening`
+- **BRIDGE-REORDER-048** — When `Reorder.Enabled` becomes false while a press is pending, the list shall leave the pointer's arena, and a later move shall not capture the pointer for it.
+  - Tests: `ReorderTests.DisablingUnderAPendingPressCapturesNothing`
 - **BRIDGE-REORDER-003** (inherited) — While in design mode, setting `Reorder.Enabled` shall do nothing.
   - Tests: `ReorderTests.EnablingInDesignModeDoesNothing`
 - **BRIDGE-REORDER-004** (inherited) — When the list is detached from the visual tree, an active drag shall be dropped without the settle spring.

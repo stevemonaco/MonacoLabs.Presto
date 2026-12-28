@@ -11,6 +11,7 @@ namespace MonacoLabs.Presto;
 /// </summary>
 public sealed class Tween
 {
+    internal static readonly Func<double, double> Identity = static v => v;
     private static int s_tweenId;
 
     private object? _chainedValue;
@@ -22,6 +23,8 @@ public sealed class Tween
     internal Ease _ease = Eases.None;
     // Set only while channels carry their own momentum, each from its own velocity.
     internal Ease[]? _channelEases;
+    // Set only on a tween that kept the speed of the one it replaced: what it eases with once a refresh gives it other ends.
+    internal Ease? _restEase;
     // Unused arrays share Array.Empty; color and complex tweens get fresh ones because rendering mutates _numbers in place.
     internal double[] _fromNumbers = [];
     internal double[] _toNumbers = [];
@@ -40,7 +43,7 @@ public sealed class Tween
     internal double[] _leftNumbers = [];
     internal Tween? _leftIn;
     internal string? _unit;
-    internal Func<double, double> _modifier = static v => v;
+    internal Func<double, double> _modifier = Identity;
     internal Func<double, string>? _textModifier;
     internal double _currentTime;
     internal double _startTime;

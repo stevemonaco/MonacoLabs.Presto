@@ -27,6 +27,13 @@ public sealed class CompositorCanvas : Control
     /// <summary>Raised as the canvas detaches or its scene is replaced; on an attached canvas, while messages still reach the old scene.</summary>
     internal event Action? SceneReleasing;
 
+    /// <summary>The control <see cref="RenderThreadWork"/> names as the scene's host: this canvas, or the control it is a part of.</summary>
+    internal Control Host
+    {
+        get => field ?? this;
+        set;
+    }
+
     /// <summary>The scene this canvas draws; replacing it while attached reverts the old scene and attaches the new one.</summary>
     /// <remarks>Attaching a scene another attached canvas holds throws <see cref="InvalidOperationException"/>.</remarks>
     public CompositorScene? Scene
@@ -100,12 +107,14 @@ public sealed class CompositorCanvas : Control
             throw new InvalidOperationException("The scene is already attached to another CompositorCanvas.");
         scene.Canvas = this;
         _held = scene;
+        RenderThreadWork.Report(Host, RenderThreadWork.Kind.Scene, scene.GetType().Name);
     }
 
     private void Release()
     {
         _held?.Canvas = null;
         _held = null;
+        RenderThreadWork.Remove(Host);
     }
 
     private void SendHidden() => _visual?.SendHandlerMessage(new CompositorSceneHandler.HiddenMessage(HiddenSignal.Hidden));
@@ -137,10 +146,13 @@ public sealed class CompositorCanvas : Control
                 Claim(scene);
             SceneReleasing?.Invoke();
             visual.SendHandlerMessage(CompositorSceneHandler.DetachMessage);
+            if (scene == null)
+            {
+                Release();
+                return;
+            }
             old?.Canvas = null;
-            _held = scene;
-            if (scene != null)
-                visual.SendHandlerMessage(new CompositorSceneHandler.AttachMessage(scene, Presto.Engine.OwnDefaults with { }));
+            visual.SendHandlerMessage(new CompositorSceneHandler.AttachMessage(scene, Presto.Engine.OwnDefaults with { }));
         }
     }
 }

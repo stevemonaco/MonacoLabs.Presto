@@ -170,6 +170,9 @@ public sealed class Engine : Clock
     /// <summary>A host hook told of each root timer once the <see cref="Presto"/> factories have initialized it, and of each child a timeline adds.</summary>
     internal Action<Timer>? TimerCreated { get; set; }
 
+    /// <summary>A host hook told of each canceled root timer as a reset, a seek or a resume revives it.</summary>
+    internal Action<Timer>? TimerRevived { get; set; }
+
     internal Additive Additive { get; }
 
     /// <summary>Opt-in registry of this engine's timers and frame statistics, for inspectors.</summary>

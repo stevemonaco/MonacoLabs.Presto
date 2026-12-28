@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
@@ -100,6 +101,7 @@ public sealed class Modal : Control
     private Point? _origin;
     private IInputElement? _opener;
     private IInputElement? _lastFocused;
+    private bool _present;
 
     static Modal()
     {
@@ -124,7 +126,7 @@ public sealed class Modal : Control
         Dismissal.Attach(this, IsOpenProperty, AskToDismiss);
         _panel.Child = _layers;
         Presence.SetEnterOnShow(_panel, true);
-        _panel.LostFocus += (_, e) => _lastFocused = e.OldFocusedElement;
+        _panel.LostFocus += (_, e) => _lastFocused = IsOpen ? e.OldFocusedElement : null;
         VisualChildren.Add(_scrim);
         VisualChildren.Add(_panel);
         LogicalChildren.Add(_scrim);
@@ -226,17 +228,37 @@ public sealed class Modal : Control
         else if (change.Property == ContentProperty)
         {
             _layers.Child = Content;
+            _lastFocused = null;
         }
-        else if (change.Property == BackdropProperty && IsOpen)
+        else if (change.Property == BackdropProperty && IsOpen && _present)
         {
-            BlurBackdrop(change.GetOldValue<Control?>(), 0);
-            BlurBackdrop(Backdrop, BackdropRadius);
+            BlurBackdrop(change.GetOldValue<Control?>(), 0, Recipes.Tokens.Medium);
+            BlurBackdrop(Backdrop, BackdropRadius, Recipes.Tokens.Medium);
         }
         else if (change.Property == BackdropBlurProperty && IsOpen)
         {
             BlurBehind(BackdropBlur);
         }
     }
+
+    /// <inheritdoc/>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Animate.AddVisibilityHandler(this, HandleVisibilityChanged);
+        Follow(IsShown());
+    }
+
+    /// <inheritdoc/>
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        Animate.RemoveVisibilityHandler(this, HandleVisibilityChanged);
+        Follow(false);
+    }
+
+    /// <inheritdoc/>
+    protected override AutomationPeer OnCreateAutomationPeer() => new OverlayPeer(this, _panel, () => IsOpen, () => AutomationControlType.Window);
 
     /// <inheritdoc/>
     protected override Size MeasureOverride(Size availableSize)
@@ -271,8 +293,8 @@ public sealed class Modal : Control
     private Point? CenterOf(Visual from)
     {
         var center = new Point(from.Bounds.Width / 2, from.Bounds.Height / 2);
-        if (from.TranslatePoint(center, this) is { } at)
-            return at;
+        if (OverlayLayers.Between(from, this) is { } toModal)
+            return center * toModal;
         return TopLevel.GetTopLevel(from) is null || TopLevel.GetTopLevel(this) is null ? null : this.PointToClient(from.PointToScreen(center));
     }
 
@@ -293,12 +315,39 @@ public sealed class Modal : Control
             Animate.Refuse(Content, Refusal);
     }
 
+    private void HandleVisibilityChanged(object? sender, EventArgs e) => Follow(IsShown());
+
+    // While a subtree is cut off, Avalonia reports a hidden modal in it as effectively visible, so the ancestors tell.
+    private bool IsShown() => TopLevel.GetTopLevel(this) is not null && this.GetSelfAndVisualAncestors().All(visual => visual.IsVisible);
+
+    private void Follow(bool present)
+    {
+        if (present == _present)
+            return;
+        _present = present;
+        if (!IsOpen)
+            return;
+        BlurBackdrop(Backdrop, present ? BackdropRadius : 0, 0);
+        if (!present)
+            return;
+        _opener ??= FocusedElement();
+        // Posted: the content attaches after the modal.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (IsOpen && _present && !_panel.IsKeyboardFocusWithin)
+                FocusInitial();
+        });
+    }
+
+    private IInputElement? FocusedElement() => TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+
     private void Toggle(bool open)
     {
         var reduced = Engine.Current.Defaults.ReducedMotion;
         if (open)
         {
-            _opener = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+            if (_present)
+                _opener = FocusedElement();
             if (_origin is null && s_pendingOrigin is { } pending)
                 _origin = CenterOf(pending);
             Presence.SetEnter(_scrim, Recipes.Fade());
@@ -318,18 +367,24 @@ public sealed class Modal : Control
         }
         _scrim.IsHitTestVisible = _panel.IsHitTestVisible = open;
         _scrim.IsVisible = _panel.IsVisible = open;
-        BlurBackdrop(Backdrop, open ? BackdropRadius : 0);
+        OverlayPeer.Refresh(this);
+        if (_present)
+            BlurBackdrop(Backdrop, open ? BackdropRadius : 0, Recipes.Tokens.Medium);
         BlurBehind(open ? BackdropBlur : 0);
         if (open)
         {
+            if (!_present)
+                return;
             FocusInitial();
             // Last, since a closing popup can move focus or run code that closes the modal again.
             OpenPopups.CloseFor(this, KeepFocus);
             KeepFocus();
             return;
         }
-        _opener?.Focus();
+        if (_present)
+            _opener?.Focus();
         _opener = null;
+        _lastFocused = null;
         Closed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -354,8 +409,8 @@ public sealed class Modal : Control
         _panel.Focus();
     }
 
-    private static void BlurBackdrop(Control? backdrop, double radius) =>
-        backdrop?.Animate(b => b.Blur(radius).Duration(Recipes.Tokens.Medium).Ease(Recipes.Tokens.Ease));
+    private static void BlurBackdrop(Control? backdrop, double radius, double duration) =>
+        backdrop?.Animate(b => b.Blur(radius).Duration(duration).Ease(Recipes.Tokens.Ease));
 
     private void BlurBehind(double radius)
     {

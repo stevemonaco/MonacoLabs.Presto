@@ -27,8 +27,8 @@ public sealed class ShaderAssetsTests
         {
             try
             {
-                if (!ShaderProgram.Load(asset).IsCompiled)
-                    failures.Add($"{asset}: not compiled");
+                if (!ShaderSupport.CanDraw(ShaderProgram.Load(asset)))
+                    failures.Add($"{asset}: cannot draw");
             }
             catch (FormatException e)
             {
@@ -46,7 +46,7 @@ public sealed class ShaderAssetsTests
         var sources = ShaderPresets.Lab.Where(preset => !preset.OnCanvas).ToList();
 
         Assert.Equal(5, sources.Count);
-        Assert.All(sources, preset => Assert.Matches(@"uniform\s+shader\s+content\s*;", preset.Program.Source));
+        Assert.All(sources, preset => Assert.Matches(@"uniform\s+shader\s+content\s*;", preset.Program.Sksl));
     }
 
     [AvaloniaTheory]

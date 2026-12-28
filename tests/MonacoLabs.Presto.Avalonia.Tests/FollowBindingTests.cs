@@ -22,6 +22,8 @@ public sealed class FollowBindingTests : BridgeTestBase
 
     private static Binding Level() => new(nameof(LevelViewModel.Level));
 
+    private static Binding LevelOf(LevelViewModel model) => new(nameof(LevelViewModel.Level)) { Source = model };
+
     private static Border Styled(LevelViewModel model)
     {
         var border = Unsized();
@@ -309,6 +311,24 @@ public sealed class FollowBindingTests : BridgeTestBase
         Assert.Null(border.GetValue(CompanionProperties.For(Layoutable.WidthProperty)));
         model.Level = 50;
         Assert.Equal(7, border.Width);
+    }
+
+    [AvaloniaFact]
+    public void RebindingAPropertyKeepsTheNewSource()
+    {
+        var (old, current) = (new LevelViewModel(), new LevelViewModel { Level = 50 });
+        var border = Unsized();
+        Show(border);
+        var first = Follow.Bind(border, Layoutable.WidthProperty, LevelOf(old), Linear100);
+        Follow.Bind(border, Layoutable.WidthProperty, LevelOf(current), Linear100);
+
+        first.Dispose();
+
+        Assert.Equal(50, border.Width);
+        old.Level = 90;
+        current.Level = 150;
+        Frames.Advance(200, 16);
+        Assert.Equal(150, border.Width);
     }
 
     [AvaloniaFact]

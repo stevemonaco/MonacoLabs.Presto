@@ -11,7 +11,7 @@ namespace MonacoLabs.Presto;
 /// <summary>
 /// The particles one <see cref="Recipes.Confetti(Control, int, IReadOnlyList{Color}?, Edge?, AnimationBuilder?, CompositorCanvas?)"/>,
 /// <see cref="Recipes.Sparkles(Control, double, Color?, AnimationBuilder?, CompositorCanvas?)"/>,
-/// <see cref="Recipes.Burst(Control, int, Color?, AnimationBuilder?, double?, CompositorCanvas?)"/>, <see cref="Recipes.Disintegrate"/>
+/// <see cref="Recipes.Burst(Control, int, Color?, double?, AnimationBuilder?, CompositorCanvas?)"/>, <see cref="Recipes.Disintegrate"/>
 /// or <see cref="Recipes.Assemble"/> call put into its window's overlay or a <see cref="CompositorCanvas"/>, or one <c>Emit</c>
 /// or <c>Launch</c> call into such a canvas, resolved on the UI thread once the last of them dies.
 /// </summary>
@@ -25,21 +25,22 @@ namespace MonacoLabs.Presto;
 /// </remarks>
 public sealed class ParticleEffect : IRevertible, IReleasable
 {
-    private readonly TaskCompletionSource _done = new();
+    private readonly Completion<ParticleEffect> _completion;
     private readonly ProjectileFlight[] _flights = [];
     private int _pending;
     private Visual? _anchor;
     private Engine? _followed;
     private bool _canceled;
-    private TaskCompletionSource? _orCancel;
+    private TaskCompletionSource<ParticleEffect>? _orCancel;
 
     /// <summary>An effect that emits nothing and is already complete.</summary>
-    internal ParticleEffect() => _done.SetResult();
+    internal ParticleEffect() => _completion = new(this) { IsCompleted = true };
 
     private ParticleEffect(CompositorCanvas canvas)
     {
+        _completion = new(this);
         Canvas = canvas;
-        canvas.SceneReleasing += Cancel;
+        canvas.SceneReleasing += HandleSceneReleasing;
         Engine.Current.CurrentScope?.Register(this);
     }
 
@@ -66,7 +67,7 @@ public sealed class ParticleEffect : IRevertible, IReleasable
         {
             // A cancel can overtake an arrival already posted to the UI thread.
             if (arrived is not null)
-                flight.Arrived = () => { if (!_done.Task.IsCompleted) arrived(flight.Projectile); };
+                flight.Arrived = () => { if (!_completion.IsCompleted) arrived(flight.Projectile); };
             canvas.Invoke<ParticleScene>(scene =>
             {
                 Systems.AddRange(flight.Systems);
@@ -93,12 +94,15 @@ public sealed class ParticleEffect : IRevertible, IReleasable
     /// <summary>Gives the target back what it had before the effect.</summary>
     internal Action? Restore { get; set; }
 
+    /// <summary>Runs on the UI thread as the effect finishes, however it ends.</summary>
+    internal Action? Finished { get; set; }
+
     private Animation? PlayingFade => Fade is { Completed: false, Canceled: false } fade ? fade : null;
 
     /// <summary>Has the effect, while it runs, end as by <see cref="Complete"/> once <paramref name="anchor"/> is detached or not effectively visible.</summary>
     internal ParticleEffect EndWith(Visual anchor)
     {
-        if (_done.Task.IsCompleted)
+        if (_completion.IsCompleted)
             return this;
         _anchor = anchor;
         anchor.DetachedFromVisualTree += HandleAnchorChanged;
@@ -111,7 +115,7 @@ public sealed class ParticleEffect : IRevertible, IReleasable
     /// <summary>Has the effect, while it runs, stop as by <see cref="Stop"/> once the current engine's <see cref="PrestoDefaults.ReducedMotion"/> is set.</summary>
     internal ParticleEffect StopWhenReduced()
     {
-        if (!_done.Task.IsCompleted)
+        if (!_completion.IsCompleted)
             _followed = ReducedMotionFollowers.Add(StopIfReduced);
         return this;
     }
@@ -133,26 +137,27 @@ public sealed class ParticleEffect : IRevertible, IReleasable
     internal ParticleFormation? Formation { get; private set; }
 
     /// <summary>Stops emitting and lets the live particles finish; projectiles still in their delay are dropped, and those in flight go on to land.</summary>
-    public void Stop() => Invoke(static system => system.Stop(), static flight => flight.Stop());
+    public ParticleEffect Stop() => Invoke(static system => system.Stop(), static flight => flight.Stop());
 
     /// <summary>
     /// Moves the origin of every emitter of the effect to <paramref name="origin"/>, in canvas coordinates, on the next frame,
     /// spreading what it emits meanwhile over the way there.
     /// </summary>
     /// <remarks>An emitter that rides <see cref="EmitterParams.Along"/>, a formation, a launched projectile and a completed effect are not moved.</remarks>
-    public void MoveTo(Point origin)
+    public ParticleEffect MoveTo(Point origin)
     {
         if (_flights.Length == 0)
             Invoke(system => (system.X, system.Y) = (origin.X, origin.Y));
+        return this;
     }
 
     /// <summary>Removes every particle now and completes <see cref="Then"/>.</summary>
-    public void Cancel() => Clear(canceled: true);
+    public ParticleEffect Cancel() => Clear(canceled: true);
 
-    private void Clear(bool canceled)
+    private ParticleEffect Clear(bool canceled)
     {
-        if (_done.Task.IsCompleted)
-            return;
+        if (_completion.IsCompleted)
+            return this;
         PlayingFade?.Cancel();
         Invoke(static system =>
         {
@@ -164,42 +169,45 @@ public sealed class ParticleEffect : IRevertible, IReleasable
             formation.Paused = false;
             formation.Clear();
         });
+        if (!canceled)
+            End?.Invoke();
         Finish(canceled);
+        return this;
     }
 
     /// <summary>
     /// Ends the effect now at its end state: as <see cref="Cancel"/>, with the block of <see cref="Recipes.Assemble"/> shown and
     /// that of <see cref="Recipes.Disintegrate"/> hidden. Under reduced motion it ends what plays instead of the particles.
     /// </summary>
-    public void Complete()
+    public ParticleEffect Complete()
     {
-        var running = !_done.Task.IsCompleted;
-        Clear(canceled: false);
-        if (running)
-            End?.Invoke();
-        else
+        if (_completion.IsCompleted)
             PlayingFade?.Complete();
+        return Clear(canceled: false);
     }
 
     /// <summary>Freezes this effect's particles and emission where they are.</summary>
-    public void Pause()
+    public ParticleEffect Pause()
     {
         PlayingFade?.Pause();
-        Invoke(static system => system.Paused = true, formation: static formation => formation.Paused = true);
+        return Invoke(static system => system.Paused = true, formation: static formation => formation.Paused = true);
     }
 
     /// <summary>Continues after <see cref="Pause"/>.</summary>
-    public void Resume()
+    public ParticleEffect Resume()
     {
         PlayingFade?.Resume();
-        Invoke(static system => system.Paused = false, formation: static formation => formation.Paused = false);
+        return Invoke(static system => system.Paused = false, formation: static formation => formation.Paused = false);
     }
 
     /// <summary>Same as <see cref="Cancel"/>.</summary>
-    public void Revert() => Cancel();
+    public ParticleEffect Revert() => Cancel();
+
+    void IRevertible.Revert() => Revert();
 
     /// <summary>Completes on the UI thread once the last particle dies, or at once after <see cref="Cancel"/> or when nothing was emitted.</summary>
-    public Task Then() => _done.Task;
+    /// <param name="callback">Invoked synchronously on completion, also when that is by <see cref="Cancel"/>, before the task completes.</param>
+    public Task<ParticleEffect> Then(Action<ParticleEffect>? callback = null) => _completion.Then(callback);
 
     /// <summary>
     /// Completes as <see cref="Then"/> does when the last particle dies, on <see cref="Complete"/> or when the anchor ends the
@@ -207,16 +215,16 @@ public sealed class ParticleEffect : IRevertible, IReleasable
     /// <see cref="Recipes.Disintegrate"/> or <see cref="Recipes.Assemble"/> on its block, or its canvas leaving.
     /// </summary>
     /// <param name="cancellationToken">Cancels the wait only; the effect keeps running.</param>
-    public Task ThenOrCancel(CancellationToken cancellationToken = default)
+    public Task<ParticleEffect> ThenOrCancel(CancellationToken cancellationToken = default)
     {
-        if (_done.Task.IsCompleted)
-            return _canceled ? Task.FromCanceled(new CancellationToken(canceled: true)) : Task.CompletedTask;
+        if (_completion.IsCompleted)
+            return _canceled ? Task.FromCanceled<ParticleEffect>(new CancellationToken(canceled: true)) : Task.FromResult(this);
         _orCancel ??= new(TaskCreationOptions.RunContinuationsAsynchronously);
         return cancellationToken.CanBeCanceled ? _orCancel.Task.WaitAsync(cancellationToken) : _orCancel.Task;
     }
 
     /// <summary>Lets the effect be awaited, as <see cref="Then"/>.</summary>
-    public TaskAwaiter GetAwaiter() => _done.Task.GetAwaiter();
+    public TaskAwaiter<ParticleEffect> GetAwaiter() => Then().GetAwaiter();
 
     /// <summary>Cancels the effect and takes back what it did to its target, for a timeline whose playhead returned before it.</summary>
     internal void Undo()
@@ -226,13 +234,13 @@ public sealed class ParticleEffect : IRevertible, IReleasable
         Restore?.Invoke();
     }
 
-    bool IReleasable.IsReleased => _done.Task.IsCompleted;
+    bool IReleasable.IsReleased => _completion.IsCompleted;
 
     private void Finish(bool canceled = false)
     {
-        if (_done.Task.IsCompleted)
+        if (_completion.IsCompleted)
             return;
-        Canvas!.SceneReleasing -= Cancel;
+        Canvas!.SceneReleasing -= HandleSceneReleasing;
         if (_followed is { } engine)
             ReducedMotionFollowers.Remove(engine, StopIfReduced);
         if (_anchor is { } anchor)
@@ -242,14 +250,16 @@ public sealed class ParticleEffect : IRevertible, IReleasable
             _anchor = null;
         }
         _canceled = canceled;
-        _done.TrySetResult();
-        if (_orCancel is not { } orCancel)
-            return;
+        Finished?.Invoke();
+        _completion.IsCompleted = true;
         if (canceled)
-            orCancel.SetCanceled();
+            _orCancel?.SetCanceled();
         else
-            orCancel.SetResult();
+            _orCancel?.SetResult(this);
+        _completion.Resolve();
     }
+
+    private void HandleSceneReleasing() => Cancel();
 
     // Send priority: after a move to another parent or a hide and show in one turn has settled, before layout and render.
     private void HandleAnchorChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() =>
@@ -258,10 +268,10 @@ public sealed class ParticleEffect : IRevertible, IReleasable
             Complete();
     }, DispatcherPriority.Send);
 
-    private void Invoke(Action<ParticleSystem> action, Action<ProjectileFlight>? flight = null, Action<ParticleFormation>? formation = null)
+    private ParticleEffect Invoke(Action<ParticleSystem> action, Action<ProjectileFlight>? flight = null, Action<ParticleFormation>? formation = null)
     {
-        if (_done.Task.IsCompleted)
-            return;
+        if (_completion.IsCompleted)
+            return this;
         Canvas!.Invoke<ParticleScene>(_ =>
         {
             foreach (var system in Systems)
@@ -271,5 +281,6 @@ public sealed class ParticleEffect : IRevertible, IReleasable
             if (Formation is { } held)
                 formation?.Invoke(held);
         });
+        return this;
     }
 }

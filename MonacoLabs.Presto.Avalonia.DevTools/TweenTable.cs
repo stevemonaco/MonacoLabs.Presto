@@ -54,6 +54,12 @@ internal sealed class TweenTable : StackPanel
             ((Row)control).Update(selected, control.Bounds.Bottom >= top && control.Bounds.Top <= bottom);
     }
 
+    internal void Clear()
+    {
+        _timer = null;
+        Children.Clear();
+    }
+
     private static bool Takes(Timer timer, Tween tween) =>
         TickableRow.AllTweens(timer).Any(other => other.Id > tween.Id && other.Target == tween.Target && other.Property == tween.Property);
 

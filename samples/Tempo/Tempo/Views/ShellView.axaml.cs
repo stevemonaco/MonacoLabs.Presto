@@ -16,7 +16,7 @@ public partial class ShellView : UserControl
     public static readonly StyledProperty<Thickness> SafeAreaProperty = AvaloniaProperty.Register<ShellView, Thickness>(nameof(SafeArea));
 
     private MainViewModel? _viewModel;
-    private ControlScope? _swell;
+    private Scope? _swell;
     private bool? _compact;
 
     public ShellView()

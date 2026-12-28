@@ -1,6 +1,6 @@
 # MonacoLabs.Presto.Avalonia.Controls
 
-Ready-made animated controls for Avalonia, built on
+Ready-made animated controls and behaviors for Avalonia, built on
 [MonacoLabs.Presto.Avalonia](https://www.nuget.org/packages/MonacoLabs.Presto.Avalonia). They all follow the user's
 reduced-motion setting.
 
@@ -9,6 +9,8 @@ reduced-motion setting.
 - **Images**: `FilteredImage` with pixel transitions, `SpriteSheet`, `ImageSequence`
 - **Light and shaders**: `Glass`, `GlassGroup`, `Shine`, `Distort`, `ShaderCanvas`
 - **Shape and text**: `Connector`, `MorphSurface`, `Marquee`, `Flip`, `SplitFlap`
+- **For your own controls**: `Swipe` actions behind a row, a `Selection` indicator that glides, `Accordion` and `Pane`,
+  `SubmitButton`, `Skeleton`
 
 ## Install
 
@@ -19,8 +21,9 @@ dotnet add package MonacoLabs.Presto.Avalonia.Controls
 It requires **Avalonia 12.2.2** or later and targets **net10.0**; the bridge and core packages come with it. An app that
 references an older Avalonia fails restore with NU1605 (package downgrade) until it updates Avalonia.
 
-Before 0.8 these controls were part of `MonacoLabs.Presto.Avalonia`. Their namespaces have not changed, so adding this
-package and rebuilding is enough, except in XAML that names the assembly: there,
+Before 0.8 all of this was part of `MonacoLabs.Presto.Avalonia`. The namespaces have not changed, except that `Swipe`
+moved from `MonacoLabs.Presto.Gestures` to `MonacoLabs.Presto`, so adding this package and rebuilding is enough
+otherwise, except in XAML that names the assembly: there,
 `clr-namespace:MonacoLabs.Presto.Controls;assembly=MonacoLabs.Presto.Avalonia` becomes `…;assembly=MonacoLabs.Presto.Avalonia.Controls`.
 
 ## Quick start
@@ -36,7 +39,7 @@ With `xmlns:presto="https://github.com/stevemonaco/MonacoLabs.Presto"`, which co
 </Panel>
 ```
 
-From C#, the controls are in `MonacoLabs.Presto.Controls`.
+From C#, the controls are in `MonacoLabs.Presto.Controls` and the behaviors in `MonacoLabs.Presto`.
 
 ## Trimming and NativeAOT
 

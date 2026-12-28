@@ -9,7 +9,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/Shapes/DrawAccessor.cs
   - MonacoLabs.Presto.Avalonia/Shapes/ContourMorph.cs
   - MonacoLabs.Presto.Avalonia/Values/GeometryCodec.cs
-  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.cs
+  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.Shapes.cs
   - MonacoLabs.Presto.Avalonia/PropertyBuilderExtensions.cs
 types: []
 tests:

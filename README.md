@@ -32,7 +32,7 @@ The GitHub Releases have NativeAOT win-x64 versions, too, but other platforms mu
 |---|---|---|
 | `MonacoLabs.Presto` | [![NuGet](https://img.shields.io/nuget/vpre/MonacoLabs.Presto?label=)](https://www.nuget.org/packages/MonacoLabs.Presto) | The engine: clock, timers, animations, timelines, tweens, values, eases, stagger, utils, animatable, scope. No UI dependency. |
 | `MonacoLabs.Presto.Avalonia` | [![NuGet](https://img.shields.io/nuget/vpre/MonacoLabs.Presto.Avalonia?label=)](https://www.nuget.org/packages/MonacoLabs.Presto.Avalonia) | Avalonia adapter: frame pump, `AvaloniaProperty` targets, transform composition, color/brush/struct codecs, draggable, scroll observer, shapes, text, render-thread scenes and recipes. |
-| `MonacoLabs.Presto.Avalonia.Controls` | [![NuGet](https://img.shields.io/nuget/vpre/MonacoLabs.Presto.Avalonia.Controls?label=)](https://www.nuget.org/packages/MonacoLabs.Presto.Avalonia.Controls) | Ready-made controls: `Sheet`, `Modal`, `ToastHost`, `Pager`, `Glass`, `ShaderCanvas`, `Connector`, `MorphSurface`, `Marquee` and more. See [the list](GUIDE.md#the-controls-package). |
+| `MonacoLabs.Presto.Avalonia.Controls` | [![NuGet](https://img.shields.io/nuget/vpre/MonacoLabs.Presto.Avalonia.Controls?label=)](https://www.nuget.org/packages/MonacoLabs.Presto.Avalonia.Controls) | Ready-made controls and behaviors: `Sheet`, `Modal`, `ToastHost`, `Pager`, `Glass`, `ShaderCanvas`, `Connector`, `MorphSurface`, `Swipe`, `Accordion`, `Skeleton` and more. See [the list](GUIDE.md#the-controls-package). |
 | `MonacoLabs.Presto.Avalonia.Lottie` | [![NuGet](https://img.shields.io/nuget/vpre/MonacoLabs.Presto.Avalonia.Lottie?label=)](https://www.nuget.org/packages/MonacoLabs.Presto.Avalonia.Lottie) | Lottie playback through SkiaSharp.Skottie: a `LottieView` whose frame Presto animates. See [Lottie](#lottie). |
 | `MonacoLabs.Presto.Avalonia.DevTools` | [![NuGet](https://img.shields.io/nuget/vpre/MonacoLabs.Presto.Avalonia.DevTools?label=)](https://www.nuget.org/packages/MonacoLabs.Presto.Avalonia.DevTools) | An in-app animation inspector for MonacoLabs.Presto on Avalonia: freeze, step and slow the engine and watch what it runs. |
 
@@ -64,8 +64,9 @@ public static AppBuilder BuildAvaloniaApp()
         .WithInterFont();
 ```
 
-`UsePresto()` is optional: everything in the bridge initializes it on first use. See
-[Avalonia setup](GUIDE.md#avalonia-setup) in the guide for the frame pump.
+The bridge's own calls, such as `control.Animate`, and its XAML also install it on first use. A core call given a control,
+such as `Presto.Animate(border, new AnimationParams { ["X"] = 100 })`, does not: before the bridge is installed it throws,
+or writes local values. See [Avalonia setup](GUIDE.md#avalonia-setup) in the guide for the details and the frame pump.
 
 ## Features
 

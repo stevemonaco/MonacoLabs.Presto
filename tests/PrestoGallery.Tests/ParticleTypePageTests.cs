@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Tests;
 using PrestoGallery.Showcase;
 using PrestoGallery.Showcase.Pages;
 
@@ -88,6 +89,22 @@ public sealed class ParticleTypePageTests
         Assert.True(await SceneHarness.Pump(() => caption.Opacity == 0), "the caption never faded out");
         Assert.Empty(SceneHarness.ParticleOverlays(caption));
 
+        SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public async Task WhereTheRendererCannotReadOutlinesTheWordIsEmptyAndTheCaptionComesBack()
+    {
+        using var other = OtherSkiaBindings.Enter();
+        var (page, window) = Show();
+        var caption = page.GetControl<TextBlock>("Caption");
+
+        SceneHarness.Click(window, page.GetControl<CompositorCanvas>("Field"));
+        SceneHarness.Click(window, page.GetControl<Button>("DisintegrateButton"));
+        SceneHarness.Click(window, page.GetControl<Button>("AssembleButton"));
+
+        Assert.True(await SceneHarness.Pump(() => page.GetControl<TextBlock>("CountText").Text == "0 particles"), "the count was never read");
+        Assert.True(await SceneHarness.Pump(() => caption.Opacity == 1, rounds: 300), "the caption never came back");
         SceneHarness.Close(window);
     }
 

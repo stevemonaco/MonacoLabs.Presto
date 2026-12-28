@@ -8,7 +8,7 @@ namespace MonacoLabs.Presto.Events;
 /// <summary>
 /// Writes a <see cref="ScrollViewer"/>'s offset with <c>SetCurrentValue</c>, so user input keeps working, and remembers
 /// per axis who wrote last and what, so the snap, the smooth wheel and the scroll shorthands each tell their own writes
-/// from any other offset change (GAPS-2-PLAN §5.3).
+/// from any other offset change.
 /// </summary>
 internal sealed class ScrollWriter
 {

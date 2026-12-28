@@ -27,6 +27,8 @@ public sealed class MotionStateTests : CompositorTestBase
 
     private static AnimationBuilder Linear() => Presto.Build().Duration(100).Ease(Eases.None);
 
+    private static AnimationBuilder Springy() => Presto.Build().Ease(Eases.Spring(stiffness: 40, damping: 8));
+
     private static MotionStates States(string when, AnimationBuilder motion, AnimationBuilder? leave = null) =>
         [new MotionState { When = when, Motion = motion, Leave = leave }];
 
@@ -38,6 +40,17 @@ public sealed class MotionStateTests : CompositorTestBase
     }
 
     private static double Get(Visual visual, string property) => (double)Presto.Get(MirrorOf(visual), property)!;
+
+    private void AssertCarriesOn(Func<double> value, Action interrupt)
+    {
+        var start = value();
+        Play(20);
+        var stood = value();
+        interrupt();
+        Play(20);
+        // Loose, as a UI-thread animation starts 12 ms ahead.
+        Assert.InRange((value() - stood) / (stood - start), .6, 1.6);
+    }
 
     private static void Click(Window window, Point point)
     {
@@ -176,6 +189,60 @@ public sealed class MotionStateTests : CompositorTestBase
         window.MouseMove(Outside);
         Play(10);
         Assert.InRange(Get(box, "X"), midway - 15, midway - 1);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.Compositor)]
+    public void ASpringyHoverInterruptedByAPressAndItsReleaseKeepsItsSpeed(AnimationThread thread)
+    {
+        var box = Box(thread);
+        var window = Show(box);
+        Motion.SetHover(box, Springy().Scale(2));
+        Motion.SetPress(box, Springy().Scale(0.5));
+        window.MouseMove(Inside);
+        Play(80);
+
+        AssertCarriesOn(() => Get(box, "Scale"), () => window.MouseDown(Inside, MouseButton.Left));
+        Play(160);
+        AssertCarriesOn(() => Get(box, "Scale"), () => window.MouseUp(Inside, MouseButton.Left));
+
+        Play(4000, 20);
+        Assert.Equal(2, Get(box, "Scale"));
+        Assert.Empty(PlayingOn(box));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread, false)]
+    [InlineData(AnimationThread.UIThread, true)]
+    [InlineData(AnimationThread.Compositor, false)]
+    [InlineData(AnimationThread.Compositor, true)]
+    public void LeavingMidEnterReturnsWithTheSpeedItHad(AnimationThread thread, bool withLeave)
+    {
+        var box = Box(thread);
+        var window = Show(box);
+        Motion.SetStates(box, withLeave ? States(":pointerover", Linear().Scale(2), Springy()) : States(":pointerover", Springy().Scale(2)));
+        window.MouseMove(Inside);
+        Play(50);
+
+        AssertCarriesOn(() => Get(box, "Scale"), () => window.MouseMove(Outside));
+
+        Play(4000, 20);
+        AssertNothingLeft(box);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.Compositor)]
+    public void AStateThatIsNotASpringHandsItsSpeedToOneThatIs(AnimationThread thread)
+    {
+        var box = Box(thread);
+        Show(box);
+        Motion.SetStates(box, [.. States(".on", Linear().X(100)), .. States(".hot", Springy().X(0))]);
+        box.Classes.Add("on");
+        Play(50);
+
+        AssertCarriesOn(() => Get(box, "X"), () => box.Classes.Add("hot"));
     }
 
     [AvaloniaFact]

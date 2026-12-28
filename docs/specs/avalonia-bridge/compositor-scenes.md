@@ -9,6 +9,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/Compositor/CompositorScene.cs
   - MonacoLabs.Presto.Avalonia/Compositor/CompositorSceneHandler.cs
   - MonacoLabs.Presto.Avalonia/Compositor/PushedBlend.cs
+  - MonacoLabs.Presto.Avalonia/Compositor/RenderThreadWork.cs
   - MonacoLabs.Presto.Avalonia/Compositor/SceneDot.cs
   - MonacoLabs.Presto.Avalonia/Compositor/SceneLine.cs
   - MonacoLabs.Presto.Avalonia/Compositor/ScenePoint.cs
@@ -29,6 +30,7 @@ tests:
   - LifetimeHiddenTests
   - BridgeAllocationTests
   - CompositorPageTests
+  - RenderThreadWorkTests
 upstream: []
 depends:
   - BRIDGE-INIT
@@ -112,7 +114,7 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
   - Tests: `BridgeAllocationTests.CompositorSceneFramesWithinBudget`
 - **BRIDGE-SCENES-035** — `PushBlend(context, blend)` shall draw what follows, until the `PushedBlend` it returns is disposed, as one layer combined by `blend` (BRIDGE-PARTICLES) with what is under it, the controls beneath the canvas included; for `Normal`, and where the render backend does not support blending (BRIDGE-BACKENDS), it shall change nothing.
   - Tests: `CompositorRenderTests.ALineInsideAPushedBlendBlendsWithTheControlUnderTheCanvasAndOneAfterItDoesNot`, `CompositorRenderTests.WithoutBlendingAPushedBlendDrawsAsNormal`
-- **BRIDGE-SCENES-036** — `FillShader(context, effect, rect, blend)` shall fill `rect` through the effect's program at the values the effect holds when it is called, its `p` in DIPs from the rect's top left, combined by `blend` with what is under it (BRIDGE-BACKENDS-029), and return true. Where the render backend does not support shaders, or the program is uncompiled, it shall draw nothing and return false; for a program that is not a `Shader` it shall throw `ArgumentException`, whatever the backend.
+- **BRIDGE-SCENES-036** — `FillShader(context, effect, rect, blend)` shall fill `rect` through the effect's program at the values the effect holds when it is called, its `p` in DIPs from the rect's top left, combined by `blend` with what is under it (BRIDGE-BACKENDS-029), and return true. Where the render backend does not draw the program (BRIDGE-BACKENDS-043), it shall draw nothing and return false; for a program that is not a `Shader` it shall throw `ArgumentException`, whatever the backend.
   - Tests: `CompositorRenderTests.FillShaderPaintsTheProgramOverTheCanvas`, `CompositorRenderTests.FillShaderDrawsNothingAndReturnsFalseWithoutShadersOrACompiledProgram`, `CompositorRenderTests.FillShaderThrowsForAProgramOfAnotherKind`
 - **BRIDGE-SCENES-037** — `FillDots(context, dots, blend)` shall draw each `SceneDot` as a filled circle of its radius in DIPs around its center, in its color with the alpha multiplied by its opacity clamped to 0..1, in order, each combined by `blend` with what is under it, the dots before it and the controls beneath the canvas included.
   - Tests: `CompositorRenderTests.ALaterDotCoversTheOnesBeforeIt`, `CompositorRenderTests.ADotsOpacityMultipliesItsColorsAlpha`, `CompositorRenderTests.OverlappingDotsBlendWithEachOtherAndTheControlUnderTheCanvas`
@@ -149,6 +151,19 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
   - Tests: `CompositorMessagingTests.PostToUIRunsItsActionOnTheUIThread`
 - **BRIDGE-SCENES-027** — `Then()` on a timer the scene created shall complete its continuations on the thread pool.
   - Tests: `CompositorMessagingTests.ASceneTimersThenCompletesOnTheThreadPool`
+
+### Listing render-thread work
+
+- **BRIDGE-SCENES-051** — While a canvas is attached and holds a scene, the bridge's internal list of render-thread work shall hold one entry for it, naming the canvas as host and the type of the scene.
+  - Tests: `RenderThreadWorkTests.ACanvasIsListedOnceWhileItIsAttachedWithAScene`
+- **BRIDGE-SCENES-052** — When `Scene` changes on an attached canvas, its entry shall name the new scene, or go when the new value is null; when the new scene cannot be claimed (BRIDGE-SCENES-032), the entry shall keep naming the scene held.
+  - Tests: `RenderThreadWorkTests.ALiveCanvasIsListedWithTheSceneItWasLastGiven`, `RenderThreadWorkTests.ARejectedSceneIsNotListed`
+- **BRIDGE-SCENES-053** — While a `ShaderCanvas` is attached, the list shall name it, not the canvas inside it, as the host of its scene.
+  - Tests: `RenderThreadWorkTests.AShaderCanvasIsListedAsTheHostOfItsScene`
+- **BRIDGE-SCENES-054** — The list shall keep no host alive, and shall drop the entry of one that has been collected.
+  - Tests: `RenderThreadWorkTests.AListedHostIsNotKeptAliveAndItsEntryGoesWithIt`, `RenderThreadWorkTests.ARemovedCanvasIsCollected`
+- **BRIDGE-SCENES-055** — The list's version shall move whenever its entries change, and only then.
+  - Tests: `RenderThreadWorkTests.TheVersionMovesOnlyWhenTheListChanges`, `RenderThreadWorkTests.AListedHostIsNotKeptAliveAndItsEntryGoesWithIt`
 
 ### Scene text
 
@@ -190,6 +205,7 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
 - The scene is constructed on the UI thread (in code or XAML) and handed over untouched at attach, together with a copy of the main engine's own defaults taken on the UI thread; the compositor's batch queue publishes both, and the render thread never reads `Presto.Defaults`.
 - The render loop drives frames only while the engine has children; idle scenes cost nothing.
 - Survives a blocked UI thread wherever the render loop has its own thread; Browser and headless render on the UI thread, a documented limitation (see BRIDGE-THREAD). Freeze-proofing is checked by hand on the sample's Compositor page with the gallery's freeze (Settings, or Ctrl+Shift+U).
+- The list of render-thread work (BRIDGE-SCENES-051) belongs to the UI thread, where its hosts report themselves; it holds a weak reference to the host and only the type name of the scene, and nothing reads a scene's engine for it.
 - `SceneText` is built on the UI thread (the scene's constructor) and drawn only from the render thread; it may be disposed from either.
 
 ## Reduced motion
@@ -224,6 +240,7 @@ A `CompositorCanvas` hosts a `CompositorScene` whose own Presto `Engine` is tick
 - **A scene has one canvas at a time.** A canvas claims its scene on the UI thread when it attaches it and gives it up on detach, and a second attached canvas taking the scene throws; on detach the handler lets go of the scene, so `Now`, `Size` and `Invalidate` throw as they do before the first attach. Reason: the scene holds a single handler, so a second attach overwrote the one the first canvas's callbacks read, and a stray callback after detach read a dead handler instead of failing. Rejected: rendering one scene on two canvases, which would need one engine per canvas and so per-canvas scene state.
 - **Claim the new scene before detaching the old one, and let an attach detach the scene's former handler.** The canvas tracks the scene it holds rather than reading `Scene`, and a handler attaching a scene another handler still holds runs that handler's detach first, on the render thread both share. Reason: a rejected swap leaves the previous scene intact; the styled property has already changed when the swap is rejected, so only the tracked scene says what to release. Detaching the former handler from the attach gives a transferred scene the same order whichever message arrives first: its old scope reverts, so cleanups run and `Presto.Delay` and `ThenOrCancel` waits on the old engine are canceled instead of hanging, before the new engine writes anything. Rejected: having the late detach skip the revert, which left the old scope's cleanups unrun and its waits pending forever; reverting late, which writes the old tweens' start values over what the new engine is animating; blocking the UI thread until the render thread has processed the detach (deadlock and stall risk); writing the previous scene back into `Scene` after a rejected swap, which re-enters the change handler.
 - **`SceneText.Dispose()` makes subsequent `Draw` a no-op.** `Dispose` and `Draw` take the same lock, held across the whole draw, and disposing clears each cached glyph-run slot. Reason: a `SceneText` is disposed on the UI thread, or from a scene's cleanup hook, while the render thread may be drawing it, so drawing nothing afterwards avoids crashing the render thread while still freeing native glyph runs; the lock is uncontended outside that race and allocates nothing. Rejected: throwing `ObjectDisposedException` on the render thread; swapping each slot with `Interlocked` while `Draw` reads it into a local, which still let a run be disposed between that read and the draw.
+- **The hosts report themselves; the panel does not search the visual tree.** `CompositorCanvas` and `LottieView` (LOTTIE-PLAYBACK-105) add themselves to an internal list of weak references in the bridge when they attach, or when playback starts, and leave it when that ends. Reason: the DevTools panel refreshes every frame, and walking a large tree that often would disturb what it measures; DevTools also need not refer to the Lottie package.
 
 ## Non-goals
 

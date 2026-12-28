@@ -7,10 +7,11 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Targets;
-using MonacoLabs.Presto.Values;
+using MonacoLabs.Presto.Text;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -211,27 +212,6 @@ public sealed class RecipeTests : CompositorTestBase
         Assert.Same(Eases.OutQuint, MotionTokens.Expressive.PageEase.Raw);
         Assert.Equal(150, MotionTokens.Reduced.PageDuration);
         Assert.Same(Eases.None, MotionTokens.Reduced.PageEase.Raw);
-    }
-
-    [AvaloniaFact]
-    public void ATokenSetThatSetsNoPageTokensHasStandards()
-    {
-        var tokens = new MotionTokens(1, 2, 3, Eases.None, Eases.None, 0, 1, 0, 0);
-
-        Assert.Equal(MotionTokens.Standard.PageDuration, tokens.PageDuration);
-        Assert.Same(MotionTokens.Standard.PageEase.Raw, tokens.PageEase.Raw);
-        Assert.Equal(tokens, tokens with { PageDuration = MotionTokens.Standard.PageDuration });
-        Assert.NotEqual(tokens, tokens with { PageDuration = 200 });
-        Assert.NotEqual(tokens, tokens with { PageEase = Eases.OutQuint });
-    }
-
-    [AvaloniaFact]
-    public void TokensWithoutAColorSpaceOrHueMixInOklabTheShorterWay()
-    {
-        var tokens = new MotionTokens(1, 2, 3, Eases.None, Eases.None, 0, 1, 0, 0);
-
-        Assert.Equal(ColorSpace.Oklab, tokens.ColorSpace);
-        Assert.Equal(HueInterpolation.Shorter, tokens.Hue);
     }
 
     [AvaloniaFact]
@@ -731,6 +711,61 @@ public sealed class RecipeTests : CompositorTestBase
         RunUntil(() => animation.Completed);
         Assert.All(chars, c => Assert.Equal(1, c.Opacity));
         Assert.Equal("Hello", block.Text);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TypewriterCalledAgainKeepsTheText(bool reduced)
+    {
+        var block = new TextBlock { Text = "Hello" };
+        Show(block);
+        var first = Recipes.Typewriter(block);
+        Frames.Advance(100, 10);
+        Presto.Defaults.ReducedMotion = reduced;
+
+        var second = Recipes.Typewriter(block);
+
+        Assert.True(first.Completed);
+        RunUntil(() => second.Completed);
+        Assert.Equal("Hello", block.Text);
+        Assert.Null(block.Inlines);
+    }
+
+    [AvaloniaFact]
+    public void AResizeMidTypewriterCompletesIt()
+    {
+        var block = new TextBlock { Text = "Hello" };
+        var window = Show(block);
+        var typed = Recipes.Typewriter(block, charDelay: 1000);
+        Frames.Advance(100, 10);
+
+        window.Width = 120;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(typed.Completed);
+        Frames.Advance(200, 10);
+
+        Assert.True(typed.Completed);
+        Assert.Equal("Hello", block.Text);
+        Assert.Null(block.Inlines);
+        Assert.Null(TextSplitter.Of(block));
+        Assert.Equal(120, block.Bounds.Width);
+    }
+
+    [AvaloniaFact]
+    public void TypewriterOverARollKeepsTheRolledText()
+    {
+        var block = new TextBlock { Text = "10" };
+        Show(block);
+        var roll = Recipes.RollDigits(block, 25);
+        Frames.Advance(100, 10);
+
+        var typed = Recipes.Typewriter(block);
+
+        Assert.True(roll.Completed);
+        RunUntil(() => typed.Completed);
+        Assert.Equal("25", block.Text);
+        Assert.Null(block.Inlines);
     }
 
     [AvaloniaFact]
@@ -1242,8 +1277,7 @@ public sealed class RecipeTests : CompositorTestBase
 
         Color[] Drawn(double time)
         {
-            animation.UIThread?.Pause().Seek(time);
-            animation.Compositor?.Pause().Seek(time);
+            animation.Pause().Seek(time);
             Tick();
             return Row(bar, 50)[30..70];
         }

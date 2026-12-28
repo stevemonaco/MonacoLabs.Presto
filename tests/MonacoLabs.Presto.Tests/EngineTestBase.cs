@@ -23,6 +23,7 @@ public abstract class EngineTestBase
         engine.PauseOnHidden = true;
         engine.Hidden = false;
         engine.TimerCreated = null;
+        engine.TimerRevived = null;
         engine.Thaw();
         engine.Pause();
         engine.Paused = true;

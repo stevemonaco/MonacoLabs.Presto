@@ -11,13 +11,13 @@ using MonacoLabs.Presto.Shaders;
 namespace MonacoLabs.Presto.Controls;
 
 /// <summary>
-/// Draws a <see cref="Shine"/> from a snapshot taken on the UI thread: its program where shaders are supported, otherwise its
+/// Draws a <see cref="Shine"/> from a snapshot taken on the UI thread: its program where the backend draws it, otherwise its
 /// gradient band, either one combined by its blend where blending is supported and with plain alpha where not.
 /// </summary>
-internal sealed class ShineDrawOperation(IImmutableBrush band, IGeometryImpl? data, RoundedRect shape, Blend blend,
+internal sealed class ShineDrawOperation(IImmutableBrush band, IGeometryImpl? data, Rect bounds, RoundedRect shape, Blend blend,
     ShaderProgram? program, ImmutableArray<float> uniforms) : ICustomDrawOperation
 {
-    public Rect Bounds => shape.Rect;
+    public Rect Bounds => bounds;
 
     public bool HitTest(Point p) => false;
 
@@ -26,9 +26,9 @@ internal sealed class ShineDrawOperation(IImmutableBrush band, IGeometryImpl? da
     public void Render(ImmediateDrawingContext context)
     {
         var backend = RenderBackends.For(context);
-        if (program is { IsCompiled: true } && backend.Supports(RenderFeature.Shaders))
+        if (program is not null && backend.Draws(program))
         {
-            using (context.PushOpacity(band.Opacity, shape.Rect))
+            using (context.PushOpacity(band.Opacity, bounds))
             {
                 if (data is null)
                     backend.FillProgram(program, uniforms, shape, blend);

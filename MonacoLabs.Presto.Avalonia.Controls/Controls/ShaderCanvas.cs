@@ -17,8 +17,7 @@ namespace MonacoLabs.Presto.Controls;
 /// <remarks>
 /// <see cref="ShaderEffect"/> and its values are set on the UI thread, and a change reaches the render thread on the next
 /// compositor frame; <see cref="Animate(AnimationBuilder)"/> animates them on the render thread, where the UI thread's effect
-/// never sees the animated values. Where the renderer cannot draw shaders, or the program is uncompiled, the canvas draws
-/// <see cref="Background"/>.
+/// never sees the animated values. Where the renderer does not draw the program, the canvas draws <see cref="Background"/>.
 /// </remarks>
 public sealed class ShaderCanvas : Control
 {
@@ -54,6 +53,7 @@ public sealed class ShaderCanvas : Control
     public ShaderCanvas()
     {
         _flush = Flush;
+        Canvas.Host = this;
         VisualChildren.Add(Canvas);
     }
 
@@ -111,10 +111,11 @@ public sealed class ShaderCanvas : Control
     /// <exception cref="InvalidOperationException"><see cref="ShaderEffect"/> is null.</exception>
     public ShaderAnimation Animate(AnimationBuilder builder)
     {
-        var effect = ShaderEffect ?? throw new InvalidOperationException("Set ShaderEffect before animating it.");
+        if (ShaderEffect is null)
+            throw new InvalidOperationException("Set ShaderEffect before animating it.");
         var parameters = builder.Resolve() with { WhenReduced = null };
         var handle = new ShaderAnimation(this);
-        Canvas.Invoke<ShaderCanvasScene>(scene => scene.Play(effect, handle, parameters));
+        Canvas.Invoke<ShaderCanvasScene>(scene => scene.Play(handle, parameters));
         return handle;
     }
 
@@ -127,12 +128,12 @@ public sealed class ShaderCanvas : Control
     /// </summary>
     /// <remarks>It writes the UI thread's effect, as a set from code does, and keeps writing the effect it was given after a swap.</remarks>
     /// <exception cref="InvalidOperationException"><see cref="ShaderEffect"/> is null.</exception>
-    /// <exception cref="ArgumentException">The program is compiled and declares no such uniform of one component.</exception>
+    /// <exception cref="ArgumentException">The program declares no such uniform of one component.</exception>
     public IDisposable Follow(string uniform, MotionValue value) => AddFollower(uniform, value, null);
 
     /// <summary>Sets the <c>float2</c> uniform <paramref name="uniform"/> of <see cref="ShaderEffect"/> to (<paramref name="x"/>, <paramref name="y"/>), as <see cref="Follow(string, MotionValue)"/> does.</summary>
     /// <exception cref="InvalidOperationException"><see cref="ShaderEffect"/> is null.</exception>
-    /// <exception cref="ArgumentException">The program is compiled and declares no such uniform of two components.</exception>
+    /// <exception cref="ArgumentException">The program declares no such uniform of two components.</exception>
     public IDisposable Follow(string uniform, MotionValue x, MotionValue y) => AddFollower(uniform, x, y);
 
     /// <inheritdoc/>
@@ -145,7 +146,7 @@ public sealed class ShaderCanvas : Control
         FilteredImage.Resubscribe(null, effect, OnEffectChanged);
         Presto.Engine.ReducedMotionChanged += OnReducedMotionChanged;
         // Set before the inner canvas attaches, so the scene is built from it and the animations queued before the show follow.
-        Canvas.Scene = Scene = new ShaderCanvasScene(effect, effect?.Snapshot ?? default, Settings);
+        Canvas.Scene = Scene = new ShaderCanvasScene(effect, effect?.Snapshot ?? default, Generation, Settings);
         TrackPointer();
     }
 
@@ -168,16 +169,20 @@ public sealed class ShaderCanvas : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == ShaderEffectProperty)
+        {
+            Generation++;
+            AnimationsEnded?.Invoke();
+        }
         if (Scene is null)
             return;
         if (change.Property == ShaderEffectProperty)
         {
             var effect = change.GetNewValue<ShaderEffect?>();
             FilteredImage.Resubscribe(change.GetOldValue<ShaderEffect?>(), effect, OnEffectChanged);
-            Generation++;
-            AnimationsEnded?.Invoke();
             var snapshot = effect?.Snapshot ?? default;
-            Canvas.Invoke<ShaderCanvasScene>(scene => scene.Use(effect, snapshot));
+            var generation = Generation;
+            Canvas.Invoke<ShaderCanvasScene>(scene => scene.Use(effect, snapshot, generation));
             TrackPointer();
         }
         else if (change.Property == BlendProperty || change.Property == TimeWrapProperty || change.Property == ReducedTimeProperty || change.Property == BackgroundProperty)

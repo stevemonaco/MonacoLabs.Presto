@@ -5,7 +5,6 @@ using Avalonia.VisualTree;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Draggables;
-using MonacoLabs.Presto.Values;
 
 namespace PrestoGallery.Showcase.Pages;
 
@@ -205,7 +204,7 @@ public partial class ArenaPage : ShowcasePage
             Arc = distance > 250 ? distance * .35 : 0,
             Duration = flight,
             Delay = i * stagger,
-            Head = new(ParticleShape.RoundedRect(2), 9, Palette.Ink.Color),
+            Head = new() { Shape = ParticleShape.RoundedRect(2), Size = 9, Color = Palette.Ink.Color },
             Trail = MissileSmoke,
             Impact = Dust,
         })];
@@ -222,7 +221,8 @@ public partial class ArenaPage : ShowcasePage
         var round = new ProjectileParams
         {
             From = muzzle, To = target, Duration = flight,
-            Head = new(ParticleShape.Circle, 5, Palette.AccentPale.Color), Trail = TracerLine, Impact = Dust,
+            Head = new() { Shape = ParticleShape.Circle, Size = 5, Color = Palette.AccentPale.Color },
+            Trail = TracerLine, Impact = Dust,
         };
         shot.AddEffect(
             () => Effects.Launch(Enumerable.Range(0, count).Select(i => round with { Delay = i * stagger })),

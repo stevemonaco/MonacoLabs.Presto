@@ -4,7 +4,6 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using MonacoLabs.Presto;
-using MonacoLabs.Presto.Values;
 using PrestoGallery.Showcase;
 
 namespace PrestoGallery.Builder;

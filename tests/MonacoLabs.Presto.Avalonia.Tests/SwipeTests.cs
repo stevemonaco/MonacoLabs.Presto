@@ -544,6 +544,73 @@ public sealed class SwipeTests : CompositorTestBase
         Assert.False(rows[1].IsVisible);
     }
 
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ADismissRunsItsCommandHoweverShortItsSlide(bool reduceAll)
+    {
+        var command = new Recorder();
+        var (window, rows) = Stage(row =>
+        {
+            Swipe.SetCommand(row, command);
+            Swipe.SetDismiss(row, true);
+        });
+        Presto.Defaults.ReduceAll = reduceAll;
+        if (!reduceAll)
+            Recipes.Tokens = MotionTokens.Standard with { Short = 0 };
+        try
+        {
+            new Touch(window).Drag(Frames, Center(rows[0], window), new Vector(130, 0));
+            Frames.Advance(1000, 20);
+
+            Assert.Equal(new object?[] { Edge.Right }, command.Runs);
+            Assert.False(rows[0].IsVisible);
+        }
+        finally
+        {
+            Recipes.Tokens = MotionTokens.Standard;
+        }
+    }
+
+    [AvaloniaFact]
+    public void ClearingTheActionsUnderAPressLeavesItToTheScroller()
+    {
+        var (window, rows) = Stage(row => row.Child = new Border { Background = Brushes.Blue });
+        var touch = new Touch(window);
+        var from = Center(rows[0], window);
+
+        var pointer = touch.Press(1, from);
+        Swipe.SetLeading(rows[0], null);
+        Swipe.SetTrailing(rows[0], null);
+        var moved = touch.Move(1, from + new Vector(-40, 0));
+
+        Assert.Same(rows[0].Child, pointer.Captured);
+        Assert.False(Touch.GestureRecognitionSkipped(moved));
+        touch.Up(1, from + new Vector(-40, 0));
+    }
+
+    [AvaloniaFact]
+    public void ClearingTheActionsAsADraggableInsideTheRowWinsLeavesTheRowAlone()
+    {
+        Border row = null!;
+        (var touch, var from, row, var draggable, _) = RowWithDraggable(new()
+        {
+            Y = new() { Enabled = false },
+            OnGrab = _ =>
+            {
+                Swipe.SetLeading(row, null);
+                Swipe.SetTrailing(row, null);
+            },
+        });
+
+        touch.Drag(Frames, from, new Vector(-42, 0), steps: 7);
+        Frames.Advance(3000, 20);
+
+        Assert.Equal(-30, draggable.X);
+        Assert.Equal(0, X(row), 3);
+        Assert.Same(row.Child, Assert.Single(row.GetVisualChildren()));
+    }
+
     [AvaloniaFact]
     public void ClearingEveryActionStopsTheSwipeDropsTheLayersAndRevertsX()
     {
@@ -1062,6 +1129,38 @@ public sealed class SwipeTests : CompositorTestBase
         return new WeakReference(row);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheActionsAreInTheAutomationTreeOnlyWhileTheRowIsOpen(bool reduced)
+    {
+        Presto.Defaults.ReducedMotion = reduced;
+        var (window, rows) = Stage();
+        var (leading, trailing) = ((Button)Swipe.GetLeading(rows[0])!, (Button)Swipe.GetTrailing(rows[0])!);
+        AssertExposed(null);
+
+        rows[0].RaiseEvent(new ContextRequestedEventArgs());
+        Frames.Advance(3000, 20);
+        AssertExposed(trailing);
+
+        rows[0].RaiseEvent(new ContextRequestedEventArgs());
+        Frames.Advance(3000, 20);
+        AssertExposed(leading);
+
+        rows[0].RaiseEvent(new ContextRequestedEventArgs());
+        Assert.True(leading.IsEffectivelyVisible);
+        AssertExposed(null);
+        Frames.Advance(3000, 20);
+        AssertExposed(null);
+
+        new Touch(window).Drag(Frames, Center(rows[0], window), new Vector(-40, 0));
+        Frames.Advance(3000, 20);
+        AssertExposed(trailing);
+
+        void AssertExposed(Button? shown) =>
+            Assert.Equal((leading == shown, trailing == shown), (AutomationTree.Exposes(window, leading), AutomationTree.Exposes(window, trailing)));
+    }
+
     /// <summary>A virtualized list of 40-high rows whose containers swipe to a trailing action and, given <paramref name="dismiss"/>, dismiss through it with their item.</summary>
     private static VirtualListStage SwipeList(ICommand? dismiss = null)
     {
@@ -1140,7 +1239,11 @@ public sealed class SwipeTests : CompositorTestBase
         var log = new List<string>();
         var draggable = PrestoAvalonia.CreateDraggable(knob, parameters with
         {
-            OnGrab = _ => log.Add("grab"),
+            OnGrab = drag =>
+            {
+                log.Add("grab");
+                parameters.OnGrab?.Invoke(drag);
+            },
             OnDrag = _ => log.Add("drag"),
             OnRelease = _ => log.Add("release"),
         });

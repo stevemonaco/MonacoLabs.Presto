@@ -9,7 +9,7 @@ internal static class RecipeSettings
     private static readonly MotionTokens[] Presets = [MotionTokens.Standard, MotionTokens.Expressive, MotionTokens.Reduced];
 
     /// <summary>Restores <see cref="Recipes.Tokens"/> when the scope reverts.</summary>
-    public static void Preserve(ControlScope scope) => scope.Add(_ =>
+    public static void Preserve(Scope scope) => scope.Add(_ =>
     {
         var tokens = Recipes.Tokens;
         return () => Recipes.Tokens = tokens;

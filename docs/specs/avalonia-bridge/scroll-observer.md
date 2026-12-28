@@ -11,13 +11,12 @@ sources:
   - MonacoLabs.Presto.Avalonia/Events/ScrollThreshold.cs
   - MonacoLabs.Presto.Avalonia/Events/ScrollSync.cs
   - MonacoLabs.Presto.Avalonia/Events/ScrollSnap.cs
-  - MonacoLabs.Presto.Avalonia/Events/ScrollAxis.cs
   - MonacoLabs.Presto.Avalonia/Events/ScrollWriter.cs
-  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.cs
+  - MonacoLabs.Presto.Avalonia/Gestures/PressWatcher.cs
+  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.Scroll.cs
 types:
   - ScrollObserver
   - ScrollObserverParams
-  - ScrollAxis
   - ScrollContainer
   - ScrollSnap
   - ScrollSync
@@ -26,6 +25,7 @@ tests:
   - ScrollObserverTests
   - ScrollPinTests
   - ScrollSnapTests
+  - PressWatcherTests
   - ScrollSpikeTests
   - MotionValueSourceTests
   - ScrollStoryPageTests
@@ -78,7 +78,7 @@ Initially ported from anime.js `onScroll`: a `ScrollObserver` watches a control 
 
 ### Thresholds and bounds
 
-- **BRIDGE-SCROLLOBSERVER-010** — The observer shall default to the vertical axis, `Repeat` true, `Enter` `"end start"` (the container's end meeting the target's start) and `Leave` `"start end"`.
+- **BRIDGE-SCROLLOBSERVER-010** — When not set, `Axis` shall be `Vertical`, `Repeat` true, `Enter` `"end start"` (the container's end meeting the target's start) and `Leave` `"start end"`.
   - Tests: `ScrollObserverTests.RefreshUpdatesTheBounds`, `ScrollObserverTests.RepeatFalseRevertsTheObserverAfterCompletion`
 - **BRIDGE-SCROLLOBSERVER-011** — When `Axis` is `Horizontal`, the observer shall measure and read the horizontal offset, extent and sizes instead of the vertical ones.
   - Tests: `ScrollObserverTests.TheHorizontalAxisWatchesTheHorizontalOffset`
@@ -169,8 +169,10 @@ Initially ported from anime.js `onScroll`: a `ScrollObserver` watches a control 
 
 - **BRIDGE-SCROLLOBSERVER-047** — When `Snap` is set, every offset change the snap did not write shall cancel a running snap and restart the wait, and the snap shall start once the offset has not changed for `Delay` (default 150 ms × `Globals.TimeScale`).
   - Tests: `ScrollSnapTests.AnIncrementSnapEasesToTheNearestStepOnceSettledLandsExactlyAndLetsTheEngineIdle`, `ScrollSnapTests.AUserScrollMidSnapStopsItAndANewSnapStartsFromThereOnceSettled`
-- **BRIDGE-SCROLLOBSERVER-048** — The snap shall not start while any pointer pressed on the scroller (scrollbars included) remains down; releasing the last pressed pointer, even outside the scroller, shall clear the pressed state and restart the snap wait.
-  - Tests: `ScrollSnapTests.TheSnapWaitsWhileAPointerIsPressedOnTheScroller`, `ScrollSnapTests.ScrollContainerPointerDownDoesNotStickWhenReleasedOutside`
+- **BRIDGE-SCROLLOBSERVER-048** — The snap shall not start while any pointer pressed on the scroller (scrollbars included) remains down, one whose press became a touch or pen scroll included; releasing the last of them, even outside the scroller, or losing its capture to anything but that scroll, shall clear the pressed state and restart the snap wait.
+  - Tests: `ScrollSnapTests.TheSnapWaitsWhileAPointerIsPressedOnTheScroller`, `ScrollSnapTests.ScrollContainerPointerDownDoesNotStickWhenReleasedOutside`, `ScrollSnapTests.TheSnapWaitsWhileAFingerRestsMidScroll`, `ScrollSnapTests.LosingTheCaptureClearsThePressedPointer`, `PressWatcherTests.EndsOnceOnAReleaseOrALostCapture`
+- **BRIDGE-SCROLLOBSERVER-067** — When a touch or pen scroll ends, with inertia or without, the scroller's pressed state shall clear, and the snap shall run once the offset has settled.
+  - Tests: `ScrollSnapTests.ATouchScrollThatEndsLetsTheSnapRun`, `ScrollSnapTests.TheSnapWaitsWhileAFingerRestsMidScroll`, `ScrollSnapTests.ATouchScrollOfANestedScrollerThatLeavesTheTreeEndsWithTheFinger`
 - **BRIDGE-SCROLLOBSERVER-049** — The snap shall not start while the offset lies outside `[OffsetStart, OffsetEnd]`, while `Distance` is 0, or while a `"ScrollX"`/`"ScrollY"` tween holds the observer's axis (see BRIDGE-SCROLL).
   - Tests: `ScrollSnapTests.NothingSnapsOutsideTheThresholds`, `ScrollToTests.ASnapWaitsForTheScrollToAndSnapsAfterItsDelayOnceItEnds`
 - **BRIDGE-SCROLLOBSERVER-050** — The snap target shall be `OffsetStart + map(progress) × Distance` clamped to the scrollable range, with progress taken from the unrounded offset; a double maps to its nearest multiple, a function or `ChainedUtil` to what it returns.
@@ -178,7 +180,9 @@ Initially ported from anime.js `onScroll`: a `ScrollObserver` watches a control 
 - **BRIDGE-SCROLLOBSERVER-051** — `ScrollSnap.Labels` shall snap to 0, 1 and each label of a linked `Timeline` as a fraction of its duration, and leave the offset alone when the linked object is not a timeline with a positive duration.
   - Tests: `ScrollSnapTests.LabelSnappingLandsOnTheLinkedTimelinesLabelsFromEitherSide`, `ScrollStoryPageTests.ScrollingThatStopsBetweenTwoLabelsSettlesOnTheNearerOne`
 - **BRIDGE-SCROLLOBSERVER-052** — The snap shall ease the offset over `Duration` (default 400 ms × `Globals.TimeScale`) on `Ease` (default `OutQuad`) with `SetCurrentValue`, land exactly on its last frame, and let the engine idle afterwards.
-  - Tests: `ScrollSnapTests.AnIncrementSnapEasesToTheNearestStepOnceSettledLandsExactlyAndLetsTheEngineIdle`
+  - Tests: `ScrollSnapTests.AnIncrementSnapEasesToTheNearestStepOnceSettledLandsExactlyAndLetsTheEngineIdle`, `ScrollSnapTests.ASnapTakesAnEaseByName`
+- **BRIDGE-SCROLLOBSERVER-069** — When the snap's `Ease` is a `Spring`, the snap shall last the spring's `SettlingDuration`, overriding `Duration` (as CORE-SPRING-031 has it for an animation).
+  - Tests: `ScrollSnapTests.ASnapTakesASpringWhichSetsItsOwnDuration`
 - **BRIDGE-SCROLLOBSERVER-053** — When an extent shrink clamps the snap's own write, the snap shall treat the change as foreign, stop and snap again within the new range once settled.
   - Tests: `ScrollSpikeTests.ASnapTreatsAClampOfItsOwnWriteAsForeignAndSnapsAgainWithinTheNewRange`
 - **BRIDGE-SCROLLOBSERVER-059** — While the observer's engine has `ReducedMotion` or `ReduceAll` set when a snap starts, the snap shall write its target at once, after the usual `Delay`, instead of easing, and let the engine idle afterwards.
@@ -194,6 +198,8 @@ Initially ported from anime.js `onScroll`: a `ScrollObserver` watches a control 
   - Tests: `ScopePruningTests.RevertedBridgeRevertiblesArePrunedFromTheirScope`
 - **BRIDGE-SCROLLOBSERVER-056** — When its last observer, scroll value, parallax element, parallax scene and edge cue have left, a container shall detach from its scroller, cancel its timers and leave the registry, so the next user creates a fresh one.
   - Tests: `ScrollObserverTests.RepeatFalseRevertsTheObserverAfterCompletion`, `ScrollObserverTests.RevertingTheLinkedAnimationRevertsTheObserver`, `ParallaxScrollTests.ScrollingASceneDoesNotWakeTheEngineAndDetachingTheHostReleasesTheContainer`
+- **BRIDGE-SCROLLOBSERVER-068** — A container's timers shall register with no scope and take no default of the application's or a scope's, so reverting the scope its first user was created in shall leave the evaluation, the wake window and a pending refresh of the others running.
+  - Tests: `ScrollObserverTests.RevertingTheScopeOfTheFirstObserverLeavesASmoothedSyncConverging`, `ScrollObserverTests.RevertingTheScopeOfTheFirstObserverKeepsThePendingRefresh`, `ScrollObserverTests.TheEngineIdlesAfterAScrollWhateverTheDefaults`
 - **BRIDGE-SCROLLOBSERVER-061** — The scroller-to-container registry shall not keep a scroller alive: a scroller that leaves the tree with unreverted observers shall be collectable with its container and observers.
   - Tests: `ScrollObserverTests.AScrollerDroppedWithAnUnrevertedObserverIsCollectable`
 - **BRIDGE-SCROLLOBSERVER-062** — When its resolved target detaches from the visual tree, the observer shall leave its container, release its pin and spacer, cancel its snap, set `Ready` false and clear `Container`, run no callbacks and leave the linked object as it is.
@@ -226,7 +232,8 @@ Initially ported from anime.js `onScroll`: a `ScrollObserver` watches a control 
 - A target created during the layout pass of the frame the observer resolves in waits for `Loaded` (007).
 - Completing the container's resize ticker before the observer resolves does not throw (`ScrollObserverTests.CompletingTheResizeTickerBeforeTheObserverResolvesDoesNotThrow`).
 - An observer can revert itself from inside a callback; the container's loop re-reads its list, so no observer is skipped or run twice. Scroll value, parallax, scene and edge-cue loops use the same index-safe traversal (065), and removing an unregistered scroll value is a no-op (066).
-- A non-capturing pointer pressed inside the scroller and released outside it still clears `PointerDown` via the `TopLevel` release/capture-loss handlers and restarts the snap wait (048).
+- A pointer pressed inside the scroller and released outside it clears `PointerDown` through its capture, or through the `TopLevel` release handler when it was not captured, and restarts the snap wait (048).
+- A nested scroller that leaves the tree mid-scroll ends its gesture where nothing bubbles to the outer scroller. The outer container listens for the end on the nested one, so its `PointerDown` still clears when the finger lifts (067).
 - Thresholds that cross give `Distance` 0, so `Progress` is 0 and no snap runs.
 - Linking a `Timeline` that has no children yet throws from `Link` (008), since its first control is read then.
 - A suspended target loaded again outside any `ScrollViewer`, with no `Container` set, throws from its `Loaded` (008, 063).
@@ -265,6 +272,8 @@ Initially ported from anime.js `onScroll`: a `ScrollObserver` watches a control 
 - **A reduced scroll snap jumps.** Under `ReducedMotion` or `ReduceAll` the snap writes its target at once after the settle wait. Reason: the snap moves the viewport on the user's behalf, the motion reduced motion exists to stop, and jumping keeps the snap's position contract. Rejected: dropping the snap; a configurable reduced duration.
 - **The snap waits on stillness alone.** It starts after `Delay` with no offset change; it does not also wait for `Velocity` to settle. Reason: every offset change restarts the wait, so `Delay` of stillness already means the velocity is zero. Rejected: a velocity threshold on top.
 - **A missing target or `ScrollViewer` throws where it is first known.** `OnScroll` throws for a loaded `Target` in no `ScrollViewer` without a `Container`, and `Link` throws on an unresolved observer left with no target or with such a target; only an unloaded target (at its `Loaded`) or an observer never linked and without a target (on its first tick) throws at resolution. Reason: an exception from an engine tick points nowhere near the mistake. Rejected: resolving inside `OnScroll`, since an observer created before the animation it watches takes its target from `Link`.
+- **`ScrollSnap.Ease` is an `EaseValue`, and a spring overrides `Duration`.** Reason: every other ease option takes an ease, its name or a `Spring`, and a spring sets the duration of any animation it eases, whatever `Duration` says. Rejected: throwing for the pair, as a follower does (BRIDGE-FOLLOW-002), which has `Bounce` to offer instead.
+- **The scroll axis is an `Orientation`.** `Axis`, `ScrollTo`, `ScrollValue` and `ScrollRemainingValue` take it, each defaulting to `Vertical` by name, since `default(Orientation)` is `Horizontal`. Reason: `Reorder`, `PointerValue` and `TiltValue` take it. Rejected: an enum of its own with the same two members, one more type to convert to.
 - **`ScrollSnap.Labels` maps labels linearly onto progress.** A timeline lands on a label exactly only under a linear `Sync`. Reason: not recorded.
 - **A snap waits for a running scroll-to.** A scroll tween's first write cancels a running snap, the snap does not start while a tween holds the axis, and the tween restarts every observer's wait when it lets go, so the snap comes its `Delay` after the scroll-to ends. Reason: not recorded.
 - **Scroll velocity needs no API of its own.** It is `PrestoAvalonia.ScrollValue(scroller).VelocityOf()`. Reason: the motion value graph already provides it.
@@ -274,7 +283,9 @@ Initially ported from anime.js `onScroll`: a `ScrollObserver` watches a control 
 - **A detached observer suspends rather than reverts.** On its target's detach it leaves its container, lifts its pin and spacer, cancels its snap and clears `Ready` and `Container`. Reason: detaches are often brief (a reparent, a page host swapping views), and BRIDGE-HELPERS already chose pause-and-resume over revert for animations for this reason; suspending also stops the per-frame cost and lets go of the scroller. Rejected: reverting on detach (irreversible on a brief detach, and it would break the link); keeping the observer in its container with an early return in `HandleScroll` (the container and scroller stay held, and a reparent into another scroller would watch the wrong one).
 - **Suspending runs no callbacks; resuming re-evaluates.** Reason: a detach is not a scroll, so an `OnLeave` there would misreport what the user did; on return the observer evaluates against the new position, so a crossing that really happened is reported once. Rejected: firing `OnLeave` on detach.
 - **The observer resumes on `Loaded`, not `AttachedToVisualTree`.** Reason: measuring needs layout, and first resolution already waits for `Loaded` (007) for the same reason. Rejected: resuming on `AttachedToVisualTree`, before the target has bounds.
-- **Pressed pointers are tracked per pointer and watched on the scroller's `TopLevel` while any remain down.** `ScrollContainer` keeps the set of pressed `IPointer`s, attaches `PointerReleased` and `PointerCaptureLost` handlers on `TopLevel` when the first pointer presses, and removes them when the last pointer releases or when the container reverts. Reason: a single boolean left `PointerDown` stuck whenever a non-capturing press inside the scroller released outside it, permanently blocking `ScrollSnap`, and multi-touch presses cleared it on the first finger's release; detaching the `TopLevel` handlers when no pointer is down avoids rooting the container on the window while idle. Rejected: keeping permanent `TopLevel` handlers; tracking only a boolean on the scroller.
+- **A touch scroll holds the pointer down through its scroll gesture.** `ScrollContainer` keeps a press watcher for each pressed `IPointer` (see "A press watcher reports how the press ended") and drops it when the press ends. A `ScrollGestureEvent` that arrives while a pointer is pressed also holds that gesture's id, until the gesture's own target raises `ScrollGestureInertiaStarting` or `ScrollGestureEnded` for it. `PointerDown` is true while either is held, and the last release restarts the snap wait. Reason: when the scroll recognizer takes the pointer, Avalonia sends the release to the recognizer alone, so neither the scroller nor the `TopLevel` sees a `PointerReleased`, and one touch scroll would block `ScrollSnap` for good. Pointers are tracked one by one because a boolean would clear on the first finger's release, and a `TopLevel` handler goes with its pointer so an idle container is not rooted on the window. Rejected: listening for the capture loss alone, since the capture is lost as the scroll starts and the snap would start under a resting finger; clearing the set on the next press, which leaves a wheel scroll after a touch scroll without its snap; listening for the gesture's end on the scroller, which a nested scroller removed mid-scroll never reaches; a permanent `TopLevel` handler.
+- **A press watcher reports how the press ended.** For one pointer and one control, `PressWatcher` listens for `PointerReleased` on the control's `TopLevel` (tunnel route, handled events too) and for `PointerCaptureLost` on the control by the direct route, stops on whichever comes first and says which it was. `ScrollContainer` holds one per pointer and `Pager` one at a time (BRIDGE-PAGER). Reason: both had written this by hand and missed ways a press ends without a release, and the capture loss, a direct event, was once subscribed to by the wrong route, so that detail is written once. Rejected: using it in `Transformable`, `Draggable` and the gesture arena, which hold the capture themselves or decide who gets it, so losing it means something else there.
+- **The container creates its timers outside any scope, with the library's own defaults.** The engine's current scope is null and its defaults are a new `PrestoDefaults` while the four timers are created. Reason: the container lives as long as its last user (056) and cancels the timers itself; in its first user's scope, reverting that scope stopped another observer's smoothed `Sync` where it was and dropped a pending refresh, and a default `Loop` or `Delay` kept the engine awake after a scroll. Rejected: passing `Delay` and `Loop` on each timer, which lets the playback rate, alternate, reversed and default callbacks leak in.
 - **Scroll value, parallax, scene and edge-cue updates iterate with index-safe loops.** Reason: disposing a `ScrollValue` or detaching a parallax or cue from inside its notification would otherwise throw `InvalidOperationException` on `foreach`, while snapshot arrays would allocate on every scroll frame. Rejected: `foreach` over the live list; copying the list to an array each update.
 
 ## Non-goals

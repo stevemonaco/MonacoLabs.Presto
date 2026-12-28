@@ -166,10 +166,158 @@ public sealed class ShaderCanvasTests : CompositorTestBase
 
         var done = canvas.Animate(Presto.Build().Property("level", to: .2).Duration(100));
         bool? onUIThread = null;
-        _ = done.Then().ContinueWith(_ => onUIThread = Dispatcher.UIThread.CheckAccess(), TaskContinuationOptions.ExecuteSynchronously);
-        Assert.True(Pump(() => done.Then().IsCompleted), "the animation never completed");
+        _ = Await();
+        Assert.True(Pump(() => onUIThread is not null), "the await never resumed");
         Assert.True(onUIThread);
         Assert.Equal(.2, Level(canvas), 3);
+
+        async Task Await()
+        {
+            await done;
+            onUIThread = Dispatcher.UIThread.CheckAccess();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ThenNeverResumesInline()
+    {
+        var canvas = ShowCanvas(Still);
+        var handle = canvas.Animate(Presto.Build().Property("level", to: .2).Duration(100));
+        var uiThread = Environment.CurrentManagedThreadId;
+        var inline = handle.Then().ContinueWith(_ => Environment.CurrentManagedThreadId == uiThread, TaskContinuationOptions.ExecuteSynchronously);
+
+        Assert.True(Pump(() => handle.Then().IsCompleted), "the animation never completed");
+
+        Assert.False(await inline);
+    }
+
+    [AvaloniaFact]
+    public async Task ThenRunsItsCallbackAndGivesTheHandle()
+    {
+        var canvas = ShowCanvas(Still);
+        var canceled = canvas.Animate(Presto.Build().Property("level", to: 1).Duration(100));
+        List<ShaderAnimation> calls = [];
+        _ = canceled.Then(calls.Add);
+        _ = canceled.Cancel();
+        var handle = canvas.Animate(Presto.Build().Property("level", to: .2).Duration(100));
+        Task<ShaderAnimation>? then = null;
+        then = handle.Then(ended =>
+        {
+            Assert.False(then!.IsCompleted, "the task completed before the callback ran");
+            calls.Add(ended.Cancel());
+        });
+        var orCancel = handle.ThenOrCancel();
+
+        Assert.True(Pump(() => then.IsCompleted), "the animation never completed");
+
+        Assert.Equal([handle], calls);
+        Assert.Same(handle, await then);
+        Assert.Same(handle, await orCancel);
+        Assert.Same(handle, await handle);
+        Assert.Same(handle, await handle.ThenOrCancel());
+        _ = handle.Then(calls.Add);
+        Assert.Equal([handle, handle], calls);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("running")]
+    [InlineData("completed")]
+    [InlineData("canceled")]
+    public void RevertPutsTheUniformsBackAndEndsTheHandle(string when)
+    {
+        var canvas = ShowCanvas(Still, canvas => canvas.ShaderEffect!["level"] = .3);
+        var handle = canvas.Animate(Presto.Build().Property("level", to: 1).Duration(when == "completed" ? 100 : 1000));
+        var wait = handle.ThenOrCancel();
+        Assert.True(Pump(() => when == "completed" ? handle.Then().IsCompleted : Level(canvas) > .3), "the animation never got there");
+        if (when == "canceled")
+            handle.Cancel();
+
+        handle.Revert();
+        Tick();
+        Assert.Equal(.3, Level(canvas), 5);
+        handle.Resume();
+        handle.Seek(50);
+        TickFor(160);
+
+        Assert.Equal(.3, Level(canvas), 5);
+        Assert.Equal(when != "completed", wait.IsCanceled);
+        Assert.Equal(when == "completed", handle.Then().IsCompleted);
+    }
+
+    [AvaloniaFact]
+    public void RevertBeforeTheCanvasIsShownLeavesTheUniforms()
+    {
+        var canvas = new ShaderCanvas { ShaderEffect = new ShaderEffect(ShaderProgram.Shader(Still)), Width = 64, Height = 64 };
+        var handle = canvas.Animate(b => b.Property("level", from: .5, to: 1).Duration(1000));
+
+        handle.Revert();
+        ShowCanvas(canvas);
+        TickFor(160);
+
+        Assert.Equal(0, Level(canvas));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RevertAfterADetachOrAnEffectSwapDoesNothing(bool swaps)
+    {
+        var canvas = ShowCanvas(Still);
+        var window = WindowOf(canvas);
+        var handle = canvas.Animate(Presto.Build().Property("level", to: 1).Duration(1000));
+        Assert.True(Pump(() => Level(canvas) > 0), "the animation never advanced");
+        if (!swaps)
+            window.Content = null;
+        canvas.ShaderEffect = new ShaderEffect(ShaderProgram.Shader(Still)) { ["level"] = .3 };
+        window.Content = canvas;
+        Tick();
+
+        handle.Revert();
+        TickFor(160);
+
+        Assert.Equal(.3, Level(canvas), 5);
+    }
+
+    [AvaloniaFact]
+    public void RevertingTheScopeRevertsItsShaderAnimation()
+    {
+        var canvas = ShowCanvas(Spot);
+        var scope = new Scope();
+        ShaderAnimation replaced = null!;
+        scope.Execute(_ =>
+        {
+            replaced = canvas.Animate(Presto.Build().Property("level", to: 1).Duration(1000));
+            canvas.Animate(Presto.Build().Property("spot", to: TweenValue.Of(new Point(32, 0))).Duration(1000));
+        });
+        Assert.True(Pump(() => Level(canvas) > 0), "the animation never advanced");
+        scope.Execute(_ => canvas.Animate(Presto.Build().Property("level", to: .5).Duration(1000)));
+        Assert.True(Pump(() => replaced.Animation!.Canceled), "the first animation was never replaced");
+
+        scope.Revert();
+        TickFor(160);
+
+        Assert.Equal(0, Level(canvas));
+        Assert.Equal(default, Float2(canvas, 1));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AScopeDropsRevertedAndDetachedShaderAnimations(bool detaches)
+    {
+        var canvas = ShowCanvas(Still);
+        var scope = new Scope();
+        for (var i = 0; i < 64; i++)
+        {
+            ShaderAnimation handle = null!;
+            scope.Execute(_ => handle = canvas.Animate(b => b.Property("level", to: 1)));
+            if (!detaches)
+                handle.Revert();
+            else if (i == 30)
+                WindowOf(canvas).Content = null;
+        }
+
+        Assert.True(scope.RevertibleCount < 64, $"{scope.RevertibleCount} handles held");
     }
 
     [AvaloniaFact]
@@ -221,6 +369,81 @@ public sealed class ShaderCanvasTests : CompositorTestBase
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
         Assert.True(handle.ThenOrCancel().IsCanceled);
         Assert.False(handle.Then().IsCompleted);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASwapBeforeTheAttachCancelsAQueuedAnimation(bool swapsBack)
+    {
+        var effect = new ShaderEffect(ShaderProgram.Shader(Still));
+        var canvas = new ShaderCanvas { ShaderEffect = effect, Width = 64, Height = 64 };
+        var handle = canvas.Animate(b => b.Property("level", to: 1).Duration(100));
+        var task = handle.ThenOrCancel();
+
+        canvas.ShaderEffect = new ShaderEffect(ShaderProgram.Shader(Still));
+        if (swapsBack)
+            canvas.ShaderEffect = effect;
+        var canceled = task.IsCanceled;
+        ShowCanvas(canvas);
+        TickFor(160);
+
+        Assert.True(canceled);
+        Assert.Equal(0, Level(canvas));
+        Assert.False(handle.Then().IsCompleted);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("cancel")]
+    [InlineData("swap")]
+    [InlineData("detach")]
+    public void ACompletionThatArrivesAfterTheEndIsIgnored(string how)
+    {
+        var canvas = ShowCanvas(Still);
+        var handle = canvas.Animate(Presto.Build().Property("level", to: 1).Duration(100));
+        // The frame that completes the animation posts the completion, which waits for the next tick's dispatcher jobs.
+        Assert.True(Pump(() => Level(canvas) == 1), "the animation never completed");
+        Assert.False(handle.Then().IsCompleted);
+
+        switch (how)
+        {
+            case "cancel":
+                handle.Cancel();
+                break;
+            case "swap":
+                canvas.ShaderEffect = new ShaderEffect(ShaderProgram.Shader(Still));
+                break;
+            case "detach":
+                WindowOf(canvas).Content = null;
+                break;
+        }
+        Tick();
+
+        Assert.False(handle.Then().IsCompleted);
+        Assert.True(handle.ThenOrCancel().IsCanceled);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ResumingAReplacedAnimationDoesNotReviveIt(bool seeks)
+    {
+        var canvas = ShowCanvas(Still);
+        var replaced = canvas.Animate(Presto.Build().Property("level", to: 1).Duration(1000));
+        Assert.True(Pump(() => Level(canvas) > 0), "the animation never advanced");
+        canvas.Animate(Presto.Build().Property("level", to: 1).Duration(1000));
+        // The frame that starts the second cancels the first, whose handle hears of it in the next tick's dispatcher jobs.
+        Assert.True(Pump(() => replaced.Animation!.Canceled), "the first animation was never replaced");
+        var level = Level(canvas);
+
+        if (seeks)
+            replaced.Seek(0);
+        else
+            replaced.Resume();
+        Tick(Frame);
+
+        Assert.True(replaced.Animation!.Canceled);
+        Assert.True(Level(canvas) > level, "the second animation lost the uniform");
     }
 
     [AvaloniaFact]
@@ -464,6 +687,15 @@ public sealed class ShaderCanvasTests : CompositorTestBase
         Tick();
 
         Assert.Equal(0, Copy(canvas)["pointer"]);
+    }
+
+    [AvaloniaFact]
+    public void NeitherItNorItsInnerCanvasIsAnAutomationElement()
+    {
+        var peer = AutomationTree.Peer(ShowCanvas(Field));
+
+        Assert.False(peer.IsControlElement());
+        Assert.False(Assert.Single(peer.GetChildren()).IsControlElement());
     }
 
     private ShaderCanvas ShowCanvas(string sksl, Action<ShaderCanvas>? configure = null)

@@ -733,8 +733,10 @@ public sealed class DraggableTests : BridgeTestBase
         Assert.Equal(0d, PrestoAvalonia.Get(target, "Y"));
     }
 
-    [AvaloniaFact]
-    public void AnAxisCanBeMappedToALayoutProperty()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnAxisCanBeMappedToALayoutProperty(bool byProperty)
     {
         var (window, container, target) = Show();
         Canvas.SetLeft(target, 20);
@@ -742,7 +744,7 @@ public sealed class DraggableTests : BridgeTestBase
         Dispatcher.UIThread.RunJobs();
         var draggable = PrestoAvalonia.CreateDraggable(target, new DraggableParams
         {
-            X = new DraggableAxisParams { MapTo = "Canvas.Left" },
+            X = new DraggableAxisParams { MapTo = byProperty ? PrestoKeys.Of(Canvas.LeftProperty) : "Canvas.Left" },
             Y = new DraggableAxisParams { MapTo = "Canvas.Top" },
             Container = container,
         });
@@ -1532,6 +1534,75 @@ public sealed class DraggableTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void ResetMidDragLetsGoOfThePointer()
+    {
+        var (window, _, target) = Show();
+        IPointer? pointer = null;
+        target.PointerPressed += (_, e) => pointer = e.Pointer;
+        var draggable = PrestoAvalonia.CreateDraggable(target);
+
+        Drag(window, 20, 2);
+        Assert.Same(target, pointer!.Captured);
+        draggable.Reset();
+
+        Assert.Null(pointer.Captured);
+    }
+
+    [AvaloniaFact]
+    public void DisableMidDragStopsWritingAndScrolling()
+    {
+        var (window, scroller, target, draggable) = ShowInScroller();
+        window.MouseDown(new Point(25, 25), MouseButton.Left);
+        window.MouseMove(new Point(25, ContainerSize - 5));
+        Frames.Advance(60, 20);
+        var (offset, y) = (scroller.Offset.Y, draggable.Y);
+        Assert.True(offset > 0);
+
+        draggable.Disable();
+        Frames.Advance(200, 20);
+        Assert.Equal((offset, y), (scroller.Offset.Y, draggable.Y));
+
+        Presto.Animate(target, new AnimationParams { ["X"] = 150, Duration = 200 });
+        Frames.Advance(400, 20);
+        Assert.Equal(150d, At(target, "X"));
+    }
+
+    [AvaloniaFact]
+    public void DisableStopsTheGrabsScrollIntoView()
+    {
+        var (window, scroller, target, draggable) = ShowInScroller();
+        Canvas.SetTop(target, 180);
+        Dispatcher.UIThread.RunJobs();
+        window.MouseDown(new Point(25, 190), MouseButton.Left);
+        Frames.Advance(40, 20);
+        var offset = scroller.Offset.Y;
+        Assert.InRange(offset, 1, 29);
+
+        draggable.Disable();
+        Frames.Advance(200, 20);
+
+        Assert.Equal(offset, scroller.Offset.Y);
+    }
+
+    [AvaloniaFact]
+    public void DisableLeavesAThrowRunningToItsSettle()
+    {
+        var (window, _, target) = Show();
+        var settled = 0;
+        var draggable = PrestoAvalonia.CreateDraggable(target, new DraggableParams { OnSettle = _ => settled++ });
+        Drag(window, 10, 3);
+        window.MouseUp(new Point(55, 25), MouseButton.Left);
+        Frames.Advance(40, 20);
+        var x = draggable.X;
+
+        draggable.Disable();
+        Assert.Equal(0, settled);
+        Frames.Advance(2000, 20);
+
+        Assert.Equal(1, settled);
+        Assert.True(draggable.X > x, $"the throw stopped at {draggable.X}");
+    }
+    [AvaloniaFact]
     public void DisablingDropsTheDragUntilEnabledAgain()
     {
         var (window, _, target) = Show();
@@ -2009,6 +2080,46 @@ public sealed class DraggableTests : BridgeTestBase
         Assert.Equal(["grab", "drag"], stage.Log);
     }
 
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ATargetRemovedFromUnderItsTriggerEndsTheDragAndForgetsAPendingTouch(bool held)
+    {
+        var handle = Box();
+        var target = Box();
+        Canvas.SetLeft(target, 100);
+        var canvas = new Canvas { Height = 1000, Children = { handle, target } };
+        var touch = new Touch(Show(new ScrollViewer { Content = canvas }));
+        var log = new List<string>();
+        var draggable = PrestoAvalonia.CreateDraggable(target, new()
+        {
+            Trigger = handle,
+            TouchHold = 350,
+            Y = new() { Enabled = false },
+            OnGrab = _ => log.Add("grab"),
+            OnRelease = _ => log.Add("release"),
+        });
+        var pointer = touch.Press(1, new Point(25, 25));
+        if (held)
+        {
+            touch.Move(1, new Point(37, 25));
+            touch.Move(1, new Point(57, 25));
+            Frames.Advance(20);
+        }
+        var x = draggable.X;
+        Assert.Equal(held ? 20d : 0d, x);
+
+        canvas.Children.Remove(target);
+        Assert.Equal(held ? ["grab", "release"] : [], log);
+        if (held)
+            Assert.Null(pointer.Captured);
+        touch.Move(1, new Point(77, 25));
+        Frames.Advance(500, 20);
+        touch.Up(1, new Point(77, 25));
+
+        Assert.Equal(held ? ["grab", "release"] : [], log);
+        Assert.Equal(x, draggable.X);
+    }
     [AvaloniaFact]
     public void DisablingInsideTheGrabOfAContestedTouchLetsGoOfThePointer()
     {

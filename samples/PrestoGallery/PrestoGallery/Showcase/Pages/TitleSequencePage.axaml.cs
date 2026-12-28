@@ -12,7 +12,6 @@ using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Shaders;
 using MonacoLabs.Presto.Text;
-using MonacoLabs.Presto.Values;
 using static MonacoLabs.Presto.PrestoKeys;
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -384,7 +383,7 @@ public partial class TitleSequencePage : ShowcasePage
         }
         return new EmitterParams
         {
-            Along = new EmitterPath(MotionPath.Through(pts), CometFlight, Eases.InOutSine, AlignAngle: true),
+            Along = new() { Path = MotionPath.Through(pts), Duration = CometFlight, Ease = Eases.InOutSine, AlignAngle = true },
             Rate = 240,
             Lifetime = (360, 760),
             Speed = (0.02, 0.08),

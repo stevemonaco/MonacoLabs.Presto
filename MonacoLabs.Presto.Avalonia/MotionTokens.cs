@@ -1,45 +1,82 @@
-using MonacoLabs.Presto.Values;
-
 namespace MonacoLabs.Presto;
 
 /// <summary>A motion system's named durations, eases and travel, which every recipe reads through <see cref="Recipes.Tokens"/> instead of literals.</summary>
-/// <param name="Short">Milliseconds for exits and reduced-motion fades.</param>
-/// <param name="Medium">Milliseconds for entrances.</param>
-/// <param name="Long">Milliseconds for large or deliberate moves.</param>
-/// <param name="Ease">The ease most recipes use.</param>
-/// <param name="EmphasizedEase">The ease of recipes that should draw the eye, such as a pop or a flip.</param>
-/// <param name="Distance">How far, in DIPs, a fade travels.</param>
-/// <param name="Scale">The scale a scaling entrance starts at and a scaling exit ends at.</param>
-/// <param name="BlurRadius">The blur radius a blur entrance starts at and a blur exit ends at.</param>
-/// <param name="StaggerStep">Milliseconds between the elements of a staggered batch.</param>
-/// <param name="ColorSpace">The space <see cref="Recipes.Recolor"/> mixes in, through <see cref="TweenKeyframesBuilder.Color(TweenValue, TweenValue, ColorSpace, HueInterpolation, TweenValue?, TweenValue?, EaseValue?, int?)"/>.</param>
-/// <param name="Hue">The hue arc <see cref="Recipes.Recolor"/> takes when <paramref name="ColorSpace"/> is <see cref="ColorSpace.Oklch"/>.</param>
-public sealed record MotionTokens(
-    double Short,
-    double Medium,
-    double Long,
-    EaseValue Ease,
-    EaseValue EmphasizedEase,
-    double Distance,
-    double Scale,
-    double BlurRadius,
-    double StaggerStep,
-    ColorSpace ColorSpace = ColorSpace.Oklab,
-    HueInterpolation Hue = HueInterpolation.Shorter)
+public sealed record MotionTokens
 {
+    // Records compare an ease by reference, and OutBack() makes a new one on every call.
+    private static readonly Ease s_outBack = Eases.OutBack();
+
+    /// <summary>Milliseconds for exits and reduced-motion fades.</summary>
+    public double Short { get; init; } = 200;
+
+    /// <summary>Milliseconds for entrances.</summary>
+    public double Medium { get; init; } = 450;
+
+    /// <summary>Milliseconds for large or deliberate moves.</summary>
+    public double Long { get; init; } = 650;
+
+    /// <summary>The ease most recipes use.</summary>
+    public EaseValue Ease { get; init; } = Eases.OutCubic;
+
+    /// <summary>The ease of recipes that should draw the eye, such as a pop or a flip.</summary>
+    public EaseValue EmphasizedEase { get; init; } = s_outBack;
+
+    /// <summary>How far, in DIPs, a fade travels.</summary>
+    public double Distance { get; init; } = 24;
+
+    /// <summary>The scale a scaling entrance starts at and a scaling exit ends at.</summary>
+    public double Scale { get; init; } = 0.9;
+
+    /// <summary>The blur radius a blur entrance starts at and a blur exit ends at.</summary>
+    public double BlurRadius { get; init; } = 12;
+
+    /// <summary>Milliseconds between the elements of a staggered batch.</summary>
+    public double StaggerStep { get; init; } = 50;
+
+    /// <summary>The space <see cref="Recipes.Recolor"/> mixes in, through <see cref="TweenKeyframesBuilder.Color(TweenValue, TweenValue, ColorSpace, HueInterpolation, TweenValue?, TweenValue?, EaseValue?, int?)"/>.</summary>
+    public ColorSpace ColorSpace { get; init; } = ColorSpace.Oklab;
+
+    /// <summary>The hue arc <see cref="Recipes.Recolor"/> takes when <see cref="ColorSpace"/> is <see cref="ColorSpace.Oklch"/>.</summary>
+    public HueInterpolation Hue { get; init; } = HueInterpolation.Shorter;
+
     /// <summary>Milliseconds a page transition lasts.</summary>
     public double PageDuration { get; init; } = 350;
 
     /// <summary>The ease a page travels on. A page crosses its whole host, so the presets' never overshoot.</summary>
     public EaseValue PageEase { get; init; } = Eases.OutQuart;
 
-    /// <summary>Brisk, understated motion; the default <see cref="Recipes.Tokens"/>.</summary>
-    public static MotionTokens Standard { get; } = new(200, 450, 650, Eases.OutCubic, Eases.OutBack(), 24, 0.9, 12, 50);
+    /// <summary>Brisk, understated motion; the default <see cref="Recipes.Tokens"/>, and what a new instance starts from.</summary>
+    public static MotionTokens Standard { get; } = new();
 
     /// <summary>Slower, farther motion with overshoot.</summary>
-    public static MotionTokens Expressive { get; } =
-        new(450, 900, 1200, Eases.OutBack(2.2), Eases.OutElastic(1, .5), 64, 0.6, 24, 90) { PageDuration = 500, PageEase = Eases.OutQuint };
+    public static MotionTokens Expressive { get; } = new()
+    {
+        Short = 450,
+        Medium = 900,
+        Long = 1200,
+        Ease = Eases.OutBack(2.2),
+        EmphasizedEase = Eases.OutElastic(1, .5),
+        Distance = 64,
+        Scale = 0.6,
+        BlurRadius = 24,
+        StaggerStep = 90,
+        PageDuration = 500,
+        PageEase = Eases.OutQuint,
+    };
 
     /// <summary>Short linear moves with no travel, for an app that tones motion down without <see cref="PrestoDefaults.ReducedMotion"/>.</summary>
-    public static MotionTokens Reduced { get; } = new(120, 150, 200, Eases.None, Eases.None, 0, 1, 0, 0) { PageDuration = 150, PageEase = Eases.None };
+    public static MotionTokens Reduced { get; } = new()
+    {
+        Short = 120,
+        Medium = 150,
+        Long = 200,
+        Ease = Eases.None,
+        EmphasizedEase = Eases.None,
+        Distance = 0,
+        Scale = 1,
+        BlurRadius = 0,
+        StaggerStep = 0,
+        PageDuration = 150,
+        PageEase = Eases.None,
+    };
 }

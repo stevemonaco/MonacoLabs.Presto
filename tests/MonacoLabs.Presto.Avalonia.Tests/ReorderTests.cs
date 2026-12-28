@@ -11,7 +11,6 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Logging;
 using Avalonia.Media;
-using MonacoLabs.Presto.Gestures;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -352,6 +351,22 @@ public sealed class ReorderTests : CompositorTestBase
         Assert.Null(container.Effect);
         Assert.True(container.RenderTransform is null or { Value.IsIdentity: true });
         Assert.Equal(SlotOf(Row(list, Brushes.Red)), Box(list));
+    }
+
+    [AvaloniaFact]
+    public void DisablingUnderAPendingPressCapturesNothing()
+    {
+        var (list, _, moves) = Show(virtualized: false);
+        var touch = new Touch(WindowOf(list));
+
+        var pointer = touch.Press(1, OnRed);
+        var pressed = pointer.Captured;
+        Reorder.SetEnabled(list, false);
+        touch.Move(1, OnRed + new Point(0, 50));
+
+        Assert.Same(pressed, pointer.Captured);
+        Assert.Empty(moves);
+        touch.Up(1, OnRed + new Point(0, 50));
     }
 
     [AvaloniaFact]

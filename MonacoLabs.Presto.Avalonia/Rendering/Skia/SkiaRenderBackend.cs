@@ -26,23 +26,31 @@ internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia, Immedia
 
     private ISkiaSharpApiLeaseFeature Skia => skia ?? throw new NotSupportedException();
 
-    /// <summary>A backend over <paramref name="context"/>'s canvas, or null when it offers no lease.</summary>
+    /// <summary>A backend over <paramref name="context"/>'s canvas, or null when it offers no SkiaSharp lease onto it; one that is not Avalonia.Skia's draws on a surface of its own.</summary>
     public static SkiaRenderBackend? TryCreate(ImmediateDrawingContext context) =>
-        context.TryGetFeature<ISkiaSharpApiLeaseFeature>() is { } skia ? new SkiaRenderBackend(skia, context) : null;
+        AvaloniaSkia.DrawsWithSkiaSharp && context.TryGetFeature<ISkiaSharpApiLeaseFeature>() is { } skia && AvaloniaSkia.Made(skia)
+            ? new SkiaRenderBackend(skia, context)
+            : null;
 
-    /// <summary>The backend without a context, or null when Skia did not build <paramref name="geometry"/>.</summary>
+    /// <summary>The backend without a context, or null when SkiaSharp cannot read <paramref name="geometry"/>.</summary>
     public static SkiaRenderBackend? TryCreate(Geometry geometry) => SkiaOutlineReader.CanRead(geometry) ? s_withoutContext : null;
 
     /// <summary>Whether the platform renders through Skia and its native library loads, so every context it draws into draws programs.</summary>
-    public static bool PlatformDrawsShaders() => SkiaShaderCompiler.LibraryLoads && SkiaOutlineReader.CanRead(new StreamGeometry());
+    public static bool PlatformDrawsShaders() => AvaloniaSkia.IsPlatform && AvaloniaSkia.DrawsWithSkiaSharp && SkiaShaderCompiler.LibraryLoads;
+
+    /// <summary>Whether <paramref name="program"/> compiled when it was built.</summary>
+    public static bool HasCompiled(ShaderProgram program) => SkiaShaderCompiler.EffectOf(program) != null;
 
     public bool Supports(RenderFeature feature) => feature switch
     {
         RenderFeature.Outlines => true,
+        RenderFeature.Shaders => skia != null && SkiaShaderCompiler.LibraryLoads,
         RenderFeature.Gpu => skia != null && LeasesGpu(skia),
         RenderFeature.Backdrop => context != null && NeutralRenderBackend.PlatformImpl(context) is IDrawingContextImplWithBackdropSupport impl && IsBackdropSamplingSafe(impl),
         _ => skia != null,
     };
+
+    public bool Draws(ShaderProgram program) => Supports(RenderFeature.Shaders) && HasCompiled(program);
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_IsBackdropSamplingSafe")]
     private static extern bool IsBackdropSamplingSafe(IDrawingContextImplWithBackdropSupport impl);
@@ -263,7 +271,7 @@ internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia, Immedia
     }
 
     /// <summary>
-    /// The shader <paramref name="program"/> builds with <paramref name="uniforms"/>, or null when it is uncompiled or declares children. The last one built
+    /// The shader <paramref name="program"/> builds with <paramref name="uniforms"/>, or null when it did not compile or declares children. The last one built
     /// per program is reused while the uniforms are the same array. A new one is built from a uniform buffer kept per program,
     /// which SkiaSharp copies into each shader it builds.
     /// </summary>

@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.ExceptionServices;
 using MonacoLabs.Presto.Core;
@@ -452,18 +451,18 @@ public sealed class EnginesTests : EngineTestBase
             timer.Seek(10);
         });
 
-        Assert.Throws<ThreadPinException>(() => scene.Engine.Pause());
-        Assert.Throws<ThreadPinException>(() => scene.Engine.Resume());
-        Assert.Throws<ThreadPinException>(() => scene.Engine.Freeze());
-        Assert.Throws<ThreadPinException>(() => scene.Engine.Thaw());
-        Assert.Throws<ThreadPinException>(() => scene.Engine.Speed = 2);
-        Assert.Throws<ThreadPinException>(() => scene.Engine.Precision = 2);
-        Assert.Throws<ThreadPinException>(() => scene.Engine.Hidden = true);
-        Assert.Throws<ThreadPinException>(() => scene.Engine.PauseOnHidden = false);
-        Assert.Throws<ThreadPinException>(() => timer.Pause());
-        Assert.Throws<ThreadPinException>(() => timer.Resume());
-        Assert.Throws<ThreadPinException>(() => timer.Seek(20));
-        Assert.Throws<ThreadPinException>(() => timer.Reset());
+        Assert.Throws<FailedAssertException>(() => scene.Engine.Pause());
+        Assert.Throws<FailedAssertException>(() => scene.Engine.Resume());
+        Assert.Throws<FailedAssertException>(() => scene.Engine.Freeze());
+        Assert.Throws<FailedAssertException>(() => scene.Engine.Thaw());
+        Assert.Throws<FailedAssertException>(() => scene.Engine.Speed = 2);
+        Assert.Throws<FailedAssertException>(() => scene.Engine.Precision = 2);
+        Assert.Throws<FailedAssertException>(() => scene.Engine.Hidden = true);
+        Assert.Throws<FailedAssertException>(() => scene.Engine.PauseOnHidden = false);
+        Assert.Throws<FailedAssertException>(() => timer.Pause());
+        Assert.Throws<FailedAssertException>(() => timer.Resume());
+        Assert.Throws<FailedAssertException>(() => timer.Seek(20));
+        Assert.Throws<FailedAssertException>(() => timer.Reset());
     }
 
     [Fact]
@@ -474,7 +473,7 @@ public sealed class EnginesTests : EngineTestBase
         {
             RunOnThread(Presto.Engine.Update);
 
-            Assert.Throws<ThreadPinException>(() => Presto.Engine.TimeUnit = TimeUnit.Seconds);
+            Assert.Throws<FailedAssertException>(() => Presto.Engine.TimeUnit = TimeUnit.Seconds);
             Assert.Equal(TimeUnit.Milliseconds, Presto.Engine.TimeUnit);
         }
         finally
@@ -495,35 +494,7 @@ public sealed class EnginesTests : EngineTestBase
         scene.Engine.Update();
         scene.Engine.Pause();
 
-        Assert.Throws<ThreadPinException>(() => RunOnThread(() => scene.Engine.Pause()));
-    }
-
-    private sealed class ThreadPinException(string? message) : Exception(message);
-
-    /// <summary>Turns a failed <see cref="Debug.Assert(bool)"/> into a <see cref="ThreadPinException"/> until disposed.</summary>
-    private sealed class ThrowingAsserts : TraceListener
-    {
-        private readonly TraceListener[] _previous;
-
-        public ThrowingAsserts()
-        {
-            _previous = [.. Trace.Listeners.Cast<TraceListener>()];
-            Trace.Listeners.Clear();
-            Trace.Listeners.Add(this);
-        }
-
-        public override void Fail(string? message, string? detailMessage) => throw new ThreadPinException(message);
-
-        public override void Write(string? message) { }
-
-        public override void WriteLine(string? message) { }
-
-        protected override void Dispose(bool disposing)
-        {
-            Trace.Listeners.Remove(this);
-            Trace.Listeners.AddRange(_previous);
-            base.Dispose(disposing);
-        }
+        Assert.Throws<FailedAssertException>(() => RunOnThread(() => scene.Engine.Pause()));
     }
 #endif
 

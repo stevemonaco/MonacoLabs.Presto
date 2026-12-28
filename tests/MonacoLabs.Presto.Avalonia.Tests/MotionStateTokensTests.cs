@@ -18,6 +18,16 @@ public sealed class MotionStateTokensTests : BridgeTestBase
         return (view, model);
     }
 
+    [Fact]
+    public void NewMotionTokensAreTheStandardOnes()
+    {
+        var tokens = new MotionTokens();
+
+        Assert.Equal(MotionTokens.Standard, tokens);
+        Assert.Equal(ColorSpace.Oklab, tokens.ColorSpace);
+        Assert.Equal(HueInterpolation.Shorter, tokens.Hue);
+    }
+
     [AvaloniaFact]
     public void AnEnumAndATrueFlagHoldBothStatesAndTheFlagGoingFalseLeavesOnlyItsState()
     {

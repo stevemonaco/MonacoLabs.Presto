@@ -137,7 +137,7 @@ public sealed class ParticleRecipeTests : CompositorTestBase
                 Assert.True(Pump(() => wait.IsCompleted, 300), "the burst never finished");
                 break;
             case "complete":
-                effect.Complete();
+                _ = effect.Complete();
                 break;
             default:
                 page.IsVisible = false;
@@ -164,10 +164,10 @@ public sealed class ParticleRecipeTests : CompositorTestBase
         switch (ending)
         {
             case "cancel":
-                effect.Cancel();
+                _ = effect.Cancel();
                 break;
             case "revert":
-                effect.Revert();
+                _ = effect.Revert();
                 break;
             case "undo":
                 effect.Undo();
@@ -422,6 +422,76 @@ public sealed class ParticleRecipeTests : CompositorTestBase
         Assert.True(awaited.IsCompletedSuccessfully);
 
         static async Task Await(ParticleEffect effect) => await effect;
+    }
+
+    [AvaloniaFact]
+    public async Task ThenNeverResumesInline()
+    {
+        var effect = Recipes.Burst(ShowAnchor(), count: 4);
+        var uiThread = Environment.CurrentManagedThreadId;
+        var inline = effect.Then().ContinueWith(_ => Environment.CurrentManagedThreadId == uiThread, TaskContinuationOptions.ExecuteSynchronously);
+
+        _ = effect.Cancel();
+
+        Assert.False(await inline);
+    }
+
+    [AvaloniaFact]
+    public void TheEffectsMethodsReturnIt()
+    {
+        var effect = Recipes.Sparkles(ShowAnchor());
+
+        Assert.Same(effect, effect.MoveTo(new Point(1, 2)));
+        Assert.Same(effect, effect.Pause());
+        Assert.Same(effect, effect.Resume());
+        Assert.Same(effect, effect.Stop());
+        Assert.Same(effect, effect.Complete());
+        Assert.Same(effect, effect.Cancel());
+        Assert.Same(effect, effect.Revert());
+    }
+
+    [AvaloniaFact]
+    public async Task AwaitingAnEffectGivesIt()
+    {
+        var effect = Recipes.Burst(ShowAnchor(), count: 4);
+        var (then, orCancel) = (effect.Then(), effect.ThenOrCancel());
+
+        _ = effect.Complete();
+
+        Assert.Same(effect, await then);
+        Assert.Same(effect, await orCancel);
+        Assert.Same(effect, await effect);
+        Assert.Same(effect, await effect.ThenOrCancel());
+    }
+
+    [AvaloniaTheory]
+    [InlineData("died")]
+    [InlineData("complete")]
+    [InlineData("cancel")]
+    public void ThenRunsItsCallbackOnceHoweverTheEffectEnds(string ending)
+    {
+        var effect = Recipes.Burst(ShowAnchor(), count: 4);
+        List<ParticleEffect> calls = [];
+        Task? then = null;
+        then = effect.Then(ended =>
+        {
+            Assert.False(then!.IsCompleted, "the task completed before the callback ran");
+            calls.Add(ended.Cancel());
+        });
+        Tick();
+        Assert.Empty(calls);
+
+        if (ending == "died")
+            Assert.True(Pump(() => calls.Count > 0, 300), "the burst never finished");
+        else if (ending == "complete")
+            effect.Complete();
+        else
+            effect.Cancel();
+
+        Assert.Equal([effect], calls);
+        Assert.True(then.IsCompletedSuccessfully);
+        effect.Then(calls.Add);
+        Assert.Equal([effect, effect], calls);
     }
 
     [AvaloniaFact]
@@ -822,7 +892,7 @@ public sealed class ParticleRecipeTests : CompositorTestBase
         [
             Recipes.Sparkles(canvas, new Rect(10, 10, 40, 20)),
             canvas.Emit(new EmitterParams { Rate = 100 }, new Point(50, 50)),
-            canvas.Launch(new ProjectileParams { From = new Point(0, 0), To = new Point(100, 100), Duration = 5000, Head = new ProjectileHead(ParticleShape.Circle, 4, Colors.White) }),
+            canvas.Launch(new ProjectileParams { From = new Point(0, 0), To = new Point(100, 100), Duration = 5000, Head = new() { Shape = ParticleShape.Circle, Size = 4, Color = Colors.White } }),
         ];
 
         page.IsVisible = false;
@@ -877,6 +947,33 @@ public sealed class ParticleRecipeTests : CompositorTestBase
         Play(200);
 
         Assert.Equal(0.5, anchor.Opacity);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ABurstPlaysOnItsAnchorInARightToLeftWindow(bool into)
+    {
+        var anchor = new Border { Width = 40, Height = 20 };
+        Canvas.SetLeft(anchor, 30);
+        Canvas.SetTop(anchor, 40);
+        var canvas = into ? new CompositorCanvas { Scene = new ParticleScene(), Margin = new Thickness(10, 5, 20, 0), FlowDirection = FlowDirection.LeftToRight } : null;
+        var root = new Panel { Children = { new Canvas { Children = { anchor } } } };
+        if (canvas is not null)
+            root.Children.Add(canvas);
+        new Window { Content = root, Background = Brushes.Black, Width = 300, Height = 200, FlowDirection = FlowDirection.RightToLeft }.Show();
+        Tick();
+
+        var burst = Recipes.Burst(anchor, count: 4, color: Colors.White, into: canvas);
+        Tick();
+
+        var toWindow = (canvas ?? Assert.Single(Overlays(anchor))).TransformToVisual(WindowOf(anchor))!.Value;
+        Assert.Equal(into ? Matrix.CreateTranslation(20, 5) : Matrix.Identity, toWindow);
+        Assert.Equal([(230d, 50d), (250, 60), (270, 50), (250, 40)], burst.Systems.Select(system => (Math.Round(system.X + toWindow.M31, 6), Math.Round(system.Y + toWindow.M32, 6))));
+        TickFor(50);
+        var drawn = Extent(root, pixel => pixel != Colors.Black)!.Value;
+        Assert.Equal(250, drawn.Center.X, 3d);
+        Assert.Equal(50, drawn.Center.Y, 3d);
     }
 
     private static int LiveOf(ParticleEffect effect) => effect.Formation?.Count ?? effect.Systems.Sum(system => system.Live);

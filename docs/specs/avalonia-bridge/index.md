@@ -1,16 +1,16 @@
 # MonacoLabs.Presto.Avalonia and MonacoLabs.Presto.Avalonia.Controls specs
 
-One spec per feature; format and usage in [../README.md](../README.md). Find a type's spec by its \	ypes\ list, or search this folder for the type name.
+One spec per feature; format and usage in [../README.md](../README.md). Find a type's spec by its `types` list, or search this folder for the type name.
 
 ## Foundation
 
 | Spec | Id | Owns |
 |---|---|---|
 | [Bridge initialization, frame source and hidden signal](initialization.md) | BRIDGE-INIT | `AppBuilderExtensions`, `AvaloniaFrameSource`, `PrestoOptions` |
-| [Avalonia property resolution and writes](property-resolution.md) | BRIDGE-TARGETS | `AvaloniaObjectTargetAdapter`, `AvaloniaAnimationParams`, `AvaloniaAnimatableParams` |
+| [Avalonia property resolution and writes](property-resolution.md) | BRIDGE-TARGETS | `AvaloniaAnimationParams`, `AvaloniaAnimatableParams` |
 | [Transform shorthands](transforms.md) | BRIDGE-TRANSFORMS | — |
 | [Avalonia value codecs](value-codecs.md) | BRIDGE-CODECS | `ColorExtensions` |
-| [Control helpers, typed builder methods, scopes and WhenDetached](control-helpers.md) | BRIDGE-HELPERS | `PrestoAvalonia`, `AnimateExtensions`, `AnimationBuilderExtensions`, `PropertyBuilderExtensions`, `ControlScope`, `WhenDetached` |
+| [Control helpers, typed builder methods, scopes and WhenDetached](control-helpers.md) | BRIDGE-HELPERS | `PrestoAvalonia`, `AnimateExtensions`, `AnimationBuilderExtensions`, `PropertyBuilderExtensions`, `WhenDetached` |
 | [Effect, reveal and 3D shorthands, and Tilt](effects.md) | BRIDGE-EFFECTS | `Tilt` |
 | [Avalonia easing adapter](eases-and-springs.md) | BRIDGE-EASES | `PrestoEasing` |
 
@@ -62,8 +62,8 @@ One spec per feature; format and usage in [../README.md](../README.md). Find a t
 
 | Spec | Id | Owns |
 |---|---|---|
-| [Scroll observer](scroll-observer.md) | BRIDGE-SCROLLOBSERVER | `ScrollObserver`, `ScrollObserverParams`, `ScrollAxis`, `ScrollContainer`, `ScrollSnap`, `ScrollSync`, `ScrollThreshold` |
-| [Scrolling (parallax, smooth wheel, animated scrolling, edge cues)](scroll.md) | BRIDGE-SCROLL | `Scroll`, `ScrollAlignment`, `ScrollEdge`, `ScrollToItemExtension` |
+| [Scroll observer](scroll-observer.md) | BRIDGE-SCROLLOBSERVER | `ScrollObserver`, `ScrollObserverParams`, `ScrollContainer`, `ScrollSnap`, `ScrollSync`, `ScrollThreshold` |
+| [Scrolling (parallax, smooth wheel, animated scrolling, edge cues)](scroll.md) | BRIDGE-SCROLL | `Scroll`, `ScrollAlignment`, `ScrollToItemExtension` |
 | [Parallax scenes](parallax.md) | BRIDGE-PARALLAX | `Parallax`, `ParallaxScene`, `ParallaxSceneExtension` |
 
 ## Shapes and text

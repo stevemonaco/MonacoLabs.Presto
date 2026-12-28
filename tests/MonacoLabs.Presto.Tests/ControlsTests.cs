@@ -1191,4 +1191,157 @@ public sealed class ControlsTests : EngineTestBase
         Assert.True(timer.Canceled);
         Assert.Equal(timer.Duration, timer.CurrentTime);
     }
+
+    private static AnimationParams LinearX(double duration, LoopCount? loop = null, double loopDelay = 0, bool alternate = false) => new()
+    {
+        ["X"] = 100,
+        Duration = duration,
+        Ease = "linear",
+        Loop = loop,
+        LoopDelay = loopDelay,
+        Alternate = alternate,
+        Autoplay = false,
+    };
+
+    public static MatrixTheoryData<bool, double, double, int> InfiniteTimers => new([false, true], [300, 1000], [0, 500], [2, 3]);
+
+    [Theory]
+    [MemberData(nameof(InfiniteTimers))]
+    public void AlternatingAnInfiniteTimerKeepsTheRenderedValue(bool alternate, double duration, double loopDelay, int iteration)
+    {
+        var target = new StyleTarget();
+        var animation = Presto.Animate(target, LinearX(duration, true, loopDelay, alternate));
+        animation.Seek(iteration * (duration + loopDelay) + duration * .3);
+        var value = target.X;
+        var towardsEnd = !(alternate && iteration % 2 == 1);
+
+        animation.Alternate();
+
+        Assert.Equal(value, target.X, 3);
+        Assert.Equal(iteration, animation.CurrentIteration);
+        Assert.True(animation.Paused);
+
+        animation.Resume();
+        Frames.Advance(32, 16);
+        Assert.Equal(towardsEnd, target.X < value);
+        Assert.NotEqual(value, target.X);
+
+        value = target.X;
+        animation.Alternate();
+        Assert.Equal(value, target.X, 3);
+        Assert.False(animation.Paused);
+    }
+
+    [Fact]
+    public void AlternatingAnInfiniteTimerInsideItsLoopDelayStaysInTheIteration()
+    {
+        var target = new StyleTarget();
+        var animation = Presto.Animate(target, LinearX(100, true, 200, alternate: true));
+        animation.Seek(250);
+
+        animation.Alternate();
+
+        Assert.Equal(0, animation.CurrentIteration);
+        Assert.Equal(0, animation.CurrentTime);
+        Assert.Equal(100, target.X);
+    }
+
+    [Fact]
+    public void AlternatingAnEndlessTimerWithoutADurationKeepsItsTime()
+    {
+        var timer = Presto.CreateTimer(new() { Loop = true, Autoplay = false });
+        timer.Seek(500);
+
+        timer.Alternate();
+
+        Assert.Equal(500, timer.CurrentTime);
+    }
+
+    [Fact]
+    public void ReversingAnInfiniteAlternatingTimerPlaysBackwards()
+    {
+        var target = new StyleTarget();
+        var animation = Presto.Animate(target, new() { ["X"] = 100, Duration = 1000, Ease = "linear", Loop = true, Alternate = true });
+        Frames.Advance(496, 16);
+        var value = target.X;
+
+        animation.Reverse();
+
+        Assert.True(animation.Reversed);
+        Assert.Equal(value, target.X, 3);
+        Frames.Advance(160, 16);
+        Assert.InRange(target.X, value - 20, value - 10);
+
+        animation.Play();
+        value = target.X;
+        Assert.False(animation.Reversed);
+        Frames.Advance(160, 16);
+        Assert.InRange(target.X, value + 10, value + 20);
+    }
+
+    public static MatrixTheoryData<int, bool, int> LoopedTimers => new([1, 2], [false, true], [0, 1]);
+
+    [Theory]
+    [MemberData(nameof(LoopedTimers))]
+    public void AlternatingALoopedTimerWithALoopDelayKeepsTheRenderedValue(int loop, bool alternate, int iteration)
+    {
+        var target = new StyleTarget();
+        var animation = Presto.Animate(target, LinearX(100, loop, 200, alternate));
+        animation.Seek(iteration * 300 + 30);
+        var value = target.X;
+
+        animation.Alternate();
+
+        Assert.Equal(value, target.X, 3);
+        Assert.Equal(animation.Duration - (iteration * 300 + 30), animation.CurrentTime);
+
+        animation.Alternate();
+
+        Assert.Equal(value, target.X, 3);
+        Assert.Equal(iteration * 300 + 30, animation.CurrentTime);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AlternatingAPlayingInfiniteTimerFiresNoOnPause(bool alternate)
+    {
+        var pauses = 0;
+        var timer = Presto.CreateTimer(new() { Duration = 1000, Loop = true, Alternate = alternate, OnPause = _ => pauses++ });
+        Frames.Advance(160, 16);
+
+        timer.Alternate();
+
+        Assert.Equal(0, pauses);
+        Assert.False(timer.Paused);
+    }
+
+    [Fact]
+    public void ResumingACanceledTimerRevivesIt()
+    {
+        var target = new StyleTarget();
+        var completes = 0;
+        var animation = Presto.Animate(target, new() { ["X"] = 100, Duration = 160, Ease = "linear", OnComplete = _ => completes++ });
+        Frames.Advance(80, 16);
+        animation.Cancel();
+        var value = target.X;
+        Frames.Advance(80, 16);
+        Assert.Equal(value, target.X);
+
+        animation.Resume();
+
+        Assert.False(animation.Canceled);
+        Assert.False(animation.Paused);
+        Assert.Same(TestHelpers.GetTweenAtIndex(animation, 0), Composer.GetTweenSiblings(target, "X", Presto.Engine)._head);
+        RunUntil(() => animation.Completed);
+        Assert.Equal(100, target.X);
+        Assert.Equal(1, completes);
+
+        RunUntil(() => animation.Canceled);
+        animation.Resume();
+        Assert.True(animation.Completed);
+        Assert.True(animation.Paused);
+        Frames.Advance(80, 16);
+        Assert.Equal(1, completes);
+    }
 }

@@ -6,6 +6,7 @@ using Avalonia.Media;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Controls;
+using MonacoLabs.Presto.Shaders;
 using PrestoGallery.Showcase;
 using PrestoGallery.Showcase.Pages;
 
@@ -416,7 +417,7 @@ public sealed class LanternLakePageTests
         var effect = page.GetControl<ShaderCanvas>("Water").ShaderEffect!;
 
         Assert.Same(LanternLakePage.WaterProgram, effect.Program);
-        Assert.True(effect.Program.IsCompiled);
+        Assert.True(ShaderSupport.CanDraw(effect.Program));
         Assert.All(WaterPalette, entry => Assert.Equal(entry.Color, Presto.Get(effect, entry.Name)));
         SceneHarness.Close(window);
     }
@@ -428,7 +429,7 @@ public sealed class LanternLakePageTests
         var bands = page.GetControl<ShaderCanvas>("Bands");
         var program = bands.ShaderEffect!.Program;
 
-        Assert.StartsWith("// Assets/Shaders/lake-bands.sksl:", program.Source);
+        Assert.StartsWith("// Assets/Shaders/lake-bands.sksl:", program.Sksl);
         Assert.Equal(Blend.Multiply, bands.Blend);
         Assert.Null(bands.Background);
         var lake = page.GetControl<Panel>("Lake").Children;

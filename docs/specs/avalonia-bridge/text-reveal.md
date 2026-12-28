@@ -11,7 +11,8 @@ sources:
   - MonacoLabs.Presto.Avalonia/Text/PieceTargets.cs
   - MonacoLabs.Presto.Avalonia/Text/PieceGhosts.cs
   - MonacoLabs.Presto.Avalonia/Text/TextSplitter.cs
-  - MonacoLabs.Presto.Avalonia/Presence.cs
+  - MonacoLabs.Presto.Avalonia/PresenceTracker.cs
+  - MonacoLabs.Presto.Avalonia/ExitGhost.cs
   - MonacoLabs.Presto.Avalonia/Animate.cs
 types:
   - TextReveal

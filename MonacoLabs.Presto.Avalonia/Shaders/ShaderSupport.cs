@@ -5,7 +5,6 @@ using Avalonia.Media;
 using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using MonacoLabs.Presto.Rendering;
-using MonacoLabs.Presto.Rendering.Skia;
 
 namespace MonacoLabs.Presto.Shaders;
 
@@ -19,6 +18,16 @@ public static class ShaderSupport
     /// Avalonia's platform is set up. Whether a window draws them on the GPU is <see cref="ProbeAsync"/>'s answer.
     /// </summary>
     public static bool IsAvailable => RenderBackends.PlatformDrawsShaders();
+
+    /// <summary>
+    /// Whether the renderer the platform uses draws <paramref name="program"/>; false before Avalonia's platform is set up. It can be
+    /// asked on any thread.
+    /// </summary>
+    /// <remarks>
+    /// It does not promise that every host draws the program everywhere: a GPU driver can still reject it, and a host draws only a
+    /// program whose child images it binds.
+    /// </remarks>
+    public static bool CanDraw(ShaderProgram program) => RenderBackends.PlatformDraws(program);
 
     /// <summary>Finds how <paramref name="topLevel"/> draws shader programs in its next rendered frame, drawing nothing into it.</summary>
     /// <remarks>
@@ -88,7 +97,7 @@ public static class ShaderSupport
             if (Result.Task.IsCompleted)
                 return;
             var backend = RenderBackends.For(context);
-            Result.TrySetResult(!SkiaShaderCompiler.LibraryLoads || !backend.Supports(RenderFeature.Shaders) ? ShaderRenderer.None
+            Result.TrySetResult(!backend.Supports(RenderFeature.Shaders) ? ShaderRenderer.None
                 : backend.Supports(RenderFeature.Gpu) ? ShaderRenderer.Gpu
                 : ShaderRenderer.Software);
         }

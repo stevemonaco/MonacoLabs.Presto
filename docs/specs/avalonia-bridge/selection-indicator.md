@@ -1,12 +1,13 @@
 ---
 id: BRIDGE-SELECTION
 title: Selection indicator
-package: MonacoLabs.Presto.Avalonia
+package: MonacoLabs.Presto.Avalonia.Controls
 namespaces:
   - MonacoLabs.Presto
 sources:
-  - MonacoLabs.Presto.Avalonia/Selection.cs
-  - MonacoLabs.Presto.Avalonia/SelectionIndicatorMode.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Selection.cs
+  - MonacoLabs.Presto.Avalonia.Controls/SelectionIndicatorMode.cs
+  - MonacoLabs.Presto.Avalonia.Controls/ChildHost.cs
   - MonacoLabs.Presto.Avalonia/Compositor/LayoutMotion.cs
 types:
   - Selection
@@ -52,8 +53,8 @@ One indicator per list, a pill behind the selected item (`Fill`) or a bar along 
 
 ### Placement
 
-- **BRIDGE-SELECTION-008** — The indicator shall be placed on the selected container's rect, measured in the presenter's coordinates from the container's parent, so a render transform on the container does not move it.
-  - Tests: `SelectionIndicatorTests.FillCoversTheItem`
+- **BRIDGE-SELECTION-008** — The indicator shall be placed on the selected container's rect, measured in the presenter's coordinates from the container's parent, so a render transform on the container does not move it, and under either `FlowDirection` of the presenter and its panel.
+  - Tests: `SelectionIndicatorTests.FillCoversTheItem`, `SelectionIndicatorTests.ItCoversTheItemUnlessClippedUnderEitherFlowDirection`
 - **BRIDGE-SELECTION-009** — On a `SelectingItemsControl`, the selected container shall be `ContainerFromIndex(SelectedIndex)`; on a `TreeView`, it shall be the selected item's `TreeViewItem`'s `PART_LayoutRoot` part, or the `TreeViewItem` itself when it has none.
   - Tests: `SelectionIndicatorTests.CollapsingATreeViewSectionHidesItAndExpandingPlacesItWithoutEasing`
 - **BRIDGE-SELECTION-010** — In `Fill` mode, the indicator shall be arranged over the whole selected rect, inset by its own `Margin`.
@@ -73,8 +74,8 @@ One indicator per list, a pill behind the selected item (`Fill`) or a bar along 
   - Tests: `SelectionIndicatorTests.ItHidesWhenNothingIsSelected`
 - **BRIDGE-SELECTION-016** — While the selected container is not realized, the indicator shall be hidden.
   - Tests: `SelectionIndicatorTests.ItHidesWhenTheSelectedContainerIsVirtualizedAway`
-- **BRIDGE-SELECTION-017** — While the selected container is not effectively visible, or its far (right or bottom) corner lies more than 0.5 DIP outside a clipping ancestor between it and the presenter, the indicator shall be hidden.
-  - Tests: `SelectionIndicatorTests.CollapsingATreeViewSectionHidesItAndExpandingPlacesItWithoutEasing`
+- **BRIDGE-SELECTION-017** — While the selected container is not effectively visible, or its far (right or bottom) edge, in the coordinates of a clipping ancestor between it and the presenter, lies more than 0.5 DIP outside that ancestor, the indicator shall be hidden.
+  - Tests: `SelectionIndicatorTests.CollapsingATreeViewSectionHidesItAndExpandingPlacesItWithoutEasing`, `SelectionIndicatorTests.ItCoversTheItemUnlessClippedUnderEitherFlowDirection`
 - **BRIDGE-SELECTION-018** — When the indicator hides, its running glide shall be canceled.
   - Tests: `SelectionIndicatorTests.HidingCancelsTheRunningGlide`
 - **BRIDGE-SELECTION-019** (inherited) — When a list's control is not a `SelectingItemsControl` or a `TreeView`, the indicator shall stay hidden.
@@ -117,6 +118,11 @@ One indicator per list, a pill behind the selected item (`Fill`) or a bar along 
 - **BRIDGE-SELECTION-032** — While `Presto.Defaults.ReducedMotion` is true at a selection change, the indicator shall be placed on the new item at once.
   - Tests: `SelectionIndicatorTests.UnderReducedMotionANewSelectionIsPlacedAtOnce`
 
+### Accessibility
+
+- **BRIDGE-SELECTION-037** — The indicator and its layer shall add no element to the automation tree, at rest or as it glides, and the list's items and selection shall read as they do without it.
+  - Tests: `SelectionIndicatorTests.TheIndicatorAddsNothingToTheAutomationTree`
+
 ### Defaults
 
 - **BRIDGE-SELECTION-033** (inherited) — When `IndicatorMode` is not set, the indicator shall be placed in `Fill` mode.
@@ -135,7 +141,7 @@ One indicator per list, a pill behind the selected item (`Fill`) or a bar along 
 - A `VirtualizingStackPanel` keeps a `ListBox`'s selected container realized as its tab-once element, so scrolling the selection away hides the indicator only once that element moves elsewhere.
 - A `TreeView`'s selected row is resolved once per selection change and reused for later layouts until the next one.
 - `Underline` thickness is the indicator's `DesiredSize` measured at infinity, so a margin on the thickness axis adds to it.
-- The clip check looks only at the container's far corner, so a container clipped at its near (left or top) edge still shows the indicator.
+- The clip check looks only at the container's far edges, so a container clipped at its near (left or top) edge still shows the indicator.
 - A placement made while handling `LayoutUpdated` lands in the following layout pass.
 
 ## Threading and lifetime
@@ -159,9 +165,10 @@ One indicator per list, a pill behind the selected item (`Fill`) or a bar along 
 - **One indicator per list, in the items presenter.** `Selection.Indicator` builds one indicator, inserted behind the panel as a child of the list's `ItemsPresenter` through `UnsafeAccessor` and re-inserted when the panel rebuilds, placed from the selected container's slot on every `LayoutUpdated`; only a selection change glides, any other slot change snaps, and it hides while the container is unrealized, not effectively visible or clipped by an ancestor. Reason: it scrolls with the items and outlives recycled containers; the panel's children belong to the item generator by index, and child visuals or adorners would draw over the items. Rejected: a `Connected` key on a per-item element shown only when selected, which needs a per-item hide, pays an element per item and loses its source on recycle.
 - **`Stretch` follows Material's elastic tab indicator.** The leading edge runs ahead and the trailing edge follows on the elastic interpolator. Reason: not recorded. Rejected: the earlier two-step reach-and-contract stretch.
 - **`Motion` takes timing and ease only, validated where it is set.** A builder with any property, the layout parser's ease-only `X`, `Y` and `Scale` included, or any other setting throws `NotSupportedException` when assigned; the default glide reads the current `Recipes.Tokens`, so a replaced token set changes it. Reason: the glide has no per-axis eases to give those properties, so accepting and ignoring them hid the mistake, and an exception from the `SelectionChanged` handler points nowhere near it. `Animate.Layout` and `Connected` keep their per-axis eases.
-- **The clip check is the far corner, with 0.5 DIP tolerance.** The indicator hides only when the container's right or bottom corner lies more than 0.5 DIP outside a clipping ancestor below the presenter. Reason: a folding section clips from its far edge, which is what the check exists for, and the tolerance absorbs layout rounding; a container clipped at its near edge still shows the indicator.
+- **The clip check is the far edge, with 0.5 DIP tolerance.** The indicator hides only when the container's right or bottom edge lies more than 0.5 DIP outside a clipping ancestor below the presenter. Reason: a folding section clips from its far edge, which is what the check exists for, and the tolerance absorbs layout rounding; a container clipped at its near edge still shows the indicator. The edge is that of the container's mapped box, since the far corner of a mirrored container is a near one in its ancestor.
 - **A glide frame arranges the indicator directly.** The glide's render calls `Arrange` on the indicator with the current edges instead of invalidating its layer. Reason: an invalidated layer queued a layout pass per frame, whose `LayoutUpdated` looked the selected row up, walked its clipping ancestors and translated its rect only to find it unmoved; an arrange outside a pass applies the indicator's `Margin` and bounds as one inside does, and a pass with any other cause still re-places the indicator, so a resize or scroll during a glide snaps as before. Rejected: keeping the invalidation and skipping the placement while gliding, which misses a resize during the glide.
 - **`Selection.Indicator` self-initializes the bridge.** When `HandleIndicatorChanged` builds an indicator outside design mode, it calls `PrestoAvalonia.EnsureInitialized()` before attaching the tracker. Reason: `Selection` drives glides through `Presto.Animate`, so attaching `Selection.Indicator` before `UsePresto()` otherwise lacks the bridge frame source and hooks.
+- **Hosting a child has a class of its own.** `ChildHost` adds a control to another's visual and logical children, checking each list on its own, and takes it out of both; `Selection`, `SubmitButton` and `SwipeTracker` go through it. Reason: a re-applied template clears the visual children but not the logical ones, so a layer added again without the check would become a second logical child.
 
 ## Non-goals
 

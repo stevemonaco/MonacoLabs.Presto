@@ -1,13 +1,14 @@
 ---
 id: BRIDGE-SWIPE
 title: Swipe actions and swipe-to-dismiss
-package: MonacoLabs.Presto.Avalonia
+package: MonacoLabs.Presto.Avalonia.Controls
 namespaces:
-  - MonacoLabs.Presto.Gestures
+  - MonacoLabs.Presto
 sources:
-  - MonacoLabs.Presto.Avalonia/Gestures/Swipe.cs
-  - MonacoLabs.Presto.Avalonia/Gestures/SwipeTracker.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Swipe.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Gestures/SwipeTracker.cs
   - MonacoLabs.Presto.Avalonia/Gestures/GestureOwners.cs
+  - MonacoLabs.Presto.Avalonia.Controls/ChildHost.cs
 types:
   - Swipe
 tests:
@@ -41,8 +42,8 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
   - Tests: `SwipeTests.APartialRevealSnapsOpen`
 - **BRIDGE-SWIPE-002** (inherited) — When `Leading`, `Trailing` and `Dismiss` are all cleared, the element shall stop handling input, drop its action layers and revert its X animation.
   - Tests: `SwipeTests.ClearingEveryActionStopsTheSwipeDropsTheLayersAndRevertsX`
-- **BRIDGE-SWIPE-049** — When `Leading`, `Trailing` and `Dismiss` are all cleared while a press is armed in the gesture arena, the released tracker shall ignore later arena callbacks (`Won`, `Lost`, `EndedWithoutClaim`) and shall not host layers, start a drag or attach window handlers.
-  - Tests: `SwipeTests.DetachingAnOpenRowReleasesTopLevelHandlersAndAReleasedTrackerCannotWinTheArena`
+- **BRIDGE-SWIPE-049** — When `Leading`, `Trailing` and `Dismiss` are all cleared while a press is armed in the gesture arena, the released tracker shall leave the arena, so the pointer is not captured for it, and shall ignore any callback still in flight (`Won`, `Lost`, `EndedWithoutClaim`), hosting no layers, starting no drag and attaching no window handlers.
+  - Tests: `SwipeTests.ClearingTheActionsUnderAPressLeavesItToTheScroller`, `SwipeTests.ClearingTheActionsAsADraggableInsideTheRowWinsLeavesTheRowAlone`, `SwipeTests.DetachingAnOpenRowReleasesTopLevelHandlersAndAReleasedTrackerCannotWinTheArena`
 - **BRIDGE-SWIPE-003** (inherited) — When `Leading`, `Trailing` or `Dismiss` changes on a swipeable element, the element shall snap closed and drop its action layers, rebuilding them on the next reveal.
   - Tests: untested
 - **BRIDGE-SWIPE-004** (inherited) — While in design mode, setting the properties shall do nothing.
@@ -111,8 +112,8 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
   - Tests: `SwipeTests.AFullSwipeCommitsAndRunsTheCommand`, `SwipeTests.EachSideRunsItsOwnCommandWithTheParameter`, `SwipeTests.ASideWithoutItsOwnCommandFallsBackToCommandWithTheEdge`, `SwipeTests.UnderReducedMotionAReleaseLandsAndADismissCommitsAtOnce`
 - **BRIDGE-SWIPE-026** — When `Dismiss` is false, a commit shall run the command first and then coast the element closed.
   - Tests: `SwipeTests.AFullSwipeCommitsAndRunsTheCommand`
-- **BRIDGE-SWIPE-027** — When `Dismiss` is true, a commit shall slide the element out to its full width over `Tokens.Short` on `Tokens.Ease`, then run the command.
-  - Tests: `SwipeTests.ADismissedRowOfAVirtualizedListLeavesOneGhostWhereTheSwipeLeftItWhileTheRowsBelowEaseUp`
+- **BRIDGE-SWIPE-027** — When `Dismiss` is true, a commit shall slide the element out to its full width over `Tokens.Short` on `Tokens.Ease`, then run the command, also when the slide has no length (`ReduceAll`, or a `Tokens.Short` of 0).
+  - Tests: `SwipeTests.ADismissRunsItsCommandHoweverShortItsSlide`, `SwipeTests.ADismissedRowOfAVirtualizedListLeavesOneGhostWhereTheSwipeLeftItWhileTheRowsBelowEaseUp`
 - **BRIDGE-SWIPE-028** — When a dismissed element is still attached, visible and showing the same `DataContext` after its command runs, it shall be hidden through `IsVisible = false`, which plays its `Presence` exit per its hide mode.
   - Tests: `SwipeTests.UnderReducedMotionAReleaseLandsAndADismissCommitsAtOnce`, `SwipeTests.ADismissCommandThatRecyclesItsRowRunsOnceAndLeavesTheNextItemVisible`
 - **BRIDGE-SWIPE-029** — When the command removes the element's item, its `Presence.Exit` shall play as one ghost where the swipe left the element, and `Animate.ItemLayout` shall close the gap.
@@ -160,6 +161,11 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
 - **BRIDGE-SWIPE-039** — While `Presto.Defaults.ReducedMotion` is true at a commit with `Dismiss`, the element shall move out at once and its command shall run in the same call.
   - Tests: `SwipeTests.UnderReducedMotionAReleaseLandsAndADismissCommitsAtOnce`
 
+### Accessibility
+
+- **BRIDGE-SWIPE-053** — An action shall be in the automation tree only while the element is dragged or open and its side is the one showing: it leaves at the moment the element starts to close, while its layer still shows.
+  - Tests: `SwipeTests.TheActionsAreInTheAutomationTreeOnlyWhileTheRowIsOpen`
+
 ### Defaults
 
 - **BRIDGE-SWIPE-040** (inherited) — When `Dismiss` is not set, it shall be false, so a commit runs the command and coasts the element closed.
@@ -188,7 +194,7 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
 
 ## Threading and lifetime
 
-- UI thread only. The tracker lives in a private attached property and holds the element's handlers; open elements are kept in a `ConditionalWeakTable` keyed by list scope, so a collected list releases its entry. Detaching from the visual tree cancels any active drag capture and releases both the open-element slot and the `TopLevel` handlers, so a detached open element is collectable while its list and window stay alive. Window handlers exist only while open and attached. A tracker released by clearing the swipe properties ignores any remaining callbacks from an in-flight `GestureArena`.
+- UI thread only. The tracker lives in a private attached property and holds the element's handlers; open elements are kept in a `ConditionalWeakTable` keyed by list scope, so a collected list releases its entry. Detaching from the visual tree cancels any active drag capture and releases both the open-element slot and the `TopLevel` handlers, so a detached open element is collectable while its list and window stay alive. Window handlers exist only while open and attached. A tracker released by clearing the swipe properties leaves the pointer's `GestureArena` and ignores any callback still in flight.
 
 ## Reduced motion
 
@@ -215,14 +221,17 @@ Swipe actions on a row, as SwiftUI's `swipeActions` and Flutter's `Dismissible`:
 - **One command per side, plus a shared parameter.** `LeadingCommand` and `TrailingCommand` get `CommandParameter`. Reason: a row's two sides usually do different things to the row's item, and the parameter lets a list-level command (delete) take the item without an event back from the item's view model. Rejected: passing a `SwipeCommit(edge, item)` record to `Command` (the view model then depends on a Presto type, and one command still has to switch on the edge); passing the `DataContext` implicitly (Avalonia's `Button` passes null without a `CommandParameter`, and an implicit parameter is surprising).
 - **`Command` stays as the fallback for a side with no command of its own, and keeps receiving the `Edge`.** Reason: "dismiss either way" is one command (`Toast`, the Gestures page), and the edge is what it needs. `CommandParameter` goes only to the side commands, so `Command`'s parameter never changes meaning. Rejected: dropping `Command` before the preview, which turns every either-way dismissal into two identical setters.
 - **A side commits only when its command can execute, or with `Dismiss` and no command at all.** `CanExecute` is read at each drag move and release, as the command itself already is. Reason: per-side commands make "this side does nothing" common (a done task can only be deleted), and such a side should stop at its actions instead of dragging the full width to a commit that runs nothing. A dismiss that hides the row while its item stays in the view model also leaves the view and the model disagreeing, so `Dismiss` does not outrun a command that cannot execute. A side with no command keeps committing, since then hiding is the whole effect (BRIDGE-SWIPE-001). Rejected: an opt-in `Swipe.DismissRequiresCommand`, which leaves the broken case as the default; requiring a command for every dismiss, which breaks hide-only dismissal.
+- **`Swipe` is in the root namespace.** Reason: the other attached patterns (`Reorder`, `Accordion`, `Pane`, `Selection`, `Skeleton`) are there.
 - **Swipe claims `GestureOwners`.** A `Draggable` or `Transformable` on the same element throws. Reason: one live gesture per control (see BRIDGE-DRAGGABLE).
 - **One element is open per list.** A grab or open closes the list's other open element. Reason: not recorded.
 - **The accessible path is the context request.** `ContextRequested` (the menu key, Shift+F10, a right-click or a touch hold) cycles trailing, leading, closed. Reason: the actions must be reachable without swiping. Rejected: keyboard-only swiping.
 - **Detaching releases the open slot and window handlers without resetting X.** Detaching cancels any active drag capture and removes the element's open-element slot and `TopLevel` handlers, leaving X untouched until re-attach (`HandleAttached` snaps closed). Reason: `Presence.Exit` snapshots a dismissed row during detach, so resetting X there would snap the row back before the ghost is captured, while releasing the slot and window handlers prevents a detached open row from staying rooted by its list or window. Rejected: calling `Reset()` on detach (breaks dismissed-row exit snapshots).
-- **A released tracker ignores later gesture-arena callbacks.** Clearing the swipe properties marks the tracker released so `Won`, `Lost` and `EndedWithoutClaim` are no-ops. Reason: a press already armed in `GestureArena` can still resolve after the tracker is released, and without the guard `Won()` would re-host layers, start dragging and attach `TopLevel` handlers on an unswipeable element. Rejected: removing the entry from `GestureArena` (adds coupling across the arena for a rare transition).
+- **A released tracker leaves the arena and ignores a callback still in flight.** Clearing the swipe properties leaves the pointer's arena (BRIDGE-GESTURES, "A gesture that is turned off leaves the arena") and forgets the pointer, so `Won`, `Lost` and `EndedWithoutClaim` are no-ops. Reason: a member that leaves once the arena has closed is still told how the press ended, and without the guard `Won()` would re-host layers, start dragging and attach `TopLevel` handlers on an unswipeable element. Rejected: the guard alone, as before, with which the released tracker still won and kept the press from the scroller.
+- **The dismiss's command is set before its slide starts.** Reason: a slide with no length (`ReduceAll`, a `Tokens.Short` of 0, reduced motion) completes inside the `Animatable.Set` that starts it, and the completion must find the command; set afterwards, the row slid out and stayed there with nothing run. Rejected: running the command separately when the slide has no length, as reduced motion did, which missed the other two.
 
 - **A committed dismiss runs its command for the item that was swiped, even when the row is recycled first.** The command and its parameter are read at the release, and recycling or detaching the row mid-slide posts the command. Reason: the user let go past the commit point, and a fling right after it must neither lose the archive nor archive the item the container shows next. Posted, because a virtualizing panel recycles a row inside its own measure, where a command that changes the list would re-enter it; it used to run right there, as detaching completes the slide. Rejected: running the command at the release, which removes the row before it has slid out.
 - **An open row that leaves the viewport snaps closed.** Reason: whether the list recycles a row depends on where the focus is, so the same scroll there and back left one row open and another closed, and an open row out of sight kept taking Escape. Rejected: closing as the scroll starts, which a touch does already by pressing outside the row and which would close a row on a wheel notch that leaves it in view.
+- **The actions leave the automation tree as the element starts to close.** See ARCHITECTURE §4; their layers get the stand-in peer of BRIDGE-ACCORDION's Decisions ("What is collapsed leaves the automation tree through a stand-in peer").
 
 ## Non-goals
 

@@ -1,7 +1,9 @@
 using Avalonia;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Headless.XUnit;
+using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -168,6 +170,77 @@ public sealed class SubmitButtonTests : BridgeTestBase
         Assert.Equal(button.Bounds.Size, layer.Bounds.Size);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BusyBeforeTheFirstLayoutShowsCollapsed(bool reduced)
+    {
+        Presto.Defaults.ReducedMotion = reduced;
+        var button = new Button { Content = "Send the report", Height = 40, HorizontalAlignment = HorizontalAlignment.Left };
+        SubmitButton.SetState(button, SubmitState.Busy);
+
+        Show(button);
+        Assert.Equal(new Size(40, 40), button.Bounds.Size);
+        Assert.Equal(0, button.Presenter!.Child!.Opacity);
+        Advance(Recipes.Tokens.Medium);
+        Assert.Equal(40, button.Bounds.Width);
+        Assert.Equal(1, Marks(button)[0].Opacity, 3);
+
+        SubmitButton.SetState(button, SubmitState.Idle);
+        Advance(1500);
+        Assert.Equal(double.NaN, button.Width);
+        Assert.True(button.Bounds.Width > 80, $"width {button.Bounds.Width}");
+        Assert.Equal(1, button.Presenter!.Child!.Opacity);
+    }
+
+    [AvaloniaFact]
+    public void IdleBeforeTheFirstLayoutLeavesTheButtonAlone()
+    {
+        var button = new Button { Content = "Send", Width = 160, Height = 40, Background = Brushes.Blue };
+        SubmitButton.SetSuccessBrush(button, Green);
+        SubmitButton.SetState(button, SubmitState.Succeeded);
+        SubmitButton.SetState(button, SubmitState.Idle);
+
+        Show(button);
+        Advance(100);
+
+        Assert.Equal(160, button.Bounds.Width);
+        Assert.Equal(Brushes.Blue, button.Background);
+        Assert.Empty(button.GetVisualChildren().OfType<Panel>());
+    }
+
+    [AvaloniaFact]
+    public void ARetemplateWhileBusyKeepsTheSpinner()
+    {
+        var button = Submit();
+        SubmitButton.SetState(button, SubmitState.Busy);
+        Advance(Recipes.Tokens.Medium + 100);
+        var layer = button.GetVisualChildren().OfType<Panel>().Single();
+        var template = button.Template;
+
+        for (var round = 0; round < 3; round++)
+        {
+            var content = button.Presenter!.Child;
+            button.Template = null;
+            button.UpdateLayout();
+            button.Template = template;
+            button.UpdateLayout();
+
+            Assert.NotSame(content, button.Presenter!.Child);
+            Assert.Equal(0, button.Presenter.Child!.Opacity);
+            Assert.Same(layer, button.GetVisualChildren().Last());
+            Assert.Single(button.GetVisualChildren(), layer);
+            Assert.Single(button.GetLogicalChildren(), layer);
+            Assert.Equal(new Size(40, 40), layer.Bounds.Size);
+            Assert.Equal(1, Marks(button)[0].Opacity, 3);
+        }
+
+        SubmitButton.SetState(button, SubmitState.Idle);
+        Advance(1500);
+        Assert.Equal(160, button.Width);
+        Assert.Equal(1, button.Presenter!.Child!.Opacity);
+    }
+
     [AvaloniaFact]
     public void MovingBetweenOutcomesAndBackToBusyStaysCollapsedAndSwapsTheMark()
     {
@@ -219,6 +292,29 @@ public sealed class SubmitButtonTests : BridgeTestBase
         button.SetCurrentValue(SubmitButton.StateProperty, SubmitState.Busy);
 
         Assert.Equal(SubmitState.Busy, form.State);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void InEveryStateItIsTheSameButtonToAutomation(bool reduced)
+    {
+        Presto.Defaults.ReducedMotion = reduced;
+        var button = Submit();
+        var clicks = 0;
+        button.Click += (_, _) => clicks++;
+        var idle = AutomationTree.Elements(button);
+        Assert.Equal("Button Send", idle[0]);
+
+        foreach (var state in new[] { SubmitState.Busy, SubmitState.Succeeded, SubmitState.Failed, SubmitState.Idle })
+        {
+            SubmitButton.SetState(button, state);
+            Assert.Equal(idle, AutomationTree.Elements(button));
+            Advance(1500);
+            Assert.Equal(idle, AutomationTree.Elements(button));
+            ((IInvokeProvider)AutomationTree.Peer(button)).Invoke();
+        }
+        Assert.Equal(4, clicks);
     }
 
     private sealed class Form

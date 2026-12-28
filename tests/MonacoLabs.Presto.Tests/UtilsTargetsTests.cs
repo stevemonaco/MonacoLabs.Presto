@@ -70,6 +70,42 @@ public sealed class UtilsTargetsTests : EngineTestBase
         Assert.Equal(42, target.PlainValue);
     }
 
+    [Theory]
+    [InlineData("ease")]
+    [InlineData("function")]
+    [InlineData("property")]
+    [InlineData("keyframes")]
+    [InlineData("defaults")]
+    public void SetWritesAtOnceAndLeavesASpringAlone(string where)
+    {
+        var target = new TestObject();
+        var completions = 0;
+        var spring = Eases.Spring(stiffness: 120, damping: 12);
+        spring.OnComplete = _ => completions++;
+        var previous = Presto.Defaults.Ease;
+        if (where == "defaults")
+            Presto.Defaults.Ease = spring;
+        try
+        {
+            var set = Presto.Set(target, where switch
+            {
+                "ease" => new() { ["PlainValue"] = 42, Ease = spring },
+                "function" => new() { ["PlainValue"] = 42, Ease = new FunctionValue((_, _, _) => TweenValue.Of(spring)) },
+                "property" => new() { ["PlainValue"] = new TweenParams { To = 42, Ease = spring } },
+                "keyframes" => new() { ["PlainValue"] = new TweenValue[] { new TweenParams { To = 10 }, new TweenParams { To = 42, Ease = spring } } },
+                _ => new() { ["PlainValue"] = 42 },
+            });
+
+            Assert.Equal(42, target.PlainValue);
+            Assert.True(set.Completed);
+            Assert.Equal((0, null), (completions, spring.Parent));
+        }
+        finally
+        {
+            Presto.Defaults.Ease = previous;
+        }
+    }
+
     /// <summary>Upstream measures CSS units against the DOM; the core scales the angle units and adopts any other unit as is.</summary>
     [Fact]
     public void GetObjectPropertiesAndConvertUnit()
@@ -213,6 +249,139 @@ public sealed class UtilsTargetsTests : EngineTestBase
     }
 
     [Fact]
+    public void RemoveReachesAPausedAnimation()
+    {
+        var target = new StyleTarget();
+        var animation = Presto.Animate(target, new() { ["X"] = 100, Duration = 1000 });
+        Frames.Advance(100, 10);
+        PauseAndRelease(animation);
+        var x = target.X;
+
+        Presto.Remove(target);
+
+        Assert.True(animation.Canceled);
+        animation.Resume();
+        Frames.Advance(200, 10);
+        Assert.Equal(x, target.X);
+    }
+
+    [Fact]
+    public void RemoveReachesAnAnimationThatWasNeverPlayed()
+    {
+        var target = new StyleTarget();
+        var animation = Presto.Animate(target, new() { ["X"] = 100, Duration = 1000, Autoplay = false });
+
+        Presto.Remove(target);
+
+        Assert.True(animation.Canceled);
+        animation.Play();
+        Frames.Advance(200, 10);
+        Assert.Equal(0, target.X);
+    }
+
+    [Fact]
+    public void RemoveReachesAPausedTimelinesChildren()
+    {
+        StyleTarget removed = new(), kept = new();
+        var tl = Presto.CreateTimeline(new() { Defaults = new() { Duration = 1000 } })
+            .Add(removed, new() { ["X"] = 100 }, 0)
+            .Add(kept, new() { ["X"] = 100, Duration = 500 }, 0);
+        Frames.Advance(100, 10);
+        PauseAndRelease(tl);
+        var x = removed.X;
+
+        Presto.Remove(removed);
+
+        Assert.False(tl.Canceled);
+        Assert.Equal(500, tl.IterationDuration);
+        tl.Resume();
+        Frames.Advance(200, 10);
+        Assert.Equal(x, removed.X);
+        Assert.True(kept.X > x);
+
+        PauseAndRelease(tl);
+        Presto.Remove(kept);
+
+        Assert.True(tl.Canceled);
+        Assert.False(tl._hasChildren);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RemoveReachesAPausedAdditiveAnimation(bool parked)
+    {
+        var target = new StyleTarget();
+        var animation = Presto.Animate(target, new() { ["X"] = 100, Duration = 1000, Composition = Composition.Additive });
+        Frames.Advance(100, 10);
+        PauseAndRelease(animation);
+        if (parked)
+            Presto.Engine.Additive.Park(animation);
+        var x = target.X;
+
+        Presto.Remove(target);
+
+        Assert.True(animation.Canceled);
+        Assert.False(Presto.Engine.Additive.Lookups.ContainsKey(target));
+        Assert.False(Presto.Engine.Additive.Parked.TryGetValue(target, out _));
+        animation.Resume();
+        Frames.Advance(200, 10);
+        Assert.Equal(x, target.X);
+    }
+
+    [Fact]
+    public void RemoveOfOnePropertyLeavesAPausedAnimationsOthers()
+    {
+        var target = new StyleTarget();
+        var animation = Presto.Animate(target, new() { ["X"] = 100, ["Y"] = 100, Duration = 1000 });
+        Frames.Advance(100, 10);
+        PauseAndRelease(animation);
+        var (x, y) = (target.X, target.Y);
+
+        Presto.Remove(target, property: "X");
+
+        Assert.False(animation.Canceled);
+        animation.Resume();
+        Frames.Advance(200, 10);
+        Assert.Equal(x, target.X);
+        Assert.True(target.Y > y);
+    }
+
+    [Fact]
+    public void RemoveMissesAPausedAnimationThatIsInNoSiblingList()
+    {
+        var target = new StyleTarget();
+        var overlapping = Presto.Animate(target, new() { ["X"] = 100, Autoplay = false, Composition = Composition.Overlap });
+        var waiting = Presto.Animate(target, new() { ["Y"] = 100, Autoplay = false, ImmediateRender = false });
+
+        Presto.Remove(target);
+
+        Assert.Equal(1, TestHelpers.GetTweenCount(overlapping));
+        Assert.Equal(1, TestHelpers.GetTweenCount(waiting));
+    }
+
+    [Fact]
+    public void RemoveLeavesAnAnimationThatItsOwnCancelStarts()
+    {
+        var target = new StyleTarget();
+        Animation? next = null;
+        Presto.Animate(target, new() { ["X"] = 100, OnPause = _ => next = Presto.Animate(target, new() { ["X"] = 50, Duration = 100 }) });
+
+        Presto.Remove(target);
+
+        Assert.False(next!.Canceled);
+        Frames.Advance(200, 10);
+        Assert.Equal(50, target.X);
+    }
+
+    private void PauseAndRelease(Timer timer)
+    {
+        timer.Pause();
+        Frames.Advance(16);
+        Assert.False(timer.IsScheduled);
+    }
+
+    [Fact]
     public void GetAnimationsListsTheRunningAnimationsOfATarget()
     {
         var target = new StyleTarget();
@@ -279,6 +448,44 @@ public sealed class UtilsTargetsTests : EngineTestBase
         Assert.Equal(0, TestHelpers.GetTweenCount(animation));
         Assert.True(animation.Canceled);
         Assert.True(animation.Paused);
+    }
+
+    [Fact]
+    public void AnAnimationEmptiedByRemoveCompletesWhenRestarted()
+    {
+        var target = new StyleTarget();
+        var completed = 0;
+        var animation = Presto.Animate(target, new() { ["X"] = 100, Duration = 100, OnComplete = _ => completed++ });
+        Frames.Advance(50, 10);
+        Presto.Remove(target);
+
+        animation.Restart();
+        Frames.Advance(50, 10);
+        Assert.Equal(0, completed);
+        Frames.Advance(100, 10);
+
+        Assert.Equal(1, completed);
+        Assert.Equal(100, animation.Duration);
+    }
+
+    [Fact]
+    public void ALoopingTimelineKeepsItsLoopsAfterRemove()
+    {
+        var kept = new StyleTarget();
+        var removed = new StyleTarget();
+        var loops = 0;
+        var tl = Presto.CreateTimeline(new() { Loop = 3, OnLoop = _ => loops++, Defaults = new() { Ease = "linear" } })
+            .Add(kept, new() { ["X"] = 100, Duration = 200 }, 0)
+            .Add(removed, new() { ["X"] = 100, Duration = 500 }, 0);
+        Frames.Advance(100, 10);
+
+        Presto.Remove(removed);
+
+        Assert.Equal(500, tl.IterationDuration);
+        Assert.Equal(2000, tl.Duration);
+        RunUntil(() => tl.Completed);
+        Assert.Equal(3, loops);
+        Assert.Equal(100, kept.X);
     }
 
     [Fact]

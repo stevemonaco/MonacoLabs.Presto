@@ -19,7 +19,7 @@ public abstract class Clock
     internal Engine? _engine;
 
     /// <summary>Starts the clock at <paramref name="initTime"/>, the frame source time its first tick is measured from.</summary>
-    protected Clock(double initTime = 0)
+    private protected Clock(double initTime = 0)
     {
         _currentTime = initTime;
         _lastTickTime = initTime;
@@ -71,7 +71,8 @@ public abstract class Clock
 
     internal double ComputeDeltaTime(double time)
     {
-        var delta = time - _lastTime;
+        // NaN starts the measure over.
+        var delta = double.IsNaN(_lastTime) ? 0 : time - _lastTime;
         DeltaTime = delta;
         _lastTime = time;
         return delta;

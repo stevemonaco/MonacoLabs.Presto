@@ -1,5 +1,3 @@
-using MonacoLabs.Presto.Values;
-
 namespace MonacoLabs.Presto;
 
 /// <summary>How a <see cref="ParticleSystem"/> spawns its particles and how they move and change over their lives.</summary>

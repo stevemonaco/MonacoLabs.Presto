@@ -55,6 +55,49 @@ public sealed class PromisesTests : EngineTestBase
         Assert.Equal(30, currentTimeInCallback);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(20)]
+    [InlineData(40)]
+    public async Task AZeroDurationTimelineChildResolvesItsWaits(double position)
+    {
+        var log = new List<string>();
+        var tl = Presto.CreateTimeline(new())
+            .Add(new StyleTarget(), new() { ["X"] = 100, Duration = 40 }, 0)
+            .Add(new StyleTarget(), new() { ["Y"] = 100, Duration = 0, OnComplete = _ => log.Add("complete") }, position);
+        var child = tl._tail!;
+        var then = child.Then(_ => log.Add("then"));
+        var orCancel = child.ThenOrCancel();
+        Assert.False(then.IsCompleted);
+
+        RunUntil(() => log.Count > 0);
+
+        Assert.Equal(["complete", "then"], log);
+        var limit = TimeSpan.FromSeconds(5);
+        Assert.Same(child, await then.WaitAsync(limit));
+        Assert.Same(child, await orCancel.WaitAsync(limit));
+        RunUntil(() => tl.Completed);
+        Assert.Equal(["complete", "then"], log);
+    }
+
+    [Fact]
+    public async Task AZeroDurationChildCompletedByABackwardsLoopResolvesItsWaits()
+    {
+        var completions = 0;
+        var tl = Presto.CreateTimeline(new() { Loop = 1, Reversed = true })
+            .Add(new StyleTarget(), new() { ["X"] = 100, Duration = 40 }, 0)
+            .Add(new TimerParams { Duration = 0, OnComplete = _ => completions++ }, 40);
+        var child = tl._tail!;
+        var then = child.Then();
+        var orCancel = child.ThenOrCancel();
+
+        RunUntil(() => completions > 0);
+
+        Assert.Equal(1, tl._currentIteration);
+        var limit = TimeSpan.FromSeconds(5);
+        Assert.Same(child, await then.WaitAsync(limit));
+        Assert.Same(child, await orCancel.WaitAsync(limit));
+    }
     [Fact]
     public async Task AwaitAnAnimation()
     {
@@ -177,6 +220,63 @@ public sealed class PromisesTests : EngineTestBase
         Assert.Same(animation, await animationTask);
     }
 
+    [Theory]
+    [InlineData("revert")]
+    [InlineData("cancel")]
+    [InlineData("replace")]
+    [InlineData("throw")]
+    public async Task ThenOrCancelCompletesWhateverOnCompleteDoesToTheTimer(string how)
+    {
+        var target = new StyleTarget();
+        void End(Timer self)
+        {
+            _ = how switch
+            {
+                "revert" => self.Revert(),
+                "cancel" => self.Cancel(),
+                "replace" => Presto.Animate(target, new() { ["Y"] = 0, Duration = 30 }),
+                _ => throw new InvalidOperationException("callback"),
+            };
+        }
+        var animation = Presto.Animate(target, new() { ["Y"] = 100, Duration = 30, OnComplete = End });
+        var timeline = Presto.CreateTimeline(new() { OnComplete = End }).Add(new StyleTarget(), new() { ["X"] = 100, Duration = 60 });
+        var animationTask = animation.ThenOrCancel();
+        var timelineTask = timeline.ThenOrCancel();
+
+        for (var frame = 0; frame < 10; frame++)
+        {
+            var thrown = Record.Exception(() => Frames.Advance(16));
+            Assert.True(thrown == null || how == "throw", thrown?.ToString());
+        }
+
+        var limit = TimeSpan.FromSeconds(5);
+        Assert.Same(animation, await animationTask.WaitAsync(limit));
+        Assert.Same(timeline, await timelineTask.WaitAsync(limit));
+    }
+
+    [Fact]
+    public async Task ThenOrCancelAfterARestartInOnCompleteWaitsForTheNextRun()
+    {
+        var runs = 0;
+        Task<Timer>? next = null;
+        var timer = Presto.CreateTimer(new()
+        {
+            Duration = 30,
+            OnComplete = self =>
+            {
+                if (++runs == 1)
+                    next = self.Restart().ThenOrCancel();
+            },
+        });
+        var first = timer.ThenOrCancel();
+
+        RunUntil(() => runs == 1);
+
+        Assert.Same(timer, await first);
+        Assert.False(next!.IsCompleted);
+        RunUntil(() => runs == 2);
+        Assert.Same(timer, await next);
+    }
     [Fact]
     public async Task ThenOrCancelIsCanceledByCancelRevertAndAMutedComplete()
     {

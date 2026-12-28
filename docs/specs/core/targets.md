@@ -20,8 +20,6 @@ types:
   - IValueCodec
   - IReconcilingValueCodec
   - IAdditiveValueCodec
-  - ObjectTargetAdapter
-  - TargetParser
   - DiscreteCodec
   - DiscreteRule
   - StructCodec
@@ -75,9 +73,9 @@ The core animates any object through small adapter interfaces: an `ITargetAdapte
   - Tests: `TargetsTests.TheAccessorIsResolvedByCanonicalNameOncePerTargetAndProperty`
 - **CORE-TARGETS-010** — `Presto.Remove` and `Presto.GetAnimations` shall match a named property by its canonical name.
   - Tests: `PropertyNamingTests.RemoveByNameCancelsATweenDeclaredByHandle`, `PropertyNamingTests.RemoveByHandleCancelsATweenDeclaredByName`
-- **CORE-TARGETS-011** (inherited) — When `Presto.Remove` is called without a renderable, it shall call every adapter's `Removed` with the parsed targets and the property (null for all), after the tweens are removed.
+- **CORE-TARGETS-011** (inherited) — When `Presto.Remove` is called without a `timer`, it shall call every adapter's `Removed` with the parsed targets and the property (null for all), after the tweens are removed.
   - Tests: `TargetsTests.RemovingEverythingTellsTheAdapters`
-- **CORE-TARGETS-012** (inherited) — When `Presto.Remove` names a renderable, it shall not call `Removed`.
+- **CORE-TARGETS-012** (inherited) — When `Presto.Remove` is given a `timer`, it shall not call `Removed`.
   - Tests: `TargetsTests.RemovingOneRenderableLeavesTheAdaptersAlone`
 - **CORE-TARGETS-013** (inherited) — An adapter that does not implement `Canonicalize` or `Removed` shall canonicalize nothing and ignore removals.
   - Tests: `TargetsTests.RemovingEverythingTellsTheAdapters`
@@ -103,7 +101,7 @@ The core animates any object through small adapter interfaces: an `ITargetAdapte
   - Tests: `ObjectTargetAdapterTests.TimerMembersResolveWithoutReflection`, `ObjectTargetAdapterTests.UnknownTimerMemberThrows`
 - **CORE-TARGETS-020** — For any other target, the adapter shall reach a public instance property that is both readable and writable, or else a non-readonly public instance field, of that name.
   - Tests: `ObjectTargetAdapterTests.WritesNumericMembersInTheirOwnType`, `ObjectTargetAdapterTests.ReadsMembersAndTreatsMissingDictionaryKeysAsNull`, `ObjectTargetAdapterTests.MemberAccessorOfSupportsAllIntegralAndDecimalTypes`
-- **CORE-TARGETS-021** — When no such member exists, the adapter shall throw `ArgumentException` whose message names trimming and NativeAOT and `Presto.RegisterTarget<T>()`.
+- **CORE-TARGETS-021** — When no such member exists, the adapter shall throw `ArgumentException` whose message names trimming and NativeAOT, `Presto.RegisterTarget<T>()`, and a UI bridge that may not have been initialized.
   - Tests: `ObjectTargetAdapterTests.UnknownMemberThrows`
 - **CORE-TARGETS-022** — When the member is `double`, `float`, `decimal`, `int`, `long`, `short` or `byte`, the adapter shall write the number in the member's own type.
   - Tests: `ObjectTargetAdapterTests.WritesNumericMembersInTheirOwnType`
@@ -217,7 +215,7 @@ The core animates any object through small adapter interfaces: an `ITargetAdapte
 - An enum value given as a string (`"Right"`) is not parsed; it throws `ArgumentException`.
 - A codec whose `Encode` returns another type makes the member write throw `InvalidCastException`.
 - In a trimmed or NativeAOT app, a plain type not passed to `RegisterTarget<T>()` may have no reachable members, even ones the app uses, and throws CORE-TARGETS-021.
-- Under NativeAOT a reflected member's expression trees run interpreted: correct, slower, and possibly allocating per frame.
+- Under NativeAOT a reflected member's expression trees run interpreted: correct, but slower and allocating on every frame (measured in Under NativeAOT, plain objects keep interpreted expression trees).
 
 ## Threading and lifetime
 
@@ -258,12 +256,21 @@ The core animates any object through small adapter interfaces: an `ITargetAdapte
 - **`StructCodec<T>` is a public core codec.** It moved from the bridge, which registers `Thickness`, `CornerRadius`, `Point`, `Size`, `Rect` and `Vector` through it. Reason: tweening a struct of doubles needs no UI framework, and any adapter or app can register one in `Presto.Codecs`; `compose` receives the tween's reused channel array, which the constructor documents.
 - **Changing a codec invalidates cached accessors.** A cached accessor for a codec-typed member keeps the codec it captured, and resolution compares it with `Presto.Codecs` (or `DiscreteCodec` when none is registered) and rebuilds the entry when they differ; tweens already built keep their accessors. The check runs when tweens are built, not per frame, and keeps `Presto.Codecs` a plain dictionary. Reason: registration order otherwise silently decided which codec applied, since a member resolved before its codec was registered stayed discrete for the life of the process. Rejected: documenting that codecs must be registered before the first resolution.
 - **Internal targets declare typed member tables; reflection is for user types only.** Each library type the library animates by name (`Timer`, the animatable's callbacks target, and the bridge's own targets) implements the internal `IMemberTarget`, whose static table maps names to accessors built from typed get and set delegates (or to a dedicated `IPropertyAccessor` where the write differs, as the bridge's compositor `Rotate` converts units); those typed accessors share the reflected path's write rules, codec choice and stale-codec rebuild. The adapter checks for it after dictionaries and before reflection; adapters in `Presto.Adapters` still resolve first. Reason: it removes the reflection dependency instead of rooting it for trimming and NativeAOT, is checked at compile time, costs a frame what a compiled expression does (a delegate call, no boxing for numbers), and keeps the core lock-free and `Presto.Adapters` empty. The interface exposes the table rather than a lookup method so the unknown-member error can list the names it holds. Rejected: `[DynamicDependency]` on each type (a new target regresses silently and still runs interpreted expression trees under AOT); a registered adapter per type (a check on every resolution, and default registrations against CORE-TARGETS-049); a source generator (an analyzer package to ship for a handful of types); dictionary targets (a boxed number per frame).
+- **The unknown-member error names "the UI bridge", and no framework.** It says that a bridge that provides the target's properties may not have been initialized. Reason: before a bridge has registered its adapter, its shorthands are unknown members of a control, and `RegisterTarget<T>()` alone would be the wrong advice; the core never names a UI framework.
 - **Member tables are closed.** A name a table lacks throws `ArgumentException` listing the names it holds, and never falls back to reflection. Reason: a fallback would put library types back on the reflected path, working under JIT while failing under NativeAOT. Before this, reflection also reached `Timer.Speed`, `Reversed`, `Canceled` and the callback properties (`bool` and delegates as discrete values); that was never specified and is dropped.
 - **Readonly fields are rejected at resolution.** `ObjectTargetAdapter` ignores `readonly` (`IsInitOnly`) fields, throwing `ArgumentException` as it does for read-only properties. Reason: compiling an assignment to a `readonly` field fails or mutates immutable state; rejecting it at resolution surfaces the standard unknown-member error.
 - **Library types reaching reflection fail Debug runs.** The check matches the four library assembly names exactly and compiles only into Debug builds, like the engine's `[Conditional("DEBUG")]` assertions. Reason: the suites run in Debug, so a new internal target without a member table fails the first test that animates it, with no AOT build. Rejected: a name-prefix match, which catches the test assemblies; relying on the AOT probe alone, which covers only the paths it drives.
 - **Plain objects opt in through `Presto.RegisterTarget<T>()`, and nothing on the `Animate` path is `[RequiresUnreferencedCode]`.** `T` is annotated `[DynamicallyAccessedMembers(PublicProperties | PublicFields)]`, and the reflection discovery carries one `[UnconditionalSuppressMessage]` whose justification names `RegisterTarget<T>` and the Debug check. Reason: a `[DynamicallyAccessedMembers]` generic parameter is the one annotation both ILLink and ILC honor for a value whose static type is `object`; `Animate(object, …)` mostly receives UI elements resolved by a registered adapter, which never reach reflection, so `[RequiresUnreferencedCode]` there would warn on every call to protect a minority path, and it cannot sit on `ObjectTargetAdapter.Resolve` because `ITargetAdapter.Resolve` lacks it (IL2046). Rejected: a type-level `[DynamicallyAccessedMembers]`, verified ignored; generic `Animate<T>` overloads, which overload resolution would route controls and arrays through, and which `Set`, `Get`, `Remove`, `CreateAnimatable` and `Timeline.Add` would each need as twins.
 - **`RegisterTarget<T>()` is annotation only.** It records nothing and builds no accessors. Reason: the annotation is what keeps the members, and eager accessors would compile delegates for members nobody animates. The cost is a public method with an empty body, which its doc comment explains.
-- **Under NativeAOT, plain objects keep interpreted expression trees.** Reason: they were shown correct, and the library's own targets no longer use them. Rejected: a separate `PropertyInfo` get/set path when dynamic code is unsupported, which boxes too and adds a second path to test. Allocation-free AOT frames for a user type come from an `ITargetAdapter`.
+- **Under NativeAOT, plain objects keep interpreted expression trees.** Reason: they were shown correct, and the library's own targets no longer use them. Allocation-free AOT frames for a user type come from an `ITargetAdapter`. Measured per engine tick with every property moving, as medians on a Ryzen 9 9950X (Windows 11, .NET 10, win-x64):
+
+  | Targets | Properties each | NativeAOT, expression trees | NativeAOT, typed member table | JIT, either |
+  |---|---|---|---|---|
+  | 100 | 2 `double` | 24 µs, 48,000 bytes | 4 µs, 0 bytes | 3 to 12 µs, 0 bytes |
+  | 1,000 | 2 `double` | 234 µs, 480,000 bytes | 45 µs, 0 bytes | 33 to 35 µs, 0 bytes |
+  | 1,000 | 1 `PrestoColor` | 142 µs, 264,000 bytes | 51 µs, 0 bytes | 38 to 58 µs, 0 bytes |
+
+  So a property costs about 0.1 µs and 240 to 264 bytes more per frame: nothing for a handful of objects, while a scene of 1,000 hands the collector some 29 MB a second at 60 Hz. Rejected: a separate `PropertyInfo` get/set path when dynamic code is unsupported, which boxes too and adds a second path to test; a source generator that writes a member table for a type marked `[PrestoTarget]`, which needs an analyzer in the package, a public `IMemberTarget` and a `partial` type, and does not see properties other generators write. Typed delegates that `RegisterTarget<T>()` makes from its properties ran as fast as a member table in a trial (47 µs and 0 bytes for the second row) and need none of that, so they are what to try if this is to be improved.
 - **No scene-graph adapter ships.** The adapter interface allows one, but upstream's three.js adapter is not ported. Reason: not recorded.
 
 ## Non-goals

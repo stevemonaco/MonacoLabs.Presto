@@ -6,8 +6,8 @@ namespace MonacoLabs.Presto.Draggables;
 /// </summary>
 public sealed record DraggableAxisParams
 {
-    /// <summary>The property the axis writes: the transform shorthand "X" or "Y" by default, "Canvas.Left" to drag a layout property.</summary>
-    public string? MapTo { get; init; }
+    /// <summary>The property the axis writes: the transform shorthand "X" or "Y" by default, "Canvas.Left" or <c>PrestoKeys.Of(Canvas.LeftProperty)</c> to drag a layout property.</summary>
+    public PropertyKey? MapTo { get; init; }
 
     /// <summary>Upstream's <c>x: false</c>: the axis is still read through <see cref="Draggable.X"/>, but dragging never writes it.</summary>
     public bool Enabled { get; init; } = true;

@@ -1,5 +1,3 @@
-using MonacoLabs.Presto.Values;
-
 namespace MonacoLabs.Presto;
 
 /// <summary>
@@ -24,11 +22,12 @@ public sealed class ParticleSystem
     /// <exception cref="ArgumentOutOfRangeException">
     /// <see cref="EmitterParams.MaxParticles"/> is negative, <see cref="EmitterParams.Lifetime"/>'s minimum is not
     /// positive or its maximum is below its minimum, <see cref="EmitterParams.Along"/>'s duration is not positive and
-    /// finite or its offset is negative or not finite, or <see cref="EmitterParams.InheritVelocity"/> is not finite.
+    /// finite or its offset is negative or not finite, or <see cref="EmitterParams.Rate"/> or
+    /// <see cref="EmitterParams.InheritVelocity"/> is not finite.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <see cref="EmitterParams.ColorOverLife"/> is set together with <see cref="EmitterParams.ColorMix"/> or
-    /// <see cref="EmitterParams.EndColor"/>, or <see cref="EmitterParams.InheritVelocity"/> with <see cref="EmitterParams.Attached"/>.
+    /// <see cref="EmitterParams.Colors"/> is empty, <see cref="EmitterParams.ColorOverLife"/> is set together with
+    /// <see cref="EmitterParams.ColorMix"/> or <see cref="EmitterParams.EndColor"/>, or <see cref="EmitterParams.InheritVelocity"/> with <see cref="EmitterParams.Attached"/>.
     /// </exception>
     public ParticleSystem(EmitterParams parameters, double x = 0, double y = 0)
     {
@@ -36,6 +35,10 @@ public sealed class ParticleSystem
             throw new ArgumentOutOfRangeException(nameof(parameters), parameters.MaxParticles, "MaxParticles must not be negative.");
         if (!(parameters.Lifetime.Min > 0) || !(parameters.Lifetime.Max >= parameters.Lifetime.Min))
             throw new ArgumentOutOfRangeException(nameof(parameters), parameters.Lifetime, "Lifetime must be positive with Max at least Min.");
+        if (!double.IsFinite(parameters.Rate))
+            throw new ArgumentOutOfRangeException(nameof(parameters), parameters.Rate, "Rate must be finite.");
+        if (parameters.Colors.Count == 0)
+            throw new ArgumentException("Colors must not be empty.", nameof(parameters));
         if (parameters.ColorOverLife is not null && (parameters.ColorMix is not null || parameters.EndColor is not null))
             throw new ArgumentException("ColorOverLife cannot be combined with ColorMix or EndColor.", nameof(parameters));
         if (parameters.Along is { } along)
@@ -119,11 +122,11 @@ public sealed class ParticleSystem
     public void Clear() => Live = 0;
 
     /// <summary>Advances every live particle by <paramref name="dt"/> ms, retires the ones past their lifetime and emits new ones.</summary>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="dt"/> is negative.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="dt"/> is negative or not finite.</exception>
     public void Step(double dt)
     {
-        if (dt < 0)
-            throw new ArgumentOutOfRangeException(nameof(dt), dt, "The step must not be negative.");
+        if (dt < 0 || !double.IsFinite(dt))
+            throw new ArgumentOutOfRangeException(nameof(dt), dt, "The step must be finite and not negative.");
         // An origin moved since the last step stays pending, to be spread over the next one that takes time.
         if (dt == 0)
             return;

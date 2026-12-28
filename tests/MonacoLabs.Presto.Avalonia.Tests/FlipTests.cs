@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
@@ -183,6 +184,39 @@ public sealed class FlipTests : CompositorTestBase
         Assert.Equal(180, Convert.ToDouble(Presto.Get(card, "RotateY", withUnit: false)));
         Assert.Equal(0, Convert.ToDouble(Presto.Get(card, "RotateX", withUnit: false)));
     }
+
+    [AvaloniaFact]
+    public void OnlyTheFaceThatShowsIsInTheAutomationTree()
+    {
+        var flip = Card();
+        Assert.Equal([flip.Front!], FacesRead(flip));
+
+        flip.IsFlipped = true;
+        Frames.Advance(160, 20);
+        Assert.Equal([flip.Front!], FacesRead(flip));
+        Frames.Advance(80, 20);
+        Assert.Equal([flip.Back!], FacesRead(flip));
+        Frames.Advance(1000, 20);
+        Assert.Equal([flip.Back!], FacesRead(flip));
+
+        Presto.Defaults.ReducedMotion = true;
+        flip.IsFlipped = false;
+        Assert.Equal([flip.Front!], FacesRead(flip));
+    }
+
+    [AvaloniaFact]
+    public void NeitherTheCardNorItsHoldersAreControlElements()
+    {
+        var peer = ControlAutomationPeer.CreatePeerForElement(Card());
+        var card = peer.GetChildren().Single();
+
+        Assert.All([peer, card, .. card.GetChildren()], part => Assert.False(part.IsControlElement()));
+    }
+
+    private static Control[] FacesRead(Flip flip) =>
+        [.. ControlAutomationPeer.CreatePeerForElement(flip).GetChildren().Single().GetChildren()
+            .SelectMany(holder => holder.GetChildren())
+            .Select(face => ((ControlAutomationPeer)face).Owner)];
 
     private static Flip Card(Orientation orientation = Orientation.Horizontal, bool show = true)
     {

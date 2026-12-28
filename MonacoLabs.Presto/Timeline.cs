@@ -12,6 +12,7 @@ namespace MonacoLabs.Presto;
 public sealed class Timeline : Timer
 {
     private readonly PrestoDefaults _defaults;
+    private readonly Dictionary<string, double> _labels = [];
     // Iteration times in ascending order.
     private List<(double Time, Action<Timeline>? OnPause)>? _pausePoints;
     // Set while a child is added to a settled timeline: only the children it can chain off are rendered at its position, then rewound.
@@ -27,7 +28,7 @@ public sealed class Timeline : Timer
         var playbackEase = parameters.PlaybackEase ?? engineDefaults.PlaybackEase;
         Duration = 0;
         IterationDuration = 0;
-        Labels = new();
+        Labels = _labels.AsReadOnly();
         _defaults = parameters.Defaults?.Merge(engineDefaults) ?? engineDefaults;
         Composition = parameters.Composition ?? true;
         ImmediateRender = parameters.ImmediateRender;
@@ -35,9 +36,9 @@ public sealed class Timeline : Timer
         _ease = playbackEase is { } ease ? ease.Resolve(this, 0, 1, out _) : null;
     }
 
-    /// <summary>Named positions children can be added at.</summary>
+    /// <summary>Named positions children can be added at, a live view of what <see cref="Label(string, TimelinePosition)"/> stored.</summary>
     /// <remarks>Labels are raw times on the timeline, so seeking to one lands on it only when no <see cref="TimelineParams.PlaybackEase"/> or <see cref="Timer.Reversed"/> reshapes the playhead.</remarks>
-    public Dictionary<string, double> Labels { get; }
+    public IReadOnlyDictionary<string, double> Labels { get; }
 
     /// <inheritdoc cref="TimelineParams.Composition"/>
     public bool Composition { get; }
@@ -107,7 +108,7 @@ public sealed class Timeline : Timer
     /// <summary>Adds an animation that writes its values instantly at <paramref name="position"/>, replacing whatever the earlier children left there.</summary>
     [OverloadResolutionPriority(1)]
     public Timeline Set(object? targets, AnimationParams parameters, TimelinePosition position = default) =>
-        Add(targets, parameters with { Duration = Constants.MinValue, Composition = MonacoLabs.Presto.Composition.Replace }, position);
+        Add(targets, parameters with { Duration = Constants.MinValue, Ease = Eases.None, Composition = MonacoLabs.Presto.Composition.Replace }, position);
 
     /// <summary>Like <see cref="Set(object?, AnimationParams, TimelinePosition)"/>, with a snapshot of <paramref name="builder"/>.</summary>
     public Timeline Set(object? targets, AnimationBuilder builder, TimelinePosition position = default) =>
@@ -143,7 +144,7 @@ public sealed class Timeline : Timer
     /// <summary>Names the time <paramref name="position"/> resolves to, so later children can be added at <paramref name="name"/>.</summary>
     public Timeline Label(string name, TimelinePosition position = default)
     {
-        Labels[name] = ResolvePosition(position);
+        _labels[name] = ResolvePosition(position);
         return this;
     }
 
@@ -157,7 +158,7 @@ public sealed class Timeline : Timer
     /// <summary>Like <see cref="Label(string, TimelinePosition)"/>, for a handle declared earlier.</summary>
     public Timeline Label(TimelineLabel label, TimelinePosition position = default) => Label(label.Name, position);
 
-    /// <summary>Seeks to the time stored under <paramref name="label"/>'s name (see <see cref="Timer.Seek(double, bool, bool)"/>).</summary>
+    /// <summary>Seeks to the time stored under <paramref name="label"/>'s name (see <see cref="Timer.Seek(double, bool)"/>).</summary>
     /// <exception cref="KeyNotFoundException">No label of that name is on the timeline.</exception>
     public Timeline Seek(TimelineLabel label, bool muteCallbacks = false)
     {
@@ -223,10 +224,10 @@ public sealed class Timeline : Timer
         return this;
     }
 
-    /// <inheritdoc cref="Timer.Init"/>
-    public override Timeline Init(bool internalRender = false)
+    /// <inheritdoc cref="Timer.Init()"/>
+    public override Timeline Init()
     {
-        base.Init(internalRender);
+        base.Init();
         return this;
     }
 
@@ -240,8 +241,8 @@ public sealed class Timeline : Timer
     internal override void StretchBy(double timeScale, double newDuration)
     {
         Helpers.ForEachChildren(this, child => child.StretchBy(timeScale, child.Duration * timeScale));
-        foreach (var name in Labels.Keys)
-            Labels[name] *= timeScale;
+        foreach (var name in _labels.Keys)
+            _labels[name] *= timeScale;
         foreach (ref var point in CollectionsMarshal.AsSpan(_pausePoints))
             point.Time *= timeScale;
         base.StretchBy(timeScale, newDuration);
@@ -274,12 +275,15 @@ public sealed class Timeline : Timer
             Renderer.Tick(this, time, false, false, tickMode);
             return;
         }
+        var moves = _moves;
         Renderer.Tick(this, stop + _delay, false, false, TickMode.Auto);
+        if (_moves != moves)
+            return;
         Pause();
         _pausePoints![index].OnPause?.Invoke(this);
     }
 
-    /// <summary>The first render that is not internal since the last rewind: a timeline given children since then writes their starts first, as <see cref="Init"/> does.</summary>
+    /// <summary>The first render that is not internal since the last rewind: a timeline given children since then writes their starts first, as <see cref="Init()"/> does.</summary>
     internal void LeaveStart()
     {
         var startPass = (_frameWork & FrameWork.StartPass) != 0;
@@ -322,9 +326,12 @@ public sealed class Timeline : Timer
         var resting = (Math.Abs(to) + _delay) * 1e-12;
         var iterationDuration = IterationDuration;
         var period = iterationDuration + _loopDelay;
-        for (var iteration = Math.Floor(Math.Max(from, 0) / period); iteration < IterationCount && iteration * period < to; iteration++)
+        for (var iteration = IterationAt(period > 0 ? from : to); iteration < IterationCount && iteration * period < to; iteration++)
         {
             var start = iteration * period;
+            // A negative loop delay cuts every iteration but the last one short.
+            var isCut = period < iterationDuration && iteration < IterationCount - 1;
+            var end = Math.Min(to, isCut ? Math.BitDecrement(start + period) : start + iterationDuration);
             var reversed = _reversed ^ (_alternate && iteration % 2 == 1);
             var found = -1;
             for (var i = 0; i < points.Count; i++)
@@ -334,8 +341,8 @@ public sealed class Timeline : Timer
                     continue;
                 var time = _ease == null
                     ? start + (reversed ? iterationDuration - point : point)
-                    : Bisect(Math.Max(from, start), Math.Min(to, start + iterationDuration), start, reversed, point);
-                if (time - from > resting && time <= to && (found < 0 || time < stop))
+                    : Bisect(Math.Max(from, start), end, start, reversed, point);
+                if (time - from > resting && time <= end && (found < 0 || time < stop))
                 {
                     found = i;
                     stop = time;
@@ -389,7 +396,7 @@ public sealed class Timeline : Timer
     {
         var time = ResolvePosition(position);
         // A setter or 0 duration child starts one minValue early so its end value lands on the requested position.
-        if (childDuration <= Constants.MinValue)
+        if (childDuration is <= Constants.MinValue or double.NaN)
             time -= Constants.MinValue;
         // Left over from an Add whose function value threw.
         ForgetPlaced();

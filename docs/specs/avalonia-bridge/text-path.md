@@ -45,8 +45,8 @@ depends:
 
 - **BRIDGE-TEXTPATH-005** — On an open contour, a character whose `s` lies outside [0, length] shall be hidden by an `Opacity` of 0 at `LocalValue`, below the `Animation` priority animations write at; on a closed contour, one whose start and end points coincide, `s` shall wrap modulo the length.
   - Tests: `TextPathTests.CharactersPastTheEndOfAnOpenPathHide`, `TextPathTests.AClosedContourWraps`
-- **BRIDGE-TEXTPATH-006** — The contour shall be read in the shape's coordinates and transformed into the block's. When the two share no visual root, or the shape has no geometry, the text shall stay where it is.
-  - Tests: `TextPathTests.CharactersSitOnAStraightPathAtTheirAdvances`
+- **BRIDGE-TEXTPATH-006** — The contour shall be read in the shape's coordinates and transformed into the block's, also when the shape is mirrored or scaled beside the block. When the two share no visual root, or the shape has no geometry, the text shall stay where it is.
+  - Tests: `TextPathTests.CharactersSitOnAStraightPathAtTheirAdvances`, `TextPathTests.CharactersSitOnAMirroredOrScaledShape`
 
 ### Re-placement
 

@@ -1,4 +1,7 @@
+using System.Runtime.CompilerServices;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
@@ -39,6 +42,24 @@ public sealed class ModalTests : CompositorTestBase
         Frames.Advance(3000, 20);
         Assert.Equal(1, Scrim(modal).Opacity, 3);
         Assert.True(modal.Backdrop!.Effect is BlurEffect { Radius: > 5 }, $"the backdrop showed {modal.Backdrop.Effect}");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(FlowDirection.LeftToRight, FlowDirection.RightToLeft)]
+    [InlineData(FlowDirection.RightToLeft, FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft, FlowDirection.RightToLeft)]
+    public void ItRevealsFromTheOpenerAsDrawnUnderEitherFlowDirection(FlowDirection direction, FlowDirection modalDirection)
+    {
+        var (window, modal, opener) = Stage();
+        opener.Margin = new Thickness(30, 10, 0, 0);
+        (window.FlowDirection, modal.FlowDirection) = (direction, modalDirection);
+        Tick();
+
+        modal.Open(opener);
+        Frames.Advance(100, 20);
+
+        var circle = Assert.IsType<EllipseGeometry>(Panel(modal).Clip);
+        Assert.Equal(Center(opener, window), Panel(modal).TranslatePoint(circle.Rect.Center, window));
     }
 
     [AvaloniaFact]
@@ -721,6 +742,171 @@ public sealed class ModalTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
+    [InlineData(DismissReason.Escape)]
+    [InlineData(DismissReason.Back)]
+    public void EscapePassesAHiddenOverlayToTheVisibleOne(DismissReason reason)
+    {
+        var (window, page, hidden, _) = Paged();
+        var visible = new Modal { Content = new Border() };
+        ((Panel)window.Content!).Children.Add(visible);
+        visible.Open();
+        hidden.Open();
+        page.IsVisible = false;
+
+        Assert.True(Ask(window, reason));
+        Assert.Equal((false, true), (visible.IsOpen, hidden.IsOpen));
+        Assert.False(Ask(window, reason));
+        Assert.True(hidden.IsOpen);
+
+        page.IsVisible = true;
+        Assert.True(Ask(window, reason));
+        Assert.False(hidden.IsOpen);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void AnOpenModalLeavingTheScreenUnblursItsBackdropAndBlursItAgainOnReturn(bool hidden, bool detached)
+    {
+        var (window, page, modal, opener) = Paged();
+        var host = (Panel)window.Content!;
+        modal.Open(opener);
+        Frames.Advance(3000, 20);
+        var backdrop = modal.Backdrop!;
+        Assert.NotNull(backdrop.Effect);
+
+        if (hidden)
+            page.IsVisible = false;
+        if (detached)
+            host.Children.Remove(page);
+        Assert.Null(backdrop.Effect);
+        Assert.True(modal.IsOpen);
+
+        var replacement = new Border();
+        host.Children.Insert(0, replacement);
+        modal.Backdrop = replacement;
+        Frames.Advance(3000, 20);
+        Assert.Null(replacement.Effect);
+
+        if (detached)
+            host.Children.Add(page);
+        Assert.Equal(hidden, replacement.Effect is null);
+        page.IsVisible = true;
+        Assert.Equal(6, Assert.IsType<BlurEffect>(replacement.Effect).Radius);
+        Frames.Advance(3000, 20);
+        Assert.Equal(6, Assert.IsType<BlurEffect>(replacement.Effect).Radius);
+        Assert.Null(backdrop.Effect);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AnOpenModalTakesFocusWhenItIsAttachedOrShownAgain(bool detached, bool openedAway)
+    {
+        var (field, other) = (new TextBox { Width = 80 }, new TextBox { Width = 80 });
+        Modal.SetIsInitialFocus(field, true);
+        var (window, page, modal, opener) = Paged(new UserControl { Content = new StackPanel { Children = { other, field } } });
+        var host = (Panel)window.Content!;
+        if (openedAway)
+            Leave();
+        opener.Focus();
+
+        modal.Open();
+        if (openedAway)
+        {
+            Assert.Same(opener, window.FocusManager!.GetFocusedElement());
+            Assert.Null(modal.Backdrop!.Effect);
+        }
+        else
+        {
+            Leave();
+            Tick();
+        }
+        Return();
+        Tick();
+        Assert.Same(field, window.FocusManager!.GetFocusedElement());
+
+        Leave();
+        Return();
+        other.Focus();
+        Tick();
+        Assert.Same(other, window.FocusManager.GetFocusedElement());
+
+        modal.Close();
+        Assert.Same(opener, window.FocusManager.GetFocusedElement());
+
+        void Leave()
+        {
+            if (detached)
+                host.Children.Remove(page);
+            else
+                page.IsVisible = false;
+        }
+
+        void Return()
+        {
+            if (detached)
+                host.Children.Add(page);
+            else
+                page.IsVisible = true;
+        }
+    }
+
+    [AvaloniaFact]
+    public void ClosingWhileDetachedMovesNoFocus()
+    {
+        var (window, page, modal, opener) = Paged();
+        var host = (Panel)window.Content!;
+        var elsewhere = new Button();
+        host.Children.Add(elsewhere);
+        var closed = 0;
+        modal.Closed += (_, _) => closed++;
+        opener.Focus();
+        modal.Open();
+        host.Children.Remove(page);
+        elsewhere.Focus();
+
+        modal.Close();
+        Assert.Equal(1, closed);
+        host.Children.Add(page);
+        Tick();
+
+        Assert.Same(elsewhere, window.FocusManager!.GetFocusedElement());
+        Assert.Null(modal.Backdrop!.Effect);
+    }
+
+    [AvaloniaFact]
+    public void AClosedModalDoesNotHoldItsLastFocusedElement()
+    {
+        var (window, modal, opener) = Stage();
+        opener.Focus();
+        var field = FocusCloseAndSwap();
+        Frames.Advance(3000, 20);
+
+        FlushAndCollect(window);
+
+        Assert.False(field.IsAlive);
+        GC.KeepAlive(modal);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        WeakReference FocusCloseAndSwap()
+        {
+            var inside = new Button { Width = 40, Height = 20 };
+            modal.Content = inside;
+            modal.Open();
+            Tick();
+            Assert.True(inside.Focus());
+            modal.Close();
+            Frames.Advance(3000, 20);
+            modal.Content = new Border();
+            return new WeakReference(inside);
+        }
+    }
+
+    [AvaloniaTheory]
     [InlineData(RawInputModifiers.None)]
     [InlineData(RawInputModifiers.Shift)]
     public void TabCyclesWithinTheContentAndFocusStillReturnsToTheOpener(RawInputModifiers modifiers)
@@ -1004,6 +1190,102 @@ public sealed class ModalTests : CompositorTestBase
         Assert.Equal(40, modal.Bounds.Height);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ItIsAWindowInTheAutomationTreeOnlyWhileOpen(bool reduced)
+    {
+        Presto.Defaults.ReducedMotion = reduced;
+        var inside = new Button();
+        var (window, modal, _) = Stage(inside);
+        Assert.Empty(AutomationTree.Peer(modal).GetName());
+        AutomationProperties.SetName(modal, "Rename");
+        AssertExposed(false);
+
+        modal.Open();
+        AssertExposed(true);
+        Assert.Equal(AutomationControlType.Window, AutomationTree.Peer(modal).GetAutomationControlType());
+        Assert.Equal("Rename", AutomationTree.Peer(modal).GetName());
+        Frames.Advance(3000, 20);
+
+        modal.Close();
+        AssertExposed(false);
+        Assert.Equal(!reduced, Panel(modal).IsVisible);
+        Frames.Advance(40, 20);
+
+        modal.Open();
+        AssertExposed(true);
+        Frames.Advance(3000, 20);
+        AssertExposed(true);
+
+        modal.Close();
+        Frames.Advance(3000, 20);
+        AssertExposed(false);
+
+        void AssertExposed(bool exposed) =>
+            Assert.Equal((exposed, exposed), (AutomationTree.Exposes(window, modal), AutomationTree.Exposes(window, inside)));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FocusLandsInTheAutomationTreeAsItOpens(bool marked)
+    {
+        var field = new TextBox();
+        Modal.SetIsInitialFocus(field, marked);
+        var (window, modal, _) = Stage(field);
+        Assert.False(AutomationTree.Exposes(window, modal));
+        var root = (WindowBaseAutomationPeer)AutomationTree.Peer(window);
+        var ancestors = new List<AutomationPeer>();
+        root.FocusChanged += (_, _) =>
+        {
+            ancestors.Clear();
+            for (var peer = root.GetFocus(); peer is not null; peer = peer.GetParent())
+                ancestors.Add(peer);
+        };
+
+        for (var i = 0; i < 2; i++)
+        {
+            modal.Open();
+            Assert.Same(AutomationTree.Peer(marked ? field : Panel(modal)), ancestors[0]);
+            Assert.Contains(AutomationTree.Peer(modal), ancestors);
+            Assert.Same(root, ancestors[^1]);
+
+            modal.Close();
+            Assert.False(AutomationTree.Exposes(window, field));
+        }
+    }
+
+    [AvaloniaFact]
+    public void AnAutomationClientHearsItEnterAndLeaveTheTreeOnceEach()
+    {
+        var (_, modal, _) = Stage();
+        modal.Open();
+        modal.Close();
+        Assert.Null(ControlAutomationPeer.FromElement(modal));
+        Frames.Advance(3000, 20);
+
+        var changes = 0;
+        AutomationTree.Peer(modal).GetParent()!.ChildrenChanged += (_, _) => changes++;
+
+        modal.Open();
+        Assert.Equal(1, changes);
+        Frames.Advance(3000, 20);
+        Assert.Equal(1, changes);
+
+        modal.Close();
+        Assert.Equal(2, changes);
+        Frames.Advance(3000, 20);
+        Assert.Equal(2, changes);
+    }
+
+    [AvaloniaFact]
+    public void WhatIsBehindItStaysInTheAutomationTree()
+    {
+        var (window, _, opener) = Opened();
+
+        Assert.True(AutomationTree.Exposes(window, opener));
+    }
     private static AnimationBuilder FadeOut => Recipes.FadeOut(duration: 200, ease: "linear");
 
     /// <summary>Adds a closed light-dismiss popup of <paramref name="kind"/>, returning how to open it and whether it is open.</summary>
@@ -1054,6 +1336,17 @@ public sealed class ModalTests : CompositorTestBase
         window.Show();
         Tick();
         return (window, modal, opener);
+    }
+
+    private static (Window Window, Panel Page, Modal Modal, Button Opener) Paged(Control? content = null)
+    {
+        var (window, modal, opener) = Stage(content);
+        var host = (Panel)window.Content!;
+        host.Children.Remove(modal);
+        var page = new Panel { Children = { modal } };
+        host.Children.Add(page);
+        Tick();
+        return (window, page, modal, opener);
     }
 
     private (Window Window, Modal Modal, Button Opener) Opened(Control? content = null)

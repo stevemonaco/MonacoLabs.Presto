@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
@@ -22,6 +23,7 @@ using MonacoLabs.Presto.Draggables;
 using MonacoLabs.Presto.Lottie;
 using MonacoLabs.Presto.Platform;
 using MonacoLabs.Presto.Rendering;
+using MonacoLabs.Presto.Rendering.Skia;
 using MonacoLabs.Presto.Shaders;
 using MonacoLabs.Presto.Text;
 
@@ -613,6 +615,12 @@ internal static partial class Program
         Check(RenderWarmUp.LayersDrawn == 9 && ElementComposition.GetElementChildVisual(window) is null, $"the warm-up drew {RenderWarmUp.LayersDrawn} layers");
     }
 
+    private static void SkiaBindings()
+    {
+        Check(AvaloniaSkia.DrawsWithSkiaSharp, "Avalonia.Skia does not count as drawing with SkiaSharp");
+        Check(AvaloniaSkia.IsPlatform, "the platform does not count as drawing through Avalonia.Skia");
+    }
+
     private static void NeutralBlend()
     {
         var window = Show(new BlendedSquare(), 100, 100);
@@ -755,11 +763,31 @@ internal static partial class Program
         Check(source.SequenceEqual([0, -1, 2, 1, 3, 4]), $"the source is {string.Join(", ", source)}");
     }
 
+    private static void HiddenPeers()
+    {
+        var pane = new Border { Child = new TextBlock { Text = "pane" } };
+        var modal = new Modal { Content = new TextBlock { Text = "modal" } };
+        var host = new ContentControl { Content = new Panel { Children = { pane, modal } } };
+        Show(host);
+        var root = ControlAutomationPeer.CreatePeerForElement(host);
+        var before = Texts(root);
+
+        modal.IsOpen = true;
+        HiddenPeer.Set(pane, true);
+        var hidden = Texts(root);
+        modal.IsOpen = false;
+        HiddenPeer.Set(pane, false);
+
+        Check((before, hidden, Texts(root)) == ("pane", "modal", "pane"), $"automation read '{before}', then '{hidden}', then '{Texts(root)}'");
+
+        static string Texts(AutomationPeer peer) => string.Join(' ', peer.GetChildren()
+            .Select(child => child.GetAutomationControlType() == AutomationControlType.Text ? child.GetName() : Texts(child))
+            .Where(text => text.Length > 0));
+    }
+
     private static void DotLottie()
     {
-        using var archive = typeof(Program).Assembly.GetManifestResourceStream("badge.lottie")!;
-
-        var composition = LottieComposition.FromDotLottie(archive);
+        var composition = LottieComposition.LoadAsync(new Uri("avares://MonacoLabs.Presto.AotProbe/badge.lottie")).GetAwaiter().GetResult();
         var view = new LottieView
         {
             Composition = composition, Width = 100, Height = 100,

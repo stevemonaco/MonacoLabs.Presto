@@ -1,12 +1,12 @@
 ---
 id: BRIDGE-SKELETON
 title: Skeletons
-package: MonacoLabs.Presto.Avalonia
+package: MonacoLabs.Presto.Avalonia.Controls
 namespaces:
   - MonacoLabs.Presto
 sources:
-  - MonacoLabs.Presto.Avalonia/Skeleton.cs
-  - MonacoLabs.Presto.Avalonia/SkeletonSpan.cs
+  - MonacoLabs.Presto.Avalonia.Controls/Skeleton.cs
+  - MonacoLabs.Presto.Avalonia.Controls/SkeletonSpan.cs
 types:
   - Skeleton
 tests:
@@ -58,6 +58,11 @@ The attached properties of `Skeleton` turn a layout of plain controls into a loa
 - **BRIDGE-SKELETON-011** — When a span inside another turns on, it shall take over the bones below it, and when it turns off, they shall join the outer span in phase.
   - Tests: `SkeletonTests.ABoneBelongsToItsNearestActiveSpan`
 
+### Accessibility
+
+- **BRIDGE-SKELETON-013** — Neither the bones, when they are plain borders or shapes, nor the light crossing them shall add an element to the automation tree.
+  - Tests: `SkeletonTests.TheBonesAndTheirLightAddNothingToTheAutomationTree`
+
 ## Invariants
 
 - A span's animation belongs to no scope, not even one that is running while the span is turned on or laid out. Tests: `SkeletonTests.AScopeItIsTurnedOnInDoesNotRevertIt`
@@ -69,6 +74,7 @@ The attached properties of `Skeleton` turn a layout of plain controls into a loa
 - A bone under a parent scaled unevenly or skewed shows the band leaning by a different angle.
 - Scrolling bones inside a span moves them in it, so it rebuilds each frame; put the span on the scrolled content to avoid that.
 - A bone's own brush changed while it sweeps shows at the next rebuild.
+- An `ItemsControl` that lays bones out is still an empty, unnamed list in the automation tree; the app takes it out with `AutomationProperties.AccessibilityView="Raw"`.
 - A resized bone needs no rebuild, as the points do not depend on its size.
 - Under reduced motion, a bone whose own `Presence.Exit` took its opacity while the span stayed active does not pulse again until the next rebuild; fade the bones' layout instead.
 

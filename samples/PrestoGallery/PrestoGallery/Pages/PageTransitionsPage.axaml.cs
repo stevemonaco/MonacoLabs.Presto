@@ -27,7 +27,6 @@ public partial class PageTransitionsPage : ShowcasePage
 
     private Control _printed;
     private bool _forward;
-    private Task _step = Task.CompletedTask;
     private int _own;
 
     public PageTransitionsPage()
@@ -70,20 +69,17 @@ public partial class PageTransitionsPage : ShowcasePage
     protected override void OnAttached()
     {
         _forward = false;
-        _step = Task.CompletedTask;
         PrestoAvalonia.AfterArrange(Tiles, PlayTiles);
         if (Presto.Defaults.ReducedMotion)
             return;
         Presto.CreateTimer(new() { Duration = Period, Loop = true, OnLoop = _ => Scope.Execute(_ => PlayTiles()) });
     }
 
-    // A recipe started the other way mid-flight does not come to rest (BACKLOG, BRIDGE-PAGES), so a step inside another is dropped.
     private void PlayTiles()
     {
-        if (!_step.IsCompleted)
-            return;
         _forward = !_forward;
-        _step = Task.WhenAll(Tiles.Children.OfType<PageTransitionsTile>().Select(tile => tile.Play(_forward)));
+        foreach (var tile in Tiles.Children.OfType<PageTransitionsTile>())
+            tile.Play(_forward);
     }
 
     // Reduced, nothing loops, so Replay steps the tiles.

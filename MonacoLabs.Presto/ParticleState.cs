@@ -1,5 +1,3 @@
-using MonacoLabs.Presto.Values;
-
 namespace MonacoLabs.Presto;
 
 /// <summary>One live particle of a <see cref="ParticleSystem"/>; <see cref="ParticleSystem.Step"/> writes it and a renderer only reads it.</summary>

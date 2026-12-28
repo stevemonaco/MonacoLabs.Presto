@@ -7,6 +7,7 @@ namespaces:
 sources:
   - MonacoLabs.Presto.Avalonia/Shaders
   - MonacoLabs.Presto.Avalonia/Rendering/Skia/SkiaShaderCompiler.cs
+  - MonacoLabs.Presto.Avalonia/Completion.cs
   - MonacoLabs.Presto.Avalonia.Controls/Controls/ShaderCanvas.cs
   - MonacoLabs.Presto.Avalonia.Controls/Controls/ShaderCanvasScene.cs
   - MonacoLabs.Presto.Avalonia.Controls/Shaders/ShaderAnimation.cs
@@ -41,6 +42,7 @@ depends:
   - BRIDGE-SCENES
   - BRIDGE-REDUCED
   - CORE-CALLBACKS
+  - CORE-SCOPE
 ---
 
 # Shaders (SkSL programs and effects)
@@ -53,12 +55,14 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
 
 ### Building and loading
 
-- **BRIDGE-SHADERS-001** — When a program is built through `Shader`, `ColorFilter` or `Blender`, it shall compile as that kind and `IsCompiled` shall be true.
+- **BRIDGE-SHADERS-001** — When a program is built through `Shader`, `ColorFilter` or `Blender`, it shall compile as that kind.
   - Tests: `ShaderProgramTests.EachKindCompilesAndIsReadFromTheSignatureOfItsMain`
 - **BRIDGE-SHADERS-002** — `Load` shall read the asset's text and build the program as the factories do, its kind read from the signature of `main` with comments and whitespace ignored: one `float2` a shader, one `half4` or `float4` a color filter, two of them a blender.
   - Tests: `ShaderProgramTests.LoadReadsAnAssetAndItsKind`, `ShaderProgramTests.EachKindCompilesAndIsReadFromTheSignatureOfItsMain`
 - **BRIDGE-SHADERS-003** — When `main`'s signature is none of the three, or the text has no `main`, `Load` shall throw `FormatException`.
   - Tests: `ShaderProgramTests.AnUnknownSignatureOfMainThrowsFormatException`
+- **BRIDGE-SHADERS-055** — `Sksl` shall be the text the program was built from, and `Asset` the `Uri` that `Load` read, null for a program built from text.
+  - Tests: `ShaderProgramTests.LoadReadsAnAssetAndItsKind`
 
 ### Compile errors
 
@@ -74,8 +78,10 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
 
 ### No native library
 
-- **BRIDGE-SHADERS-007** — Where the native Skia library cannot load, a program shall be built uncompiled: `IsCompiled` false, its uniforms still listed, nothing drawn, and an effect over it shall store every value set without validating it.
-  - Tests: `ShaderProgramTests.WithoutTheNativeLibraryAProgramIsUncompiledAndStoresEveryValue`, `RenderBackendTests.AChainDrawsItsOtherElementsWithoutAnUncompiledProgram`
+- **BRIDGE-SHADERS-007** — Where the native Skia library cannot load, a program shall be built all the same, with its uniforms and children read from its text, and draw nothing.
+  - Tests: `ShaderProgramTests.WithoutTheNativeLibraryAProgramKeepsItsDeclarationsAndDrawsNothing`, `RenderBackendTests.AChainDrawsItsOtherElementsWithoutAnUncompiledProgram`
+- **BRIDGE-SHADERS-056** — Testing whether the native library loads shall leave no native object behind, so that a missing library never ends the process.
+  - Tests: manual — the test process has the library: publish the NativeAOT probe against an Avalonia that does not bring it, delete `libSkiaSharp` from the output, and check that the probe runs to its last case.
 
 ### Support
 
@@ -87,9 +93,12 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
   - Tests: `ShaderSupportTests.ProbesOfOneWindowShareATaskAndATakenChildVisualProbesThroughTheAdornerLayer`
 - **BRIDGE-SHADERS-049** — Probes of one top level shall share one probe until it completes, and canceling one probe's token shall end only that probe's wait.
   - Tests: `ShaderSupportTests.ProbesOfOneWindowShareATaskAndATakenChildVisualProbesThroughTheAdornerLayer`, `ShaderSupportTests.CancelingAProbeEndsOnlyItsOwnWait`
+- **BRIDGE-SHADERS-054** — `ShaderSupport.CanDraw(program)` shall be true where `IsAvailable` is and the platform's backend draws the program (BRIDGE-BACKENDS-043), and false otherwise; it may be read on any thread.
+  - Tests: `ShaderSupportTests.CanDrawAnswersForTheProgramAndThePlatform`
+
 ### Warm-up
 
-- **BRIDGE-SHADERS-016** — A compiled program named in `PrestoOptions.WarmUpShaders` shall be drawn once, unseen, in the render pass of the first `TopLevel` loaded after `UsePresto(configure)`, leaving the window's pixels unchanged, and the warm-up visual shall be gone after that frame (BRIDGE-INIT-042).
+- **BRIDGE-SHADERS-016** — A program that `CanDraw` is true for, named in `PrestoOptions.WarmUpShaders`, shall be drawn once, unseen, in the render pass of the first `TopLevel` loaded after `UsePresto(configure)`, leaving the window's pixels unchanged, and the warm-up visual shall be gone after that frame (BRIDGE-INIT-042).
   - Tests: `ShaderProgramTests.AWarmedProgramIsDrawnUnseenInTheFirstWindowsRenderPass`, `PrestoAvaloniaTests.TheWarmUpVisualDrawsInOneRenderedFrameAndIsGoneAfter`
 - **BRIDGE-SHADERS-017** — In a window drawn on the GPU, that draw shall build the program's pipeline in the window's GPU context, so a host's first draw of the program afterwards builds none.
   - Tests: manual — headless draws on the CPU raster, where no pipeline can be seen; on Desktop under the JIT and NativeAOT, time a `FilteredImage.ShaderEffect`'s first frame with and without `WarmUpShaders` (measured, see Decisions); the Browser head was not timed.
@@ -101,7 +110,7 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
 
 ### Child shaders
 
-- **BRIDGE-SHADERS-038** — A program's `uniform shader` children shall be read from its text outside comments, in declaration order, and not listed in `Uniforms`.
+- **BRIDGE-SHADERS-038** — A program's `uniform shader` children shall be read from its text outside comments, in declaration order, and listed in `Children` but not in `Uniforms`.
   - Tests: `ShaderProgramTests.ChildShadersAreReadButNotListedAsUniforms`
 - **BRIDGE-SHADERS-039** — When Skia compiles other children than the text reads, a color filter or blender child included, building the program shall throw `FormatException`.
   - Tests: `ShaderProgramTests.AChildSkiaCompilesButTheTextDoesNotReadThrowsFormatException`
@@ -117,8 +126,8 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
 
 ### Bad values
 
-- **BRIDGE-SHADERS-012** — While the program is compiled, setting a name it does not declare, or a value whose number of components is not the uniform's, shall throw `ArgumentException` and raise no `Changed`. So shall reading such a name through the indexer.
-  - Tests: `ShaderEffectTests.AnUndeclaredNameOrAWrongTypeThrowsArgumentException`
+- **BRIDGE-SHADERS-012** — Setting a name the program does not declare, or a value whose number of components is not the uniform's, shall throw `ArgumentException` and raise no `Changed`. So shall reading such a name through the indexer.
+  - Tests: `ShaderEffectTests.AnUndeclaredNameOrAWrongTypeThrowsArgumentException`, `ShaderProgramTests.WithoutTheNativeLibraryAProgramKeepsItsDeclarationsAndDrawsNothing`
 
 ### Animating
 
@@ -129,7 +138,7 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
 
 ### The effect cache
 
-- **BRIDGE-SHADERS-015** — Each compiled program shall have one compiled effect, built when the program is built and shared by every thread and host. Changing a uniform shall never recompile it.
+- **BRIDGE-SHADERS-015** — Each program Skia compiled shall have one compiled effect, built when the program is built and shared by every thread and host. Changing a uniform shall never recompile it.
   - Tests: `ShaderProgramTests.EachProgramHasOneCompiledEffectSharedByEveryThread`
 
 ### Source effects
@@ -168,7 +177,7 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
   - Tests: `ShaderCanvasTests.SwappingTheEffectSendsItsProgramAndValuesAndEndsTheAnimation`
 - **BRIDGE-SHADERS-023** — When `ShaderEffect` is set to an effect whose program is not a `Shader`, it shall throw `ArgumentException` and leave the property unchanged.
   - Tests: `ShaderCanvasTests.AnEffectOfAnotherKindThrowsArgumentExceptionAndLeavesThePropertyUnchanged`
-- **BRIDGE-SHADERS-024** — Where the canvas cannot draw its program (the render backend does not support shaders or the program is uncompiled) or has no effect, it shall fill its bounds with `Background`, a change of which reaches the render thread on the next compositor frame.
+- **BRIDGE-SHADERS-024** — Where the canvas cannot draw its program (the render backend does not draw it) or has no effect, it shall fill its bounds with `Background`, a change of which reaches the render thread on the next compositor frame.
   - Tests: `ShaderCanvasTests.WithoutShaderSupportTheCanvasDrawsItsBackground`
 - **BRIDGE-SHADERS-025** — While its program declares no `time` and no animation of it runs, the canvas shall request no render-loop frames, and redraw only when a change from the UI thread arrives (BRIDGE-SCENES-015, BRIDGE-SCENES-020).
   - Tests: `ShaderCanvasTests.ACanvasWhoseProgramHasNoTimeStopsRequestingFramesOnceIdle`
@@ -177,10 +186,16 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
 
 - **BRIDGE-SHADERS-026** — `ShaderCanvas.Animate(builder)` shall play the builder with the render-thread copy as its target, on the scene engine under the scene's scope, so it advances while the main engine never ticks; called before the canvas attaches, it shall start once it does.
   - Tests: `ShaderCanvasTests.AnAnimationAdvancesWhileTheMainEngineNeverTicks`, `ShaderCanvasTests.AnAnimationStartedBeforeTheCanvasIsShownPlaysOnceItIs`
-- **BRIDGE-SHADERS-027** — `ShaderAnimation.Pause`, `Resume`, `Seek` and `Cancel` shall reach the animation on the next compositor frame and redraw the canvas. `Then` shall complete on the UI thread once the animation completes and stay pending after `Cancel`. Once the handle was canceled, or the canvas detached or swapped its effect, its controls shall do nothing.
-  - Tests: `ShaderCanvasTests.TheHandlePausesSeeksCancelsAndResolvesThenOnTheUIThread`, `ShaderCanvasTests.SwappingTheEffectSendsItsProgramAndValuesAndEndsTheAnimation`
-- **BRIDGE-SHADERS-045** — `ShaderAnimation.ThenOrCancel` shall complete on the UI thread when `Then` would, and be canceled by `Cancel`, by a later `Animate` of the same uniform replacing it, and by the canvas detaching or swapping its effect first; called after either, it shall return a completed or canceled task by how the animation ended. When the token is canceled first, the task shall be canceled and the animation keep playing. Its continuations shall run asynchronously.
-  - Tests: `ShaderCanvasTests.ThenOrCancelCompletesWhenTheAnimationCompletes`, `ShaderCanvasTests.ThenOrCancelIsCanceledByCancelADetachOrAnEffectSwap`
+- **BRIDGE-SHADERS-027** — `ShaderAnimation.Pause`, `Resume`, `Seek` and `Cancel` shall reach the animation on the next compositor frame and redraw the canvas. `Then` shall complete with the handle on the UI thread once the animation completes, after running its callback there, or at once when it already has, and stay pending, its callback never run, after `Cancel`, `Revert`, a detach or an effect swap, a completion that had not yet reached the UI thread included. Once the handle was canceled or reverted, the canvas detached or swapped its effect, or a later animation of the same uniform replaced this one, these controls shall do nothing.
+  - Tests: `ShaderCanvasTests.TheHandlePausesSeeksCancelsAndResolvesThenOnTheUIThread`, `ShaderCanvasTests.SwappingTheEffectSendsItsProgramAndValuesAndEndsTheAnimation`, `ShaderCanvasTests.ThenRunsItsCallbackAndGivesTheHandle`, `ShaderCanvasTests.ACompletionThatArrivesAfterTheEndIsIgnored`, `ShaderCanvasTests.ResumingAReplacedAnimationDoesNotReviveIt`
+- **BRIDGE-SHADERS-045** — `ShaderAnimation.ThenOrCancel` shall complete with the handle on the UI thread when `Then` would, and be canceled by `Cancel` or `Revert`, by a later `Animate` of the same uniform replacing it, and by the canvas detaching or swapping its effect first. An effect swap before the canvas attaches shall cancel it too. Called after either, it shall return a completed or canceled task by how the animation ended. When the token is canceled first, the task shall be canceled and the animation keep playing. Its continuations shall run asynchronously.
+  - Tests: `ShaderCanvasTests.ThenOrCancelCompletesWhenTheAnimationCompletes`, `ShaderCanvasTests.ThenRunsItsCallbackAndGivesTheHandle`, `ShaderCanvasTests.ThenOrCancelIsCanceledByCancelADetachOrAnEffectSwap`, `ShaderCanvasTests.ASwapBeforeTheAttachCancelsAQueuedAnimation`, `ShaderCanvasTests.ACompletionThatArrivesAfterTheEndIsIgnored`, `ShaderCanvasTests.RevertPutsTheUniformsBackAndEndsTheHandle`
+- **BRIDGE-SHADERS-051** — When `ShaderAnimation.Revert` is called, the uniforms the animation wrote shall return, on the next compositor frame, to the values they had before it, and the handle shall end as by `Cancel`. A completed, canceled or replaced animation shall be reverted too. After an earlier `Revert`, a detach or an effect swap, it shall do nothing.
+  - Tests: `ShaderCanvasTests.RevertPutsTheUniformsBackAndEndsTheHandle`, `ShaderCanvasTests.RevertBeforeTheCanvasIsShownLeavesTheUniforms`, `ShaderCanvasTests.RevertAfterADetachOrAnEffectSwapDoesNothing`, `ShaderCanvasTests.RevertingTheScopeRevertsItsShaderAnimation`
+- **BRIDGE-SHADERS-052** — A `ShaderAnimation` created while a scope is current shall be reverted with that scope, and shall count as released (CORE-SCOPE-048) once it was reverted or the canvas detached or swapped its effect.
+  - Tests: `ShaderCanvasTests.RevertingTheScopeRevertsItsShaderAnimation`, `ShaderCanvasTests.AScopeDropsRevertedAndDetachedShaderAnimations`
+- **BRIDGE-SHADERS-053** — `ShaderAnimation.Then` and `await` shall run their continuations asynchronously, so none resumes inside the dispatcher job that completes them; an `await` made on the UI thread shall resume there.
+  - Tests: `ShaderCanvasTests.ThenNeverResumesInline`, `ShaderCanvasTests.TheHandlePausesSeeksCancelsAndResolvesThenOnTheUIThread`
 - **BRIDGE-SHADERS-028** — The builder shall play the form that `Presto.Engine`'s `ReducedMotion` picks when `Animate` is called, whatever the flag when it starts.
   - Tests: `ShaderCanvasTests.AnimatePlaysTheReducedFormByTheFlagWhenItIsCalled`
 
@@ -201,8 +216,13 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
   - Tests: `ShaderCanvasTests.AFollowedUniformTracksItsMotionValueOnTheNextCompositorFrame`
 - **BRIDGE-SHADERS-034** — Disposing the result of `Follow` shall stop following. Detaching the canvas shall suspend it, and reattaching shall resume it from the value the motion value holds then.
   - Tests: `ShaderCanvasTests.DisposingStopsFollowingAndDetachingSuspendsItUntilTheCanvasReattaches`
-- **BRIDGE-SHADERS-035** — While the program is compiled, `Follow` of a name it does not declare with one component, or two for the two-value form, shall throw `ArgumentException`. Without a `ShaderEffect`, `Follow` shall throw `InvalidOperationException`.
+- **BRIDGE-SHADERS-035** — `Follow` of a name the program does not declare with one component, or two for the two-value form, shall throw `ArgumentException`. Without a `ShaderEffect`, `Follow` shall throw `InvalidOperationException`.
   - Tests: `ShaderCanvasTests.FollowingAnUndeclaredNameOrTheWrongNumberOfComponentsThrowsArgumentException`
+
+### Accessibility
+
+- **BRIDGE-SHADERS-057** — Neither a `ShaderCanvas` nor the canvas inside it shall be a control element to automation.
+  - Tests: `ShaderCanvasTests.NeitherItNorItsInnerCanvasIsAnAutomationElement`
 
 ### Allocation
 
@@ -215,24 +235,26 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
 
 - No public type of the feature names a Skia type (BRIDGE-BACKENDS-015); the compiled effect lives only in `Rendering/Skia/`.
 - A program never changes after it is built, and neither does its compiled effect.
-- An effect over a compiled program holds a value for each declared uniform, of that uniform's number of components, and nothing else.
+- An effect holds a value for each uniform its program declares, of that uniform's number of components, and nothing else.
 - A `ShaderCanvas`'s effect is written only on the UI thread, and its render-thread copy only on the render thread.
 
 ## Edge cases
 
 - Headless tests draw only into a CPU raster, so a probe's `Gpu` (BRIDGE-SHADERS-047) is checked by hand on the Desktop head, where the gallery's Shaders page shows the renderer its window probed.
 - A program without uniforms has an empty `Uniforms`, and its effect has no members.
-- A factory builds the kind it is named for, whatever `main` reads. Skia rejects a mismatched `main` with a `FormatException`; an uncompiled program is not checked.
+- A factory builds the kind it is named for, whatever `main` reads. Skia rejects a mismatched `main` with a `FormatException`; a program built where Skia cannot load is not checked.
 - Several uniforms in one declaration (`uniform float2 a, b;`) are listed in their order.
 - A `float2` animates from and to `Point` values; the `Point` codec does not decode a `Vector` end value, so a `Vector` is set through `Set(string, Vector)` only.
 - `ShaderCanvas.Animate` without a `ShaderEffect` throws `InvalidOperationException`, and a `TimeWrap` of 0 or less throws `ArgumentException`.
 - A value that a UI-thread animation sets reaches a `ShaderCanvas` a frame later than one set from an event handler: the main engine ticks inside the render pass, after that pass's changes were sent. `Animate` is the way to animate a canvas.
 - Each attach builds a new scene, so `time` starts again from 0 and the animations of the last attach have ended. A swap keeps `time` running while the new program declares it.
-- An `Animate` queued before the canvas attached does not play when `ShaderEffect` was swapped before the attach, and the `ReduceAll` it plays under is the flag at the attach.
+- An `Animate` queued before the canvas attached does not play when `ShaderEffect` was swapped before the attach, nor when it was swapped away and back, and the `ReduceAll` it plays under is the flag at the attach.
+- An animation's original value can pass to a later one of the same uniform when the scene's scope prunes (CORE-SCOPE-024), as in any scope, so `Revert` of the later one alone then returns the uniform to the older value.
 - `Follow` keeps writing the effect it was given after `ShaderEffect` is swapped, so it no longer reaches the canvas; a follower for the new effect is made after the swap.
 - The copy takes `pointer` when it draws, so with nothing else to redraw, the copy holds a new position a compositor frame after the message that carried it, as the drawn pixels of any uniform do.
 - Touch drives `pointer` only as its pointer events report it: the canvas has no rule of its own for a touch that is not pressed.
 - Only a host that knows a child's name binds it: `content` for a source effect or the backdrop of a `Glass`, `from` and `to` for a transition. A program with a child no host binds throws nothing: a fill (`FillProgram`, `CompositorScene.FillShader`, `Shine.ShaderEffect`) draws nothing, so a `ShaderCanvas` shows its `Background` (BRIDGE-SHADERS-024), and a mask, a color filter or the warm-up leaves it out, as BRIDGE-BACKENDS-027 and -031 do for unbuildable programs.
+- `CanDraw` stays true of a program that the GPU driver rejects, and of one whose children the host does not bind.
 
 ## Threading and lifetime
 
@@ -240,6 +262,7 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
 - An effect is set and animated on the UI thread. A host takes an immutable snapshot of its values there, which the render thread draws from. An effect a `CompositorScene` owns is instead set and animated on the render thread, from the scene's own code, and drawn there through `FillShader` (BRIDGE-SCENES-036).
 - A source image is made on the UI thread by its host and retained there by each draw operation; the backend copies its pixels on the thread that renders, at the first draw, and the last reference releases the copy on whichever thread disposes it. An offscreen draw on the UI thread (`FilteredImage.Snapshot()`, a `Distort` inside a `VisualSnapshot` or `RenderTargetBitmap`) and the render thread may race for the first copy; only one copy is kept and the other is released at once.
 - `ShaderCanvas` is used on the UI thread. Each attach builds its internal scene there, from the effect's snapshot and the canvas's properties, and hands it to the render thread untouched (BRIDGE-SCENES); from then on the UI thread reaches it only through `CompositorCanvas.Invoke`, with snapshots, property changes, reduced-motion flags, swaps and handle controls. `ShaderAnimation.Then` and `ThenOrCancel` complete through `PostToUI`.
+- A `ShaderAnimation` is held by the scope it was created in until it is reverted or the canvas detaches or swaps its effect. One that completed or was replaced stays, as its original values are still needed.
 
 ## Reduced motion
 
@@ -259,12 +282,20 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
 ## Decisions
 
 - **A program is SkSL text, not a node graph or a list of built-in effects.** Reason: SkSL is what both Skia milestones compile, it runs on GPU and CPU raster alike, and every effect a user can describe stays one string. Rejected: a C# effect DSL compiled to SkSL, which would freeze a vocabulary before any sample has proven it.
-- **Public types carry no Skia types.** `ShaderProgram` holds the text, kind and declared uniforms; the Skia backend holds the compiled effect. Reason: this keeps BRIDGE-BACKENDS-015 and the decision that the seam can be opened to other backends later without a break. Rejected: exposing `SKRuntimeEffect`, or an `SKShader` property, on a control.
+- **The program holds the SkSL text; each backend holds what it compiled from it.** Reason: Avalonia's own Skia bindings (NSkia) compile the same text into another type of effect, so a compiled effect belongs to a renderer and not to the program or its text. Rejected for now: a `ShaderSource` type per renderer, held by the program; it would be internal, so any release can add it, and with one renderer its shape would be a guess.
+- **SkSL is not translated.** A renderer that does not run SkSL needs its own hand-written source for the same uniforms and children, and until one exists a host shows its fallback there. Reason: a translator per renderer would tie each one to the subset of SkSL it can express, and Presto would have to maintain them all.
+- **`Source` becomes `Sksl` and may be null.** Reason: a later program may have no SkSL. Nothing can build one yet, but saying so now avoids changing the annotation after 1.0. Rejected: keeping the name `Source`, as a program for several renderers has no one source.
+- **Public types carry no Skia types.** `ShaderProgram` holds the text, kind, declared uniforms and children, and the asset it was loaded from, none of them a renderer's type. Reason: this keeps BRIDGE-BACKENDS-015 and the decision that the seam can be opened to other backends later without a break. Rejected: exposing `SKRuntimeEffect`, or an `SKShader` property, on a control.
 - **Compile when the program is built, through the Skia compiler directly.** Reason: an error surfaces on the line that wrote the program, not on some later frame on the render thread where no caller can catch it (BRIDGE-SCENES-016 would only log it). Compiling needs only the native library, not a drawing context or a set-up platform, so a program can be a `static readonly` field. Rejected: compiling lazily at first draw; compiling through the platform backend chosen as for outlines (BRIDGE-BACKENDS-016), which does not exist before `AfterSetup`.
-- **Uncompiled, rather than throwing, where the native library cannot load.** Reason: a shader is decoration, and an app must still run, as the neutral backend's other fallbacks let it.
-- **Support is a process answer and a per-window probe, not a per-host query.** `ShaderSupport.IsAvailable` answers synchronously from the platform, as outlines are judged (BRIDGE-BACKENDS-016): Avalonia.Skia built its geometries and the native library loads, so `IsCompiled` holds and every context the platform makes draws programs. Whether a window draws them on a GPU or a CPU raster needs its drawing context, so `ProbeAsync` draws an empty visual into the window's next frame and reads the backend there, through the child visual slot the warm-up uses (BRIDGE-INIT Decisions) or, when that is taken, an adorner host. Reason: an app picks a static look before it builds a shader, and a software renderer draws every program but at a cost per pixel an app may not want for a full-window effect, so both answers matter before the first draw; each host still takes its own fallback per context (BRIDGE-SHADERS-024), since selection stays per drawing context (BRIDGE-BACKENDS Decisions). Earlier no query was offered, because every head the repo ships draws through Skia; it was added when an app asked how to tell. Rejected: a `SupportsShaders` per host, as `ParticleScene.SupportsBlending` is (it answers only after a host draws, too late to choose what to build); asking `Compositor.TryGetRenderInterfaceFeature` for a GPU feature (Avalonia.Skia lists only interop features there, which not every GPU backend offers); reading `AvaloniaLocator`'s render interface (private API, BRIDGE-BACKENDS Decisions); a probe that also checks programs on the GPU, which BACKLOG tracks as reporting GPU-side rejections.
+- **The library is tested for through `SkiaSharpVersion.CheckNativeLibraryCompatible`.** Reason: it finds a missing or mismatched library without creating a native object. Compiling a program to find out left a half-built `SKString`, whose finalizer threw and ended the process at a later garbage collection.
+- **A program compiles wherever the library loads, also where the platform does not draw it.** Reason: compiling is what reports an SkSL error to the developer (BRIDGE-BACKENDS Decisions say when Avalonia draws with other bindings).
+- **A program draws nothing, rather than throwing, where the native library cannot load.** Reason: a shader is decoration, and an app must still run, as the neutral backend's other fallbacks let it.
+- **`CanDraw` replaces `IsCompiled`.** It answers for the renderer the platform uses, as `IsAvailable` does, and is false before Avalonia's platform is set up; in a draw, a host asks the backend of its drawing context instead (BRIDGE-BACKENDS-043). Reason: "compiled" could be true of a program that draws nothing on the renderer in use. Rejected: keeping `IsCompiled` beside it, a second and wrong answer to the same question; making `IsCompiled` depend on the platform, since a program is built before there is one and a property that changes later is a trap.
+- **Support is a process answer, for shaders and for one program, and a per-window probe, not a per-host query.** `ShaderSupport.IsAvailable` answers synchronously from the platform (BRIDGE-BACKENDS-035): its renderer is Avalonia.Skia's, on SkiaSharp, and the native library loads, so every context the platform makes draws the programs that compiled, and `CanDraw` answers whether one did. Whether a window draws them on a GPU or a CPU raster needs its drawing context, so `ProbeAsync` draws an empty visual into the window's next frame and reads the backend there, through the child visual slot the warm-up uses (BRIDGE-INIT Decisions) or, when that is taken, an adorner host. Reason: an app picks a static look before it builds a shader, and a software renderer draws every program but at a cost per pixel an app may not want for a full-window effect, so both answers matter before the first draw; each host still takes its own fallback per context (BRIDGE-SHADERS-024), since selection stays per drawing context (BRIDGE-BACKENDS Decisions). Earlier no query was offered, because every head the repo ships draws through Skia; it was added when an app asked how to tell. Rejected: a `SupportsShaders` per host, as `ParticleScene.SupportsBlending` is (it answers only after a host draws, too late to choose what to build); asking `Compositor.TryGetRenderInterfaceFeature` for a GPU feature (Avalonia.Skia lists only interop features there, which not every GPU backend offers); a probe that also checks programs on the GPU, which BACKLOG tracks as reporting GPU-side rejections.
 - **Compile errors throw `FormatException`.** Reason: a program is text that failed to parse, as a bad ease string or `ImageTransition.Parse` input is. Rejected: a public `ShaderCompileException`, which would add a type for one message.
-- **Uniforms are read from the text and validated against the compiled program.** The text gives the types, which Skia's effect does not expose, and the compiled effect's names must match them. Reason: a misspelled uniform otherwise animates nothing, silently, and an uncompiled program still lists its uniforms. Values are stored whatever the backend, so the same code runs where the program is uncompiled.
+- **Uniforms are read from the text and checked against what Skia compiled.** The text gives the types, which Skia's effect does not expose, and the compiled effect's names must match them. Reason: a misspelled uniform otherwise animates nothing, silently, and a program lists its uniforms where Skia cannot load, too.
+- **Only a program makes a `ShaderUniform`.** It has `init` properties and an internal constructor. Reason: it describes what a program declares, so an app only reads one, comparing its `Name` and `Type`; and a member added to a positional record changes its constructor and `Deconstruct`, which breaks. Rejected: a public constructor, whose only use was a value to compare `Uniforms` with.
+- **Effects always validate.** Names and sizes are checked against the program's declarations on every renderer. Reason: the declarations are read from the text whether or not anything compiled, so a misspelled uniform fails the same way everywhere; it used to throw where Skia loads and be stored silently elsewhere. Rejected: validating only where the program draws, as the same code would then throw on one renderer and not on another.
 - **A value fits a uniform by its number of components.** A number fits `float` and `int`, a point or vector `float2`, a color `Color` and `float4`, and the general `Set(string, params ReadOnlySpan<float>)` any uniform of that size. Reason: the general setter is the only way to set a `float3` or a plain `float4`, which have no Avalonia type, and the component count is what the uniform buffer checks. Rejected: a typed setter per SkSL type.
 - **Uniforms animate through `IMemberTarget`.** The names are the program's own, read once into a member table per program. Reason: library types animate through typed member tables, never reflection (ARCHITECTURE §4, trim and NativeAOT). Rejected: one attached property per uniform, which needs a property per name.
 - **`WarmUpShaders` is opt-in, and what it saves was measured.** On a Ryzen 9 9950X with an Arc B580 at 60 Hz, Windows 11, Desktop Release, a `FilteredImage` with the Image effects page's grade program was added 4 s after load, behind a plain `FilteredImage` already drawn, three runs each. Its first five frames had gaps of at most 31.7 ms with or without the warm-up, against a steady median of 15.5–16.4 ms, and neither mode was ahead under the JIT or NativeAOT, so a color filter's pipeline fits within that noise. What the warm-up did save was the synchronous cost of the program's first `ShaderEffect` (its member table), which fell from 8.6–9.7 ms to 0.7–0.8 ms under the JIT and from 0.4 ms to 0.1–0.2 ms under NativeAOT. Browser: manual — the WASM head was not timed. Reason: a program's first draw is cheap where it was measured, so warming every program by default would pay for programs an app may never draw.
@@ -282,6 +313,9 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
 - **The pointer is read on the top level, tunneling and with handled events too, only while the program declares it.** Reason: a canvas is usually a background under other controls, which take the pointer events before it does, so its own `PointerMoved` would go quiet under them; the top level's tunnel sees every move first, as the pointer proximity values do (BRIDGE-FOLLOW-064). Rejected: the canvas's own events; `PrestoAvalonia.PointerOffsetValue`, whose 0 while the pointer is absent cannot be told from a position and whose touch counts only while pressed.
 - **`Follow` writes the UI thread's effect.** Each followed change is set on the effect as a set from code is, and reaches the render thread in the per-frame message. Reason: the UI thread's effect stays the source of truth (BRIDGE-SHADERS-021), and that message carries a snapshot of every value, so a followed value kept only on the render copy would be overwritten by the next UI-thread change of any other uniform. Rejected: posting each change straight to the render copy, which also leaves the UI thread's effect reading a value the canvas no longer draws.
 - **`ShaderAnimation.Then` stays pending after `Cancel`.** Reason: the handle mirrors `Timer` and `CompositorAnimation`, whose `Then` resolves only on completion. Rejected: resolving on cancel as `ParticleEffect` does, which has no end state to wait for.
+- **`ShaderAnimation.Revert` restores the render thread's copy.** It runs `Animation.Revert` on the canvas's copy of the effect and ends the handle as `Cancel` does; the UI thread's effect was never written by the animation, so it needs nothing. It reaches a replaced animation, which the other controls leave alone, since a scope reverts newest first and the oldest original must be written last. Reason: a control's scope should undo what the control started, whichever thread it runs on. Rejected: `Revert` as an alias of `Cancel`, which would leave the uniforms where they stood.
+- **The canvas counts swaps whether or not it is attached, and the scene compares the count.** The count moves on every change of `ShaderEffect` and on each detach. The scene is given it on attach and on each swap, and plays an `Animate` only when it was asked for at the scene's count. Reason: the handles of a canvas not yet shown end with a swap as those of a shown one do. Rejected: comparing effects, which misses a swap away and back and would play an animation whose handle has been canceled.
+- **A late completion is dropped on the UI thread, and a replaced animation is not revived.** A completion the render thread had posted does nothing once the handle ended or the canvas's count moved on. The render thread ignores the controls of an animation canceled there, since a later animation of the same uniform cancels it before its handle hears of it, and `Timer.Resume` and `Timer.Seek` would revive it. Reason: the UI thread is where the app canceled, so its order is the one the app sees, and a revived animation keeps frames coming and, after a `Seek`, writes over the one that replaced it. One that completed can still be sought.
 - **The source reaches the program as an image shader child, not through a runtime image filter.** Reason: SkiaSharp binds no runtime image filter in 3.119.4 or 4.151.2. An image child is public API in both milestones and is how Skia's own filter is built underneath. Rejected: a native shim binding `sk_imagefilter_new_runtime_shader`, which would ship native code per head, WASM included.
 - **Pixels are copied into an `SKImage`, not reached through Avalonia's internals.** `Bitmap.CopyPixels` into a buffer of the copy's format is public, and the copy is made once per source image, not per frame. Reason: `Bitmap` does not give out its Skia image (BRIDGE-BACKENDS Decisions), and an `[UnsafeAccessor]` into Avalonia.Skia's immutable bitmap, which would save the copy, adds a private name per bitmap type. Measured on a Ryzen 9 9950X with an Arc B580, Windows 11, in a Release (JIT) Desktop build: a `FilteredImage` source lens over 2 048 px JPEGs (2 048 × 1 092 to 1 379) swapped every 1.5 s, a `Stopwatch` around the holder's first copy, three runs. Every copy ran on the render thread. The first copy of a run took 20.4–21.6 ms (JIT included), and the 29 after it 7.3–16.7 ms, median 12.8 ms: under a 60 Hz frame on Desktop, paid once per source image. Browser and Android are not timed (see Open items); the accessor comes back only if the copy costs more than a frame for a full-screen photo there.
 - **Children's coordinates are DIPs, the image mapped by a local matrix.** Reason: a program then reads the same at any render scaling and source size, as the built-in elements' lengths do (BRIDGE-BACKENDS), and never sees pixels.
@@ -293,6 +327,7 @@ SkSL runtime effects as public data with no Skia types. A `ShaderProgram` is an 
 - Matrix and array uniforms.
 - Child shaders other than the names a host binds (`content`, and `from` and `to`), child shaders set from C#, and color filter or blender children.
 - A second backend's shader compiler.
+- Translating one shading language into another.
 
 ## Open items
 

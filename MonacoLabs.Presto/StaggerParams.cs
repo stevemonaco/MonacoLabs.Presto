@@ -37,8 +37,8 @@ public sealed record StaggerParams
     public Func<object, int, int, double>? Use { get; init; }
 
     /// <inheritdoc cref="Use"/>
-    /// <remarks>The name of a target property holding the index, for targets that carry their own order.</remarks>
-    public string? UseProperty { get; init; }
+    /// <remarks>The key of a target property holding the index, for targets that carry their own order.</remarks>
+    public PropertyKey? UseProperty { get; init; }
 
     /// <summary>The value the first target starts from: a number, or a label when the stagger positions timeline children.</summary>
     public TweenValue? Start { get; init; }

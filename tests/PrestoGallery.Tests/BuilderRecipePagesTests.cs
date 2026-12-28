@@ -11,7 +11,6 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Controls;
-using MonacoLabs.Presto.Values;
 using PrestoGallery.Builder;
 using PrestoGallery.Showcase;
 

@@ -21,7 +21,7 @@ public sealed class ScrollEdgeCueTests : BridgeTestBase
 {
     private const double End = 500;
 
-    private static (ScrollViewer Scroller, Border Cue) Show(ScrollEdge edge, Orientation orientation = Orientation.Vertical)
+    private static (ScrollViewer Scroller, Border Cue) Show(Edge edge, Orientation orientation = Orientation.Vertical)
     {
         var stage = ScrollStage.Show(orientation);
         var cue = Cue(stage.Scroller, edge);
@@ -30,7 +30,7 @@ public sealed class ScrollEdgeCueTests : BridgeTestBase
         return (stage.Scroller, cue);
     }
 
-    private static Border Cue(Control target, ScrollEdge edge)
+    private static Border Cue(Control target, Edge edge)
     {
         var cue = new Border();
         Scroll.SetCueEdge(cue, edge);
@@ -73,7 +73,7 @@ public sealed class ScrollEdgeCueTests : BridgeTestBase
     [AvaloniaFact]
     public void ABottomCueIsFullAtTheTopAndRampsOutOverTheLast24Units()
     {
-        var (scroller, cue) = Show(ScrollEdge.Bottom);
+        var (scroller, cue) = Show(Edge.Bottom);
 
         Assert.Equal(1, cue.Opacity);
         AssertOpacities(scroller, cue, Orientation.Vertical, (300, 1), (End - 24, 1), (End - 12, .5), (End - 6, .25), (End, 0));
@@ -82,17 +82,20 @@ public sealed class ScrollEdgeCueTests : BridgeTestBase
     [AvaloniaFact]
     public void ATopCueMirrorsIt()
     {
-        var (scroller, cue) = Show(ScrollEdge.Top);
+        var (scroller, cue) = Show(Edge.Top);
 
         Assert.Equal(0, cue.Opacity);
         AssertOpacities(scroller, cue, Orientation.Vertical, (6, .25), (12, .5), (24, 1), (End, 1), (0, 0));
     }
 
     [AvaloniaFact]
+    public void AnUnsetCueEdgeIsTop() => Assert.Equal(Edge.Top, Scroll.GetCueEdge(new Border()));
+
+    [AvaloniaFact]
     public void LeftAndRightCuesFollowAHorizontalScroller()
     {
-        var (scroller, left) = Show(ScrollEdge.Left, Orientation.Horizontal);
-        var right = Cue(scroller, ScrollEdge.Right);
+        var (scroller, left) = Show(Edge.Left, Orientation.Horizontal);
+        var right = Cue(scroller, Edge.Right);
         ((StackPanel)scroller.Content!).Children.Add(right);
 
         AssertOpacities(scroller, left, Orientation.Horizontal, (6, .25), (End, 1));
@@ -103,8 +106,8 @@ public sealed class ScrollEdgeCueTests : BridgeTestBase
     public void ContentNoLongerThanTheViewportCuesNothing()
     {
         var scroller = new ScrollViewer { Height = 200, Content = new Border { Height = 100 } };
-        var top = Cue(scroller, ScrollEdge.Top);
-        var bottom = Cue(scroller, ScrollEdge.Bottom);
+        var top = Cue(scroller, Edge.Top);
+        var bottom = Cue(scroller, Edge.Bottom);
         Show(new Panel { Children = { scroller, top, bottom } });
 
         Assert.Equal(0, top.Opacity);
@@ -122,7 +125,7 @@ public sealed class ScrollEdgeCueTests : BridgeTestBase
                 ? new ScrollViewer { Height = 50, Content = new Border { Height = 400 } }
                 : new Border { Height = 50 }),
         };
-        var cue = Cue(list, ScrollEdge.Top);
+        var cue = Cue(list, Edge.Top);
         Show(new StackPanel { Children = { cue, list } });
         var scrollers = list.GetVisualDescendants().OfType<ScrollViewer>().ToList();
         var own = scrollers.Single(scroller => scroller.TemplatedParent == list);
@@ -159,7 +162,7 @@ public sealed class ScrollEdgeCueTests : BridgeTestBase
     [AvaloniaFact]
     public void DetachingClearsTheOpacityAndReleasesTheContainer()
     {
-        var (scroller, cue) = Show(ScrollEdge.Bottom);
+        var (scroller, cue) = Show(Edge.Bottom);
         Assert.Equal(1, cue.Opacity);
         scroller.Offset = new Vector(0, End);
         Assert.Equal(0, cue.Opacity);
@@ -173,9 +176,9 @@ public sealed class ScrollEdgeCueTests : BridgeTestBase
     [AvaloniaFact]
     public void ChangingTheEdgeAppliesAtOnce()
     {
-        var (_, cue) = Show(ScrollEdge.Top);
+        var (_, cue) = Show(Edge.Top);
 
-        Scroll.SetCueEdge(cue, ScrollEdge.Bottom);
+        Scroll.SetCueEdge(cue, Edge.Bottom);
 
         Assert.Equal(1, cue.Opacity);
     }
@@ -184,7 +187,7 @@ public sealed class ScrollEdgeCueTests : BridgeTestBase
     public void UnderReducedMotionTheCueStillFollows()
     {
         Presto.Defaults.ReducedMotion = true;
-        var (scroller, cue) = Show(ScrollEdge.Bottom);
+        var (scroller, cue) = Show(Edge.Bottom);
 
         AssertOpacities(scroller, cue, Orientation.Vertical, (End - 12, .5), (End, 0));
     }

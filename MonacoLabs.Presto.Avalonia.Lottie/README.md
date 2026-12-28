@@ -16,6 +16,13 @@ dotnet add package MonacoLabs.Presto.Avalonia.Lottie
 Requires **Avalonia 12.2.2** or later and targets **net10.0**; the bridge and core packages come with it. An app that
 references an older Avalonia fails restore with NU1605 (package downgrade) until it updates Avalonia.
 
+A `net11.0-browser` app also has to reference `SkiaSharp.Skottie` 4.151.2 itself. Avalonia uses SkiaSharp 4 there and
+SkiaSharp 3 everywhere else, and this package brings the Skottie for SkiaSharp 3:
+
+```xml
+<PackageReference Include="SkiaSharp.Skottie" Version="4.151.2" />
+```
+
 ## Quick start
 
 ```xml
@@ -41,7 +48,7 @@ timeline.Add(toggle, Recipes.PlayLottie("on", loop: false), 0);
 ```
 
 `LottieComposition` is immutable and can be shared between views; input Skottie cannot play throws
-`FormatException`.
+`FormatException`. `LottieComposition.LoadAsync` loads one off the UI thread.
 
 ## Trimming and NativeAOT
 

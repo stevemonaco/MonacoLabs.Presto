@@ -12,6 +12,7 @@ using Avalonia.Rendering;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.DevTools;
 using MonacoLabs.Presto.Diagnostics;
 
@@ -78,6 +79,42 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
         finally
         {
             PrestoDevTools.Detach(_window);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Flyout")]
+    [InlineData("ContextMenu")]
+    [InlineData("ComboBox")]
+    [InlineData("NestedFlyout")]
+    public void TheGestureInsideAPopupTogglesTheOwningWindow(string kind)
+    {
+        var attached = new List<TopLevel> { _window };
+        TestAppBuilder.Options.OverlayPopups = false;
+        try
+        {
+            var inside = OpenPopup(kind);
+            Dispatcher.UIThread.RunJobs();
+            var popup = Assert.IsType<PopupRoot>(TopLevel.GetTopLevel(inside));
+            Assert.Equal(kind == "NestedFlyout", popup.ParentTopLevel is PopupRoot);
+            for (TopLevel top = popup; top is PopupRoot { ParentTopLevel: var parent }; top = parent)
+                attached.Add(top);
+            foreach (var top in attached)
+                PrestoDevTools.Attach(top);
+            Assert.True(inside.Focus());
+
+            popup.KeyPress(Key.F12, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.F12, null);
+            Assert.Single(OverlayLayer.GetOverlayLayer(_window)!.Children.OfType<DevToolsOverlay>());
+
+            Assert.True(inside.Focus());
+            popup.KeyPress(Key.F12, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.F12, null);
+            Assert.Empty(OverlayLayer.GetOverlayLayer(_window)!.Children.OfType<DevToolsOverlay>());
+        }
+        finally
+        {
+            foreach (var top in attached)
+                PrestoDevTools.Detach(top);
+            TestAppBuilder.Options.OverlayPopups = true;
         }
     }
 
@@ -522,13 +559,42 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
 
             var bar = panel.Transport;
             Assert.Contains(bar.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "tw");
-            foreach (var child in bar.GetVisualDescendants().OfType<Control>().Where(child => child.IsEffectivelyVisible))
-            {
-                var bounds = new Rect(child.TranslatePoint(default, layer)!.Value, child.Bounds.Size);
-                Assert.True(new Rect(layer.Bounds.Size).Contains(bounds), $"{child} at {bounds} is outside {layer.Bounds}");
-            }
+            AssertInside(bar, layer);
             Assert.True(bar.Roots.TranslatePoint(default, bar)!.Value.Y > bar.Freeze.TranslatePoint(default, bar)!.Value.Y);
             Assert.True(panel.Inspector.Width <= layer.Bounds.Width / 2);
+        }
+        finally
+        {
+            PrestoDevTools.Close(window);
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ANarrowOverlayKeepsTheRenderThreadLineInsideTheLayer()
+    {
+        var content = new StackPanel();
+        for (var i = 0; i < 12; i++)
+            content.Children.Add(new ShaderCanvas { Height = 10 });
+        var window = new Window { Width = 360, Height = 700, Content = content };
+        window.Show();
+        try
+        {
+            PrestoDevTools.Open(window);
+            NextFrame();
+            var layer = OverlayLayer.GetOverlayLayer(window)!;
+            var line = PrestoDevTools.PanelOf(window)!.List.RenderThread;
+            Assert.True(line.IsVisible);
+            Assert.True(line.Line.TextLayout.TextLines.Count > 1);
+            AssertInside(line.Toggle, layer);
+            var closed = line.Bounds.Height;
+
+            line.Toggle.IsChecked = true;
+            window.UpdateLayout();
+            AssertInside(line.Toggle, layer);
+            Assert.True(((ScrollViewer)line.Entries.Parent!).Viewport.Height < line.Entries.Bounds.Height);
+            Assert.True(line.TranslatePoint(new Point(line.Bounds.Width, line.Bounds.Height), layer)!.Value.Y <= layer.Bounds.Height);
+            Assert.InRange(line.Bounds.Height, closed + 1, closed + 80);
         }
         finally
         {
@@ -554,6 +620,36 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
         Assert.False(hidden.IsVisible);
     }
 
+    private Control OpenPopup(string kind)
+    {
+        var owner = new Button();
+        _window.Content = owner;
+        _window.UpdateLayout();
+        switch (kind)
+        {
+            case "ContextMenu":
+                var item = new MenuItem { Header = "Item" };
+                owner.ContextMenu = new ContextMenu { Items = { item } };
+                owner.ContextMenu.Open();
+                return item;
+            case "ComboBox":
+                var choice = new ComboBoxItem { Content = "Choice" };
+                var combo = new ComboBox { Items = { choice } };
+                _window.Content = combo;
+                _window.UpdateLayout();
+                combo.IsDropDownOpen = true;
+                return choice;
+            case "NestedFlyout":
+                var outer = new Button();
+                new Flyout { Content = outer }.ShowAt(owner);
+                owner = outer;
+                break;
+        }
+        var inside = new Button();
+        new Flyout { Content = inside }.ShowAt(owner);
+        return inside;
+    }
+
     private TransportBar Open()
     {
         PrestoDevTools.Open(_window);
@@ -564,6 +660,15 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
     private DevToolsOverlay Overlay => OverlayLayer.GetOverlayLayer(_window)!.Children.OfType<DevToolsOverlay>().Single();
 
     private DevToolsPanel Panel => PrestoDevTools.PanelOf(_window)!;
+
+    private static void AssertInside(Control control, Control layer)
+    {
+        foreach (var child in control.GetVisualDescendants().OfType<Control>().Where(child => child.IsEffectivelyVisible))
+        {
+            var bounds = new Rect(child.TranslatePoint(default, layer)!.Value, child.Bounds.Size);
+            Assert.True(new Rect(layer.Bounds.Size).Contains(bounds), $"{child} at {bounds} is outside {layer.Bounds}");
+        }
+    }
 
     private static void NextFrame()
     {

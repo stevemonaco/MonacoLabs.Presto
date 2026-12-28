@@ -47,8 +47,11 @@ public sealed record PrestoDefaults
     /// <inheritdoc cref="AnimationParams.ImmediateRender"/>
     public bool ImmediateRender { get; set; } = true;
 
+    /// <inheritdoc cref="AnimationParams.PreserveVelocity"/>
+    public bool PreserveVelocity { get; set; }
+
     /// <summary>Applied to every tween value after easing, before it is written to the target (upstream <c>modifier</c>).</summary>
-    public Func<double, double> Modifier { get; set; } = static v => v;
+    public Func<double, double> Modifier { get; set; } = Tween.Identity;
 
     /// <inheritdoc cref="Timer.OnBegin"/>
     public Action<Timer>? OnBegin { get; set; }

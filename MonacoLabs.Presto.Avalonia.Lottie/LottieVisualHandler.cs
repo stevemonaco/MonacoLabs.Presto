@@ -124,11 +124,12 @@ internal sealed class LottieVisualHandler(LottiePlayerHandle player, double fram
     private void Hide(bool hidden)
     {
         _hidden = hidden;
-        if (_engine is not { } engine)
+        // Showing wakes the engine, which has nothing left to run once the playback has completed.
+        if (_playback is not { Completed: false } playback)
             return;
-        engine.Hidden = hidden;
+        _engine!.Hidden = hidden;
         if (!hidden)
-            _playback!.Resume();
+            playback.Resume();
     }
 
     private void Complete()

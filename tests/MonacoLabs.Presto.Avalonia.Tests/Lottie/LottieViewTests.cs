@@ -75,6 +75,20 @@ public sealed class LottieViewTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void PlayingRaisesNoAutomationEvent()
+    {
+        var view = Shown();
+
+        AutomationTree.AssertSilent(view, () =>
+        {
+            view.Play();
+            Run(70);
+        });
+
+        Assert.Equal(10, view.Frame);
+    }
+
+    [AvaloniaFact]
     public void AsAnImageTheCompositionReportsItsSizeAndDrawsNothing()
     {
         var composition = Bar();
@@ -125,16 +139,28 @@ public sealed class LottieViewTests : CompositorTestBase
     [AvaloniaFact]
     public void FrameAndProgressClampToTheComposition()
     {
-        var view = new LottieView { Composition = Bar() };
+        var view = new LottieView { Composition = Bar(inPoint: 5) };
 
         view.Frame = -3;
-        Assert.Equal((0d, 0d), (view.Frame, view.Progress));
+        Assert.Equal((5d, 0d), (view.Frame, view.Progress));
 
-        view.Frame = 15;
-        Assert.Equal((10d, 1d), (view.Frame, view.Progress));
+        view.Frame = 20;
+        Assert.Equal((15d, 1d), (view.Frame, view.Progress));
 
         view.Progress = -1;
-        Assert.Equal((0d, 0d), (view.Frame, view.Progress));
+        Assert.Equal((5d, 0d), (view.Frame, view.Progress));
+
+        view.Frame = 10;
+        view.Frame = double.NaN;
+        Assert.Equal((5d, 0d), (view.Frame, view.Progress));
+
+        view.Progress = 0.5;
+        Assert.Equal((10d, 0.5), (view.Frame, view.Progress));
+        view.Progress = double.NaN;
+        Assert.Equal((5d, 0d), (view.Frame, view.Progress));
+
+        view.Frame = 10;
+        Assert.Equal((10d, 0.5), (view.Frame, view.Progress));
     }
 
     [AvaloniaFact]

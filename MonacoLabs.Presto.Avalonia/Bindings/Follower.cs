@@ -181,17 +181,18 @@ internal sealed class Follower : INotifyPropertyChanged, IDisposable
     {
         channels = null;
         var type = ChannelType(to);
-        // An unset Width reads as NaN, which would ease as auto width until it lands.
-        if (type == null || type != ChannelType(from) || (from is double d && !double.IsFinite(d)))
+        if (type == null || type != ChannelType(from))
             return false;
+        // An unset Width reads as NaN, and a spring towards NaN never settles.
         if (to is double or float or int)
-            return true;
+            return double.IsFinite(System.Convert.ToDouble(from, CultureInfo.InvariantCulture)) && double.IsFinite(System.Convert.ToDouble(to, CultureInfo.InvariantCulture));
 
         var (start, end) = (new DecomposedValue(), new DecomposedValue());
         var codec = Presto.Codecs[type];
         if (!codec.TryDecode(from!, start) || !codec.TryDecode(to!, end)
             || start.Kind != end.Kind || start.Numbers is not { Length: > 0 } || end.Numbers?.Length != start.Numbers.Length
-            || !start.Strings.AsSpan().SequenceEqual(end.Strings))
+            || !start.Strings.AsSpan().SequenceEqual(end.Strings)
+            || !Array.TrueForAll(start.Numbers, double.IsFinite) || !Array.TrueForAll(end.Numbers, double.IsFinite))
         {
             return false;
         }

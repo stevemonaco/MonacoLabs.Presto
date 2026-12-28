@@ -22,7 +22,7 @@ internal sealed class ProjectileFlight
             throw new ArgumentException("A Trail is given its own Along and cannot be Attached.", nameof(projectile));
 
         var path = projectile.Path ?? Lob(projectile);
-        var along = new EmitterPath(path, projectile.Duration, projectile.Ease, AlignAngle: true);
+        var along = new EmitterPath { Path = path, Duration = projectile.Duration, Ease = projectile.Ease, AlignAngle = true };
         var head = projectile.Head;
         _head = new ParticleSystem(new EmitterParams
         {

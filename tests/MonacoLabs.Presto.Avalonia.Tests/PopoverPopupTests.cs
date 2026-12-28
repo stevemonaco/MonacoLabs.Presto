@@ -161,6 +161,32 @@ public sealed class PopoverPopupTests : CompositorTestBase
     }
 
     [AvaloniaTheory]
+    [InlineData(FlowDirection.LeftToRight, FlowDirection.RightToLeft)]
+    [InlineData(FlowDirection.RightToLeft, FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft, FlowDirection.RightToLeft)]
+    public void ALightDismissedPopupsGhostStandsOnItAndMovesItsWayUnderEitherFlowDirection(FlowDirection direction, FlowDirection popupDirection)
+    {
+        var stage = Stage(comboBox: false, close: Presto.Build().X(40).Duration(100).Ease("linear"));
+        (stage.Window.FlowDirection, ((Panel)stage.Window.Content!).FlowDirection) = (direction, popupDirection);
+        stage.Popup().Child = new Border { Width = 40, Height = 20, Background = Brushes.Lime, BorderBrush = Brushes.Red, BorderThickness = new Thickness(10, 0, 0, 0) };
+        Tick();
+        stage.Open();
+        Tick();
+        var (fill, edge) = (Extent(stage.Window, Colors.Lime)!.Value, Extent(stage.Window, Colors.Red)!.Value);
+
+        Press(stage.Window, new Point(100, 180));
+        Tick();
+        Assert.False(stage.Popup().IsOpen);
+        Assert.Single(Overlay(stage.Window).Children);
+        Assert.Equal((fill, edge), (Extent(stage.Window, Colors.Lime), Extent(stage.Window, Colors.Red)));
+
+        Frames.Advance(50, 10);
+        Tick();
+        var moved = Extent(stage.Window, Colors.Red)!.Value.X - edge.X;
+        Assert.InRange(popupDirection == FlowDirection.RightToLeft ? -moved : moved, 10, 30);
+    }
+
+    [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void ReopenedMidClosePlaysBackFromWhereItStands(bool comboBox)
@@ -246,6 +272,57 @@ public sealed class PopoverPopupTests : CompositorTestBase
         Assert.Null(Extent(window, Colors.Lime));
         Assert.Equal(1, Convert.ToDouble(PrestoAvalonia.Get(tip, "Scale")));
         Assert.Single(tip.Transitions!);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(FlowDirection.LeftToRight, FlowDirection.RightToLeft)]
+    [InlineData(FlowDirection.RightToLeft, FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft, FlowDirection.RightToLeft)]
+    public void AToolTipsGhostStandsOnItAndMovesItsWayUnderEitherFlowDirection(FlowDirection direction, FlowDirection anchorDirection)
+    {
+        var (window, anchor) = PopupStage();
+        (window.FlowDirection, ((Panel)window.Content!).FlowDirection) = (direction, anchorDirection);
+        window.Styles.Add(new Style(x => x.OfType<ToolTip>()) { Setters = { new Setter(Popover.CloseProperty, Presto.Build().X(40).Duration(100).Ease("linear")) } });
+        Tick();
+        ToolTip.SetTip(anchor, new Border { Width = 40, Height = 20, Background = Brushes.Lime, BorderBrush = Brushes.Red, BorderThickness = new Thickness(10, 0, 0, 0) });
+        ToolTip.SetShowDelay(anchor, 0);
+        window.MouseMove(Center(anchor, window));
+        Tick();
+        Tick();
+        var (fill, edge) = (Extent(window, Colors.Lime)!.Value, Extent(window, Colors.Red)!.Value);
+
+        CloseTip(window, anchor, "local");
+        Tick();
+        Assert.Equal((fill, edge), (Extent(window, Colors.Lime), Extent(window, Colors.Red)));
+
+        Frames.Advance(50, 10);
+        Tick();
+        var moved = Extent(window, Colors.Red)!.Value.X - edge.X;
+        Assert.InRange(anchorDirection == FlowDirection.RightToLeft ? -moved : moved, 10, 30);
+    }
+
+    [AvaloniaFact]
+    public void AToolTipsGhostKeepsTheAlignmentOfItsTextInARightToLeftWindow()
+    {
+        var (window, anchor) = PopupStage();
+        window.FlowDirection = FlowDirection.RightToLeft;
+        window.Styles.Add(new Style(x => x.OfType<ToolTip>()) { Setters = { new Setter(Popover.CloseProperty, Presto.Build().Opacity(from: 1, to: 1).Duration(2000)) } });
+        Tick();
+        ToolTip.SetTip(anchor, new Border { Width = 80, Height = 20, Background = Brushes.Lime, Child = new TextBlock { Text = "ab", Foreground = Brushes.Red } });
+        ToolTip.SetShowDelay(anchor, 0);
+        window.MouseMove(Center(anchor, window));
+        Tick();
+        Tick();
+        var drawn = Ink();
+
+        CloseTip(window, anchor, "local");
+        Tick();
+
+        Assert.Single(Ghosts(window));
+        Assert.Equal(drawn.X, Ink().X, 1d);
+        Assert.Equal(drawn.Width, Ink().Width, 2d);
+
+        Rect Ink() => Extent(window, pixel => pixel is { R: > 160, G: < 160, B: < 80 })!.Value;
     }
 
     [AvaloniaTheory]

@@ -9,6 +9,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto;
 using MonacoLabs.Presto.Controls;
+using MonacoLabs.Presto.Shaders;
 using PrestoGallery.Showcase;
 using PrestoGallery.Showcase.Pages;
 
@@ -272,7 +273,7 @@ public sealed class GlassPageTests
         {
             Press(page, window, "Programs", name);
             var effect = pane.ShaderEffect!;
-            Assert.True(effect.Program.IsCompiled);
+            Assert.True(ShaderSupport.CanDraw(effect.Program));
             knob.Value = value;
             Assert.Equal(value, effect[uniform], 1e-6);
             if (!moves)

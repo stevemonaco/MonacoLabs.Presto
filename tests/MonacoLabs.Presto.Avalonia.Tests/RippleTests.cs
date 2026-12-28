@@ -45,6 +45,46 @@ public sealed class RippleTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void LosingFocusCancelsAKeyPress()
+    {
+        var host = ShowHost(new Size(60, 40));
+        host.Focusable = true;
+        var other = new Border { Focusable = true, Height = 10 };
+        ((Panel)host.Parent!).Children.Add(other);
+        var window = WindowOf(host);
+        host.Focus();
+        window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+        TickFor(32);
+        Assert.Equal(1, Ripple.HandlerOf(host)!.Live);
+
+        other.Focus();
+        TickFor(300);
+        Assert.Equal(0, Ripple.HandlerOf(host)!.Live);
+
+        host.Focus();
+        window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+        TickFor(32);
+        Assert.Equal(1, Ripple.HandlerOf(host)!.Live);
+    }
+
+    [AvaloniaFact]
+    public void LosingFocusLeavesAPointerPressThatTookOverFromAKey()
+    {
+        var host = ShowHost(new Size(60, 40));
+        host.Focusable = true;
+        var window = WindowOf(host);
+        host.Focus();
+        window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+        window.MouseDown(new Point(10, 10), MouseButton.Left);
+
+        window.FocusManager!.Focus(null);
+        TickFor(640);
+
+        Assert.False(host.IsFocused);
+        Assert.Equal(new Rect(0, 0, 60, 40), Box(host));
+    }
+
+    [AvaloniaFact]
     public void AGrownRippleCoversTheHostButNotItsRoundedCorners()
     {
         var host = ShowHost(new Size(60, 40), new CornerRadius(16));

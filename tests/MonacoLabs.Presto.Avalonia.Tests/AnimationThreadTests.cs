@@ -13,6 +13,7 @@ public sealed class AnimationThreadTests : CompositorTestBase
     {
         "fits" => Presto.Build().X(20).Opacity(0.5).Duration(100).Ease("linear"),
         "x" => Presto.Build().X(20).Duration(100).Ease("linear"),
+        "keeps speed" => Presto.Build().X(20).Ease(new Spring()).PreserveVelocity(),
         "property" => Presto.Build().X(20).Property("Width", 60).Duration(100).Ease("linear"),
         "setting" => Presto.Build().X(20).Opacity(0.5).Duration(100).Ease("linear").OnUpdate(_ => { }),
         "keyframes" => Presto.Build().Keyframes(k => k.Frame(f => f.X(10))).Duration(100),
@@ -151,6 +152,24 @@ public sealed class AnimationThreadTests : CompositorTestBase
     [AvaloniaTheory]
     [InlineData(AnimationThread.UIThread)]
     [InlineData(AnimationThread.Compositor)]
+    public void ThenRunsItsCallback(AnimationThread thread)
+    {
+        var animation = ShowBar().Animate(Builder("x"), thread);
+        List<ThreadedAnimation> calls = [];
+        animation.Then(calls.Add);
+        Run(2);
+        Assert.Empty(calls);
+
+        Run(10);
+        Assert.Equal([animation], calls);
+
+        animation.Then(calls.Add);
+        Assert.Equal([animation, animation], calls);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.Compositor)]
     public async Task ThenOrCancelResolvesWithTheHandleOnEitherThread(AnimationThread thread)
     {
         var bar = ShowBar();
@@ -185,35 +204,214 @@ public sealed class AnimationThreadTests : CompositorTestBase
     {
         var bar = ShowBar();
         var animation = bar.Animate(Presto.Build().X(20).Duration(1000).Ease("linear"), thread);
-        double Time() => animation.Compositor?.CurrentTime ?? animation.UIThread!.CurrentTime;
         Frames.Advance(100);
 
         Assert.Same(animation, animation.Pause());
-        var paused = Time();
+        var paused = animation.CurrentTime;
         Frames.Advance(100);
-        Assert.Equal(paused, Time());
+        Assert.Equal(paused, animation.CurrentTime);
 
         Assert.Same(animation, animation.Resume());
         Frames.Advance(100);
-        Assert.True(Time() > paused);
+        Assert.True(animation.CurrentTime > paused);
 
         animation.Pause();
         Assert.Same(animation, animation.Play());
-        var playing = Time();
+        var playing = animation.CurrentTime;
         Frames.Advance(100);
-        Assert.True(Time() > playing);
+        Assert.True(animation.CurrentTime > playing);
 
         Assert.Same(animation, animation.Cancel());
-        var canceled = Time();
+        var canceled = animation.CurrentTime;
         Frames.Advance(100);
-        Assert.Equal(canceled, Time());
+        Assert.Equal(canceled, animation.CurrentTime);
 
         Assert.Same(animation, animation.Revert());
-        Assert.Equal(0, thread == AnimationThread.Compositor ? Time() : X(bar));
+        Assert.Equal(0, thread == AnimationThread.Compositor ? animation.CurrentTime : X(bar));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.Compositor)]
+    public void TheHandleSeeksRestartsReversesAndCompletesTheLiveAnimation(AnimationThread thread)
+    {
+        var bar = ShowBar();
+        var completions = 0;
+        var animation = bar.Animate(Presto.Build().X(20).Duration(1000).Ease("linear").OnComplete(_ => completions++), thread).Pause();
+
+        Assert.Same(animation, animation.Seek(1000, muteCallbacks: true));
+        Assert.Equal(20, XOf(bar));
+        Assert.Equal(0, completions);
+
+        Assert.Same(animation, animation.Seek(400));
+        Assert.Equal(8, XOf(bar));
+
+        Assert.Same(animation, animation.Reverse());
+        Frames.Advance(100);
+        Assert.InRange(XOf(bar), 1, 7);
+
+        animation.Pause();
+        var turned = XOf(bar);
+        Assert.Same(animation, animation.Alternate());
+        Assert.Equal(turned, XOf(bar), 3);
+        animation.Resume();
+        Frames.Advance(100);
+        Assert.True(XOf(bar) > turned);
+
+        Assert.Same(animation, animation.Restart());
+        Assert.Equal(0, XOf(bar));
+        Frames.Advance(100);
+        Assert.InRange(XOf(bar), 1, 3);
+
+        Assert.Same(animation, animation.Complete());
+        Assert.Equal(20, XOf(bar));
+        Assert.Equal(1, completions);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread, false)]
+    [InlineData(AnimationThread.UIThread, true)]
+    [InlineData(AnimationThread.Compositor, false)]
+    [InlineData(AnimationThread.Compositor, true)]
+    public void RestartAfterATurnPlaysFromTheBeginningThroughTheDelay(AnimationThread thread, bool completes)
+    {
+        var bar = ShowBar();
+        var (begins, completions) = (0, 0);
+        var animation = bar.Animate(Presto.Build().X(20).Duration(1000).Delay(200).Ease("linear").OnBegin(_ => begins++).OnComplete(_ => completions++), thread);
+        Frames.Advance(700);
+        animation.Reverse();
+        Frames.Advance(completes ? 900 : 100);
+        Assert.Equal(completes, animation.Completed);
+        (begins, completions) = (0, 0);
+
+        animation.Restart();
+
+        Assert.Equal((0, 0), (begins, completions));
+        Frames.Advance(150);
+        Assert.Equal(0, XOf(bar));
+        Assert.Equal(0, begins);
+        Frames.Advance(550);
+        Assert.InRange(XOf(bar), 9, 11);
+        Assert.Equal((1, 0), (begins, completions));
+        Frames.Advance(600);
+        Assert.Equal(20, XOf(bar));
+        Assert.Equal((1, 1), (begins, completions));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.Compositor)]
+    public void RestartKeepsTheDirectionAnAnimationWasMadeWith(AnimationThread thread)
+    {
+        var bar = ShowBar();
+        var animation = bar.Animate(Presto.Build().X(20).Duration(1000).Ease("linear").Reversed(), thread);
+        Frames.Advance(500);
+
+        animation.Restart();
+
+        Assert.Equal(20, XOf(bar));
+        Frames.Advance(250);
+        Assert.InRange(XOf(bar), 14, 16);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.Compositor)]
+    public void RestartReplaysTheStagger(AnimationThread thread)
+    {
+        var bars = new[] { ShowBar(), ShowBar() };
+        var animation = PrestoAvalonia.Animate(bars, Presto.Build().X(20).Duration(200).Delay(Presto.Stagger(400)).Ease("linear"), thread);
+        Frames.Advance(700);
+        Assert.True(animation.Completed);
+
+        animation.Restart();
+        Frames.Advance(300);
+
+        Assert.Equal([20d, 0], bars.Select(XOf));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.Compositor)]
+    public void AMoveToTheEndIsUndoneByASeekInTheSameTurn(AnimationThread thread)
+    {
+        var bar = ShowBar();
+        var animation = bar.Animate(Presto.Build().X(20).Duration(1000).Ease("linear"), thread);
+        Frames.Advance(100);
+
+        animation.Complete().Seek(400);
+        Frames.Advance(100);
+        Assert.Equal(400, animation.CurrentTime);
+        Assert.Equal(8, XOf(bar));
+
+        animation.Resume();
+        Frames.Advance(50);
+        animation.Complete().Seek(400).Resume();
+        Frames.Advance(100);
+        Assert.False(animation.Completed);
+        Assert.InRange(XOf(bar), 9, 11);
+    }
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.Compositor)]
+    public void TheHandleReadsTheLiveAnimationsProgressAndSpeed(AnimationThread thread)
+    {
+        var bar = ShowBar();
+        var animation = bar.Animate(Presto.Build().X(20).Duration(1000).Ease("linear").Delay(50), thread);
+        Assert.False(animation.Began);
+        Frames.Advance(150);
+        animation.Pause();
+
+        Assert.True(animation.Began);
+        Assert.False(animation.Completed);
+        Assert.InRange(animation.CurrentTime, 50, 150);
+        Assert.Equal(animation.CurrentTime / 1000, animation.Progress, 6);
+        Assert.Equal(1, animation.Speed);
+
+        animation.Progress = 0.5;
+        animation.Speed = 2;
+
+        Assert.Equal(10, XOf(bar));
+        Assert.Equal(500, animation.CurrentTime);
+        Assert.Equal(0.5, animation.Compositor?.Progress ?? animation.UIThread!.Progress);
+        Assert.Equal(2, animation.Compositor?.Speed ?? animation.UIThread!.Speed);
+        Assert.Equal(2, animation.Speed);
+
+        animation.Progress = 1;
+
+        Assert.True(animation.Completed);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.Compositor)]
+    public void RevertingAScopeRevertsTheLiveAnimationOnce(AnimationThread thread)
+    {
+        var bar = ShowBar();
+        var scope = Presto.CreateScope();
+        var animation = scope.Execute(_ => bar.Animate(Builder("x"), thread));
+        Frames.Advance(50);
+        Assert.NotEqual(0, XOf(bar));
+
+        var direct = Presto.CreateScope();
+        direct.Execute(_ => thread == AnimationThread.Compositor ? (IRevertible)ShowBar().AnimateOnCompositor(Builder("x")) : ShowBar().Animate(Builder("x")));
+        Assert.Equal(direct.RevertibleCount, scope.RevertibleCount);
+
+        scope.Revert();
+
+        Assert.Equal(0, XOf(bar));
+        Assert.True(animation.ThenOrCancel().IsCanceled);
+
+        IRevertible revertible = bar.Animate(Builder("x"), thread);
+        Frames.Advance(50);
+        Assert.NotEqual(0, XOf(bar));
+        revertible.Revert();
+        Assert.Equal(0, XOf(bar));
     }
 
     [AvaloniaTheory]
     [InlineData("fits", null)]
+    [InlineData("keeps speed", null)]
     [InlineData("property", "Width")]
     [InlineData("setting", "OnUpdate")]
     [InlineData("keyframes", "Keyframes")]

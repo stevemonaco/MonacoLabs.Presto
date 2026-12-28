@@ -1,5 +1,3 @@
-using MonacoLabs.Presto.Values;
-
 namespace MonacoLabs.Presto;
 
 /// <summary>A color over a particle's life through stops, mixed channel by channel with straight alpha.</summary>

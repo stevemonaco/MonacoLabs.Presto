@@ -60,7 +60,7 @@ public sealed class ColorConversionTests
         var lch = color.ToOklch();
 
         AssertChannels(color, PrestoColor.FromOklab(lab.L, lab.A, lab.B, lab.Alpha), 1e-9);
-        AssertChannels(color, PrestoColor.FromOklch(lch.L, lch.C, lch.H, lch.A), 1e-9);
+        AssertChannels(color, PrestoColor.FromOklch(lch.L, lch.C, lch.H, lch.Alpha), 1e-9);
     }
 
     // culori bisects to within 1e-4 of chroma like we do, so the same steps reach the same clipped color.
@@ -205,7 +205,7 @@ public sealed class ColorConversionTests
     public void OklabAndOklchColorsDefaultToOpaque()
     {
         Assert.Equal(1, new OklabColor(.5, .1, -.1).Alpha);
-        Assert.Equal(1, new OklchColor(.5, .1, 120).A);
+        Assert.Equal(1, new OklchColor(.5, .1, 120).Alpha);
     }
 
     [Fact]

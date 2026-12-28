@@ -31,13 +31,13 @@ internal interface IHideExit
 internal sealed class HideBatch(Control? host, MotionOrder order, AnimationThread thread, IHideExit? own, Action ended) : IRevertible, IReleasable
 {
     // Hosts hidden this turn, whose batch waits for the hosts around them that the same change hides.
-    private static readonly List<Presence.Tracker> s_pending = [];
+    private static readonly List<PresenceTracker> s_pending = [];
 
     // Read as the hide begins, since a view model can clear the flags before the batch starts.
     private readonly Control? _host = ReadOrigins(host);
     private readonly Scope? _scope = Engine.Current.CurrentScope;
-    private readonly List<Presence.Tracker> _joined = [];
-    private readonly List<Presence.Tracker> _unseen = [];
+    private readonly List<PresenceTracker> _joined = [];
+    private readonly List<PresenceTracker> _unseen = [];
     private readonly List<Step> _content = [];
     private Step? _own;
     private bool _advancing;
@@ -55,9 +55,9 @@ internal sealed class HideBatch(Control? host, MotionOrder order, AnimationThrea
     /// <summary>Whether anything <paramref name="host"/> shows has an exit to play.</summary>
     public static bool HasExits(Control host) => Shown(host).Any(tracker => tracker.IsDrawn && tracker.Exit is not null);
 
-    public static void Enqueue(Presence.Tracker host) => s_pending.Add(host);
+    public static void Enqueue(PresenceTracker host) => s_pending.Add(host);
 
-    public static bool Drop(Presence.Tracker host) => s_pending.Remove(host);
+    public static bool Drop(PresenceTracker host) => s_pending.Remove(host);
 
     public static void StartPending()
     {
@@ -80,7 +80,7 @@ internal sealed class HideBatch(Control? host, MotionOrder order, AnimationThrea
 
     public void Start()
     {
-        var leaving = new List<(Presence.Tracker Tracker, AnimationBuilder Exit)>();
+        var leaving = new List<(PresenceTracker Tracker, AnimationBuilder Exit)>();
         foreach (var tracker in _host is null ? [] : Shown(_host).ToList())
         {
             tracker.Join(this);
@@ -126,7 +126,7 @@ internal sealed class HideBatch(Control? host, MotionOrder order, AnimationThrea
     }
 
     /// <summary>Takes out <paramref name="tracker"/>, whose element left the tree or lost its builders.</summary>
-    public void Leave(Presence.Tracker tracker)
+    public void Leave(PresenceTracker tracker)
     {
         _joined.Remove(tracker);
         _unseen.Remove(tracker);
@@ -226,14 +226,14 @@ internal sealed class HideBatch(Control? host, MotionOrder order, AnimationThrea
         return host;
     }
 
-    private static IEnumerable<Presence.Tracker> Shown(Visual parent)
+    private static IEnumerable<PresenceTracker> Shown(Visual parent)
     {
         foreach (var child in parent.GetVisualChildren())
         {
             var tracker = Presence.TrackerOf(child);
             // A host hidden in the same pass is still held, and leaves with this batch.
             var pending = tracker is not null && s_pending.Contains(tracker);
-            if (!child.IsVisible || (!pending && !Presence.BaseVisible(child)))
+            if (!child.IsVisible || (!pending && !PresenceTracker.BaseVisible(child)))
                 continue;
             if (pending || tracker is { IsLeaving: false })
                 yield return tracker!;

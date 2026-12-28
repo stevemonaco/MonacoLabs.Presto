@@ -3,13 +3,12 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>MonacoLabs.Presto</RootNamespace>
-    <PackageTags>animation;controls;sheet;modal;toast;carousel;shader;glass;avalonia</PackageTags>
-    <Description>Animated controls for Avalonia, built on MonacoLabs.Presto: sheets, modals, toasts, pagers, glass, shader canvases, connectors, marquees and more.</Description>
+    <PackageTags>animation;controls;sheet;modal;toast;carousel;swipe;accordion;skeleton;shader;glass;avalonia</PackageTags>
+    <Description>Animated controls and ready-made behaviors for Avalonia, built on MonacoLabs.Presto: sheets, modals, toasts, pagers, swipe actions, accordions, selection indicators, skeletons, glass, shader canvases and more.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsTrimmable>true</IsTrimmable>
     <IsAotCompatible>true</IsAotCompatible>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <NoWarn>$(NoWarn);RS0026;RS0027</NoWarn>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- First ships in 0.8.0-preview.1, so there is no earlier package to compare with. -->
     <PackageValidationBaselineVersion />

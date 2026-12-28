@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
@@ -94,6 +95,109 @@ public sealed class SheetPresentationTests : CompositorTestBase
         Assert.False(stage.Sheet.IsOpen);
         Assert.Same(Panel(stage.Sheet), stage.Content.Parent?.Parent);
         AssertSynced(stage.Sheet);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("light", false)]
+    [InlineData("escape", false)]
+    [InlineData("hide", false)]
+    [InlineData("isOpen", false)]
+    [InlineData("isOpen", true)]
+    [InlineData("detach", true)]
+    public void ClosedIsRaisedOnceTheFlyoutHasClosed(string path, bool withClose)
+    {
+        var (stage, presenter) = OpenStage(withClose);
+        var closed = 0;
+        stage.Sheet.Closed += (_, _) =>
+        {
+            closed++;
+            Assert.False(stage.Sheet.IsOpen);
+            Assert.Same(Panel(stage.Sheet), stage.Content.Parent?.Parent);
+        };
+
+        if (path is "isOpen" or "detach")
+            stage.Sheet.IsOpen = false;
+        else
+            Dismiss(stage.Window, presenter, path, stage.Flyout!.Hide);
+        Tick();
+        Assert.Equal(withClose ? 0 : 1, closed);
+        if (path == "detach")
+            ((Panel)stage.Window.Content!).Children.Remove(stage.Sheet);
+        else
+            Settle(() => !stage.Flyout!.IsOpen);
+        Tick();
+
+        Assert.Equal(1, closed);
+        Frames.Advance(3000, 20);
+        Tick();
+        Assert.Equal(1, closed);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("anchor")]
+    [InlineData("edge")]
+    [InlineData("anchored")]
+    [InlineData("reopen")]
+    public void AFlyoutThatClosesOrOpensUnderAnOpenSheetRaisesNoClosed(string how)
+    {
+        var (stage, _) = OpenStage(withClose: true);
+        if (how == "anchored")
+        {
+            stage.Sheet.Presentation = SheetPresentation.Edge;
+            RunUntil(() => !stage.Flyout!.IsOpen);
+            Tick();
+        }
+        var closed = 0;
+        stage.Sheet.Closed += (_, _) => closed++;
+
+        switch (how)
+        {
+            case "anchor":
+                var other = new Button { Width = 60, Height = 30 };
+                ((Panel)stage.Window.Content!).Children.Add(other);
+                Tick();
+                stage.Sheet.Anchor = other;
+                break;
+            case "edge":
+                stage.Sheet.Presentation = SheetPresentation.Edge;
+                break;
+            case "anchored":
+                stage.Sheet.Presentation = SheetPresentation.Anchored;
+                break;
+            default:
+                stage.Sheet.IsOpen = false;
+                stage.Sheet.IsOpen = true;
+                break;
+        }
+        Frames.Advance(3000, 20);
+        Tick();
+
+        Assert.Equal((true, 0), (stage.Sheet.IsOpen, closed));
+        Assert.Equal(how != "edge", stage.Flyout!.IsOpen);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("isOpen")]
+    [InlineData("hide")]
+    public void AClosedHandlerCanOpenAnAnchoredSheetAgain(string path)
+    {
+        var (stage, presenter) = OpenStage(withClose: false);
+        var closed = 0;
+        stage.Sheet.Closed += (_, _) =>
+        {
+            if (closed++ == 0)
+                stage.Sheet.IsOpen = true;
+        };
+
+        if (path == "isOpen")
+            stage.Sheet.IsOpen = false;
+        else
+            Dismiss(stage.Window, presenter, path, stage.Flyout!.Hide);
+        Tick();
+
+        Assert.Equal((1, true, true), (closed, stage.Sheet.IsOpen, stage.Flyout!.IsOpen));
+        Assert.Same(stage.Anchor, stage.Flyout.Target);
+        Assert.NotNull(stage.Content.FindAncestorOfType<FlyoutPresenter>());
     }
 
     [AvaloniaFact]
@@ -310,6 +414,20 @@ public sealed class SheetPresentationTests : CompositorTestBase
         Assert.False(detachedFlyout.IsAlive, "the detached Sheet's Flyout stayed rooted");
         GC.KeepAlive(window);
         GC.KeepAlive(anchor);
+    }
+
+    [AvaloniaFact]
+    public void AClosedAnchoredSheetAttachedAgainWithItsAnchorKeepsItsEdgeStripHidden()
+    {
+        var stage = Stage(new Flyout());
+        Assert.False(Strip(stage.Sheet).IsVisible);
+        var page = stage.Window.Content;
+
+        stage.Window.Content = null;
+        stage.Window.Content = page;
+        Tick();
+
+        Assert.False(Strip(stage.Sheet).IsVisible);
     }
 
     [AvaloniaFact]
@@ -687,6 +805,37 @@ public sealed class SheetPresentationTests : CompositorTestBase
         Assert.Same(Panel(stage.Sheet), stage.Content.Parent?.Parent);
     }
 
+    [AvaloniaFact]
+    public void AnAnchoredSheetLeavesTheAutomationTreeToItsFlyout()
+    {
+        var flyout = new Flyout();
+        Popover.SetClose(flyout, Recipes.FadeOut(duration: 200, ease: "linear"));
+        var inside = new Button();
+        var stage = Stage(flyout, inside);
+        AssertExposed(sheet: false, content: false);
+
+        stage.Sheet.IsOpen = true;
+        Tick();
+        AssertExposed(sheet: false, content: true);
+
+        stage.Sheet.Presentation = SheetPresentation.Edge;
+        Tick();
+        AssertExposed(sheet: false, content: true);
+        RunUntil(() => !flyout.IsOpen);
+        AssertExposed(sheet: true, content: true);
+        Assert.Equal(AutomationControlType.Window, AutomationTree.Peer(stage.Sheet).GetAutomationControlType());
+
+        stage.Sheet.Presentation = SheetPresentation.Anchored;
+        Tick();
+        AssertExposed(sheet: false, content: true);
+
+        stage.Sheet.IsOpen = false;
+        RunUntil(() => !flyout.IsOpen);
+        AssertExposed(sheet: false, content: false);
+
+        void AssertExposed(bool sheet, bool content) =>
+            Assert.Equal((sheet, content), (AutomationTree.Exposes(stage.Window, stage.Sheet), AutomationTree.Exposes(stage.Window, inside)));
+    }
     private sealed record Staged(Window Window, Button Anchor, Sheet Sheet, Flyout? Flyout, Control Content);
 
     private static void AssertSynced(Sheet sheet) => Assert.Equal(sheet.DetentIndex > 0, sheet.IsOpen);

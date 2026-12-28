@@ -41,6 +41,9 @@ internal sealed class TickableList : DockPanel
         var header = Header();
         SetDock(header, Dock.Top);
         Children.Add(header);
+        RenderThread = new RenderThreadList(inspected);
+        SetDock(RenderThread, Dock.Bottom);
+        Children.Add(RenderThread);
 
         CaptureTraces.IsCheckedChanged += (_, _) => PrestoDiagnostics.CaptureCreationTrace = CaptureTraces.IsChecked == true;
 
@@ -85,6 +88,8 @@ internal sealed class TickableList : DockPanel
 
     internal ListBox Rows { get; } = new();
 
+    internal RenderThreadList RenderThread { get; }
+
     internal TickableRow? HoveredRow { get; private set; }
 
     internal TickableRow? SelectedRow => _selected;
@@ -118,6 +123,7 @@ internal sealed class TickableList : DockPanel
             if (row.Generation != _generation)
                 _rows.Remove(key);
         }
+        RenderThread.Refresh();
         Sync();
     }
 
@@ -187,7 +193,11 @@ internal sealed class TickableList : DockPanel
         _syncing = false;
         Empty.IsVisible = _items.Count == 0;
         if (Empty.IsVisible)
-            Empty.Text = _rows.Count == 0 ? "Nothing is animating." : "Nothing matches the filters.";
+        {
+            Empty.Text = _rows.Count > 0 ? "Nothing matches the filters."
+                : RenderThread.IsVisible ? "Nothing is animating on the UI thread."
+                : "Nothing is animating.";
+        }
     }
 
     private static Grid Header()

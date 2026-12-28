@@ -12,6 +12,7 @@ using Avalonia.Media.Immutable;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Platform;
 using Avalonia.Rendering.SceneGraph;
+using Avalonia.Skia;
 using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Rendering;
@@ -70,6 +71,62 @@ public sealed partial class RenderBackendTests : CompositorTestBase
         Assert.Throws<NotSupportedException>(() => FillBackdrop(backend, new ShaderEffect(ShaderProgram.Shader(Sampled)), new RoundedRect(Bounds)));
     }
 
+    [Fact]
+    public void TheReferencedAvaloniaDrawsWithSkiaSharpAsAnyThreadCanTell()
+    {
+        var answer = false;
+        var thread = new Thread(() => answer = AvaloniaSkia.DrawsWithSkiaSharp);
+        thread.Start();
+        thread.Join();
+
+        Assert.True(answer);
+    }
+
+    [AvaloniaFact]
+    public void AContextWithASkiaLeaseSelectsTheNeutralBackendWhereAvaloniaDrawsWithOtherBindings()
+    {
+        using var other = OtherSkiaBindings.Enter();
+        IRenderBackend? backend = null;
+        Show(context => backend = RenderBackends.For(context));
+
+        Assert.IsType<NeutralRenderBackend>(backend);
+    }
+
+    [AvaloniaFact]
+    public void ASkiaLeaseThatIsNotAvaloniaSkiasSelectsTheNeutralBackend() =>
+        Assert.IsType<NeutralRenderBackend>(RenderBackends.For(BorrowedLease.CreateContext()));
+
+    /// <summary>A drawing context that is not Avalonia.Skia's but offers a SkiaSharp lease, as that of Avalonia's Impeller draft does.</summary>
+    public class BorrowedLease : DispatchProxy
+    {
+        public static ImmediateDrawingContext CreateContext() => DistortTests.NewContext(Create<IDrawingContextImpl, BorrowedLease>(), ownsImpl: false);
+
+        protected override object? Invoke(MethodInfo? method, object?[]? args) => method!.Name switch
+        {
+            "GetFeature" when args is [Type type] && type == typeof(ISkiaSharpApiLeaseFeature) => Create<ISkiaSharpApiLeaseFeature, BorrowedLease>(),
+            "get_Transform" => Matrix.Identity,
+            _ => null,
+        };
+    }
+
+    [AvaloniaFact]
+    public void ABackendDrawsOnlyAProgramItCompiled()
+    {
+        var compiled = ShaderProgram.Shader(LeftOfEdge);
+        var uncompiled = ShaderProgramTests.WithoutTheNativeLibrary(() => ShaderProgram.Shader(LeftOfEdge));
+        (bool, bool)? skia = null;
+        Show(context =>
+        {
+            var backend = RenderBackends.For(context);
+            skia = (backend.Draws(compiled), backend.Draws(uncompiled));
+        });
+        var neutral = RenderBackends.For(DistortTests.NoLease.Create([]));
+
+        Assert.Equal((true, false), skia);
+        Assert.False(neutral.Draws(compiled));
+        Assert.False(neutral.Draws(uncompiled));
+    }
+
     [AvaloniaFact]
     public void AFilterLayerCompilesOnceAndReleasesItsFilterWhenDisposed()
     {
@@ -90,6 +147,8 @@ public sealed partial class RenderBackendTests : CompositorTestBase
     private sealed class RecordingBackend(List<string> calls) : IRenderBackend, IDisposable
     {
         public bool Supports(RenderFeature feature) => true;
+
+        public bool Draws(ShaderProgram program) => throw new NotSupportedException();
 
         public IDisposable Compile(FilterChain chain, Rect bounds)
         {
@@ -332,6 +391,29 @@ public sealed partial class RenderBackendTests : CompositorTestBase
 
         Assert.Equal(Plain, Extent(drawn, Colors.White));
         Assert.Equal(Capture(DrawSource(sampled, new SourceImage(Square()))), Capture(drawn));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ShaderTileMode.Clamp)]
+    [InlineData(ShaderTileMode.Decal)]
+    public void AWholeUnfilteredChildDrawsAsItDidThroughItsOwnSurface(ShaderTileMode mode)
+    {
+        var layer = FilterElement.Program.Of(new ShaderEffect(ShaderProgram.Shader(Sampled)) { TileMode = mode });
+        var picture = Painted(96, (Bounds, Brushes.Red), (Plain, Brushes.Blue), (new Rect(0, 30, 25, 5), Brushes.Lime));
+
+        foreach (var destination in (Rect[])[Bounds, new(3.5, 4, 27.3, 19)])
+        {
+            var whole = DrawAt(destination);
+            Assert.Equal(Capture(DrawAt(destination, new FilterElement.Matrix(ColorMatrix.Identity))), Capture(whole));
+            Assert.Equal(Colors.Blue, Row(whole, (int)destination.Center.Y)[(int)destination.Center.X]);
+        }
+
+        Stage DrawAt(Rect destination, params FilterElement[] chain)
+        {
+            var content = new SourceChild("content", new SourceImage(picture), new Rect(picture.Size), destination, new FilterChain(chain));
+            var source = new FilterLayer(new FilterChain([layer]), Bounds);
+            return Show(context => source.Draw(RenderBackends.For(context), context, [content]));
+        }
     }
 
     [AvaloniaFact]
@@ -809,6 +891,24 @@ public sealed partial class RenderBackendTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void AGeometryBuiltWithOtherBindingsSelectsTheNeutralBackendWhichReadsNoOutline()
+    {
+        using var other = OtherSkiaBindings.Enter();
+
+        Assert.IsType<NeutralRenderBackend>(RenderBackends.For(new StreamGeometry()));
+        Assert.Equal(default, PrestoAvalonia.TextOutline("O", new Typeface(FontFamily.Default), 40).Bounds);
+    }
+
+    [AvaloniaFact]
+    public void ARendererThatBorrowsSkiasGeometriesStillHasItsOutlinesRead()
+    {
+        using var foreign = ForeignRenderer.Enter(borrowsGeometries: true);
+
+        Assert.IsType<SkiaRenderBackend>(RenderBackends.For(new StreamGeometry()));
+        Assert.NotEqual(default, PrestoAvalonia.TextOutline("O", new Typeface(FontFamily.Default), 40).Bounds);
+    }
+
+    [AvaloniaFact]
     public void WithoutOutlinesShardsAndPointsThrow()
     {
         using var foreign = ForeignRenderer.Enter();
@@ -852,15 +952,17 @@ public sealed partial class RenderBackendTests : CompositorTestBase
     public class ForeignRenderer : DispatchProxy
     {
         private object _inner = null!;
+        private bool _borrowsGeometries;
 
-        /// <summary>Makes every geometry foreign until the scope returned is disposed.</summary>
-        public static IDisposable Enter()
+        /// <summary>Makes the renderer foreign until the scope returned is disposed, and every geometry too unless it borrows Skia's.</summary>
+        public static IDisposable Enter(bool borrowsGeometries = false)
         {
             // Avalonia's reference assembly leaves the locator's members out.
             var type = typeof(AvaloniaLocator);
             var scope = (IDisposable)type.GetMethod("EnterScope")!.Invoke(null, null)!;
             var locator = CompositorClock.Property(type, "CurrentMutable").GetValue(null);
             var renderer = Wrap((IPlatformRenderInterface)type.GetMethod("GetService")!.Invoke(locator, [typeof(IPlatformRenderInterface)])!);
+            ((ForeignRenderer)(object)renderer)._borrowsGeometries = borrowsGeometries;
             ((Dictionary<Type, Func<object?>>)CompositorClock.Field(type, "_registry").GetValue(locator)!)[typeof(IPlatformRenderInterface)] = () => renderer;
             return scope;
         }
@@ -875,8 +977,8 @@ public sealed partial class RenderBackendTests : CompositorTestBase
         protected override object? Invoke(MethodInfo? method, object?[]? args) =>
             method!.Invoke(_inner, args) switch
             {
-                IStreamGeometryBuilder builder => Wrap(builder),
-                IGeometryImpl geometry => Wrap(geometry),
+                IStreamGeometryBuilder builder when !_borrowsGeometries => Wrap(builder),
+                IGeometryImpl geometry when !_borrowsGeometries => Wrap(geometry),
                 var result => result,
             };
     }

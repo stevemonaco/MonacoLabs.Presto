@@ -5,9 +5,13 @@ using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Core;
 using MonacoLabs.Presto.Diagnostics;
+using MonacoLabs.Presto.Effects;
 using MonacoLabs.Presto.Targets;
+using MonacoLabs.Presto.Values;
 
 namespace MonacoLabs.Presto;
 
@@ -39,7 +43,8 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
     /// <summary>The thread both hosts play on; the default takes the render thread whenever both builders fit it. Seeks (<see cref="Update"/>) always run on the UI thread.</summary>
     public AnimationThread Thread { get; set; } = AnimationThread.PreferCompositor;
 
-    private (Visual? From, Visual? To, bool Forward, HostRun? Incoming, HostRun? Outgoing)? _progress;
+    // Keyed by the visual parent of the pair's pages, or by this transition while they have none.
+    private readonly ConditionalWeakTable<object, ProgressRun> _progress = new();
 
     /// <inheritdoc/>
     /// <exception cref="NotSupportedException"><see cref="Thread"/> is <see cref="AnimationThread.Compositor"/> and a builder in play sets something the compositor has no counterpart for.</exception>
@@ -60,13 +65,13 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
     {
         if (visibleItems.Count > 0)
             return;
-        if (_progress is not { } run || run.From != from || run.To != to || run.Forward != forward
+        var host = from?.GetVisualParent() ?? to?.GetVisualParent() ?? (object)this;
+        if (!_progress.TryGetValue(host, out var run) || run.From != from || run.To != to || run.Forward != forward
             || run.Incoming?.IsCurrent == false || run.Outgoing?.IsCurrent == false)
         {
-            _progress?.Incoming?.Release();
-            _progress?.Outgoing?.Release();
+            run?.Release();
             var (incoming, outgoing) = Begin(from, to, forward, seekable: true);
-            _progress = run = (from, to, forward, incoming, outgoing);
+            _progress.AddOrUpdate(host, run = new ProgressRun(from, to, forward, incoming, outgoing));
         }
         var time = progress * Math.Max(run.Incoming?.Length ?? 0, run.Outgoing?.Length ?? 0);
         run.Incoming?.Seek(time);
@@ -76,16 +81,16 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
     /// <inheritdoc/>
     public void Reset(Visual visual)
     {
-        if (_progress is { } progress && (progress.From == visual || progress.To == visual))
+        foreach (var (host, progress) in _progress)
         {
-            progress.Incoming?.Release();
-            progress.Outgoing?.Release();
-            _progress = null;
+            if (progress.From == visual || progress.To == visual)
+            {
+                progress.Release();
+                _progress.Remove(host);
+            }
         }
-        else if (s_hosts.TryGetValue(visual, out var run))
-        {
+        if (s_hosts.TryGetValue(visual, out var run))
             run.Release();
-        }
     }
 
     private (HostRun? Incoming, HostRun? Outgoing) Begin(Visual? from, Visual? to, bool forward, bool seekable)
@@ -94,6 +99,9 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
         using var origin = PrestoDiagnostics.Origin("PageTransition");
         var enter = to == null ? null : forward ? Enter?.Resolve() : BackEnter?.Resolve() ?? Reversed(Exit);
         var exit = from == null ? null : forward ? Exit?.Resolve() : BackExit?.Resolve() ?? Reversed(Enter);
+        using var scrim = to == null ? null : ScrimComposer.Keep(to);
+        if (!seekable && to != null && s_hosts.TryGetValue(to, out var stopped))
+            enter = stopped.Return(enter, Thread == AnimationThread.Compositor);
         var compositor = !seekable && Thread switch
         {
             AnimationThread.UIThread => false,
@@ -138,6 +146,15 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
             outgoing.Hide();
         incoming?.Release();
         outgoing?.Release();
+    }
+
+    private sealed record ProgressRun(Visual? From, Visual? To, bool Forward, HostRun? Incoming, HostRun? Outgoing)
+    {
+        public void Release()
+        {
+            Incoming?.Release();
+            Outgoing?.Release();
+        }
     }
 
     private sealed class HostRun
@@ -223,6 +240,74 @@ public sealed class PrestoPageTransition : IPageTransition, IProgressPageTransit
                 return;
             s_hosts.Remove(_host);
             Revert();
+        }
+
+        // Stops and reverts this run, and returns the tweens that take its host from where it stood to rest, on the timing of parameters.
+        public AnimationParams? Return(AnimationParams? parameters, bool compositor)
+        {
+            Stop();
+            if (parameters == null)
+            {
+                Release();
+                return null;
+            }
+            // Throws for keyframes and settings the compositor lacks, some of which the tweens below would drop.
+            if (compositor)
+                PrestoAvalonia.ForCompositor(parameters);
+
+            var named = parameters.Keyframes is { } keyframes ? KeyframeExpander.Expand(keyframes, parameters, 0) : parameters.Properties;
+            var settings = new OrderedDictionary<string, TweenParams?>();
+            foreach (var (name, value) in named)
+                settings[Presto.Canonicalize(_host, name)] = value.Raw as TweenParams;
+            foreach (var name in Moved())
+            {
+                if ((!compositor || CompositorProperty.Resolve(name, _host) != null) && !settings.Keys.Any(other => EffectShorthands.Exclude(name, other)))
+                    settings.TryAdd(name, null);
+            }
+
+            var stood = Read(settings.Keys);
+            Release();
+            var rest = Read(settings.Keys);
+            var tweens = new OrderedDictionary<string, TweenValue>();
+            foreach (var (name, own) in settings)
+            {
+                var (from, to) = (stood[name], rest[name]);
+                // An image or drawing brush cannot be tweened to.
+                if (!CompositorCompiler.Decodes(to.Raw, Presto.Codecs[typeof(IBrush)]))
+                    continue;
+                // An open circle has no center to move to.
+                if (name == nameof(ClipShorthand.ClipCircleCenter))
+                    to = from;
+                if (parameters.Reversed == true)
+                    (from, to) = (to, from);
+                tweens[name] = new TweenParams { From = from, To = to, Delay = own?.Delay, Duration = own?.Duration, Ease = own?.Ease };
+            }
+            // Rendered at once, so a delay never shows the host at rest first.
+            return parameters with { Properties = tweens, Keyframes = null, ImmediateRender = true };
+        }
+
+        private IEnumerable<string> Moved()
+        {
+            for (var run = this; run != null; run = run._previous)
+            {
+                foreach (var timer in (Timer?[])[run._animation, run._compositorAnimation?.Clock, run._stood as Animation])
+                {
+                    for (var tween = timer?._headTween; tween != null; tween = tween._next)
+                        yield return tween.Property;
+                }
+            }
+        }
+
+        // A property a compositor animation holds stands where its mirror does, and the rest where the host has it.
+        private Dictionary<string, TweenValue> Read(IReadOnlyCollection<string> properties)
+        {
+            var mirror = CompositorScratch.Seed(_host, properties);
+            return properties.ToDictionary(name => name, name =>
+            {
+                var value = CompositorProperty.Resolve(name, _host) is { } composed ? Presto.Get(mirror, composed.Channel) : Presto.Get(_host, name);
+                // Snapshotted, since the codec reuses the brush it draws.
+                return TweenValue.Of(value is IBrush brush ? brush.ToImmutable() : value);
+            });
         }
 
         private void Stop()

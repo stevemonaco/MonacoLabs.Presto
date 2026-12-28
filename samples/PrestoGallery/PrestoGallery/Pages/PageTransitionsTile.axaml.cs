@@ -23,7 +23,7 @@ public partial class PageTransitionsTile : UserControl
         Use.Text = use;
     }
 
-    /// <summary>Plays the recipe from the list page to the detail page, or back; the task ends when both pages have stopped.</summary>
-    public Task Play(bool forward) =>
-        _transition.Start(forward ? First : Second, forward ? Second : First, forward, CancellationToken.None);
+    /// <summary>Plays the recipe from the list page to the detail page, or back.</summary>
+    public void Play(bool forward) =>
+        _ = _transition.Start(forward ? First : Second, forward ? Second : First, forward, CancellationToken.None);
 }

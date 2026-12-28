@@ -28,7 +28,7 @@
     <StackPanel Spacing="40">
         <Border x:Name="FallbackNotice" Classes="notice" IsVisible="False">
             <TextBlock TextWrapping="Wrap"
-                       Text="A program on this page did not compile here, so its card draws the fallback named in its notes." />
+                       Text="A program on this page cannot draw here, so its card draws the fallback named in its notes." />
         </Border>
 
         <showcase:SampleSection UsesSksl="True" Header="Filters"

@@ -5,6 +5,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless.XUnit;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.TextFormatting;
@@ -378,26 +379,31 @@ public sealed class GlyphRecipeTests : BridgeTestBase
     [InlineData("MorphGlyphs")]
     [InlineData("MorphText")]
     [InlineData("WriteIn")]
+    [InlineData("Typewriter")]
+    [InlineData("RollDigits")]
     public void ATextMorphWhoseBlockDetachesMidPlayCompletes(string recipe)
     {
         var block = Shown("12");
         var window = (Window)TopLevel.GetTopLevel(block)!;
         var overlay = OverlayLayer.GetOverlayLayer(window)!;
         var before = overlay.Children.Count;
-        var morph = recipe switch
+        Timer morph = recipe switch
         {
             "MorphGlyphs" => Recipes.MorphGlyphs(block, "9"),
             "MorphText" => Recipes.MorphText(block, "9"),
+            "Typewriter" => Recipes.Typewriter(block, charDelay: 200),
+            "RollDigits" => Recipes.RollDigits(block, 9),
             _ => Recipes.WriteIn(block),
         };
         Frames.Advance(100, 10);
+        Assert.False(morph.Completed);
 
         window.Content = null;
 
         Assert.True(morph.Completed);
         Assert.Equal(before, overlay.Children.Count);
         Assert.True(double.IsNaN(block.Width));
-        AssertPlain(block, recipe == "WriteIn" ? "12" : "9");
+        AssertPlain(block, recipe is "WriteIn" or "Typewriter" ? "12" : "9");
     }
 
     [AvaloniaTheory]
@@ -443,6 +449,166 @@ public sealed class GlyphRecipeTests : BridgeTestBase
         write.Pause();
         write.Seek(1);
         Assert.All(pieces, p => Assert.True(p.StrokeDashArray![0] > 0));
+    }
+
+    public static MatrixTheoryData<string, bool> Effects => new(["WriteIn", "MorphGlyphs", "MorphText", "Typewriter", "RollDigits"], [false, true]);
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Effects))]
+    public void AnEffectThatIsCanceledLeavesTheBlockWhole(string recipe, bool reduced)
+    {
+        foreach (var at in (double[])[0, 0.25, 0.75])
+        {
+            var (block, effect, _) = Started(recipe, reduced, at);
+
+            effect.Cancel();
+
+            AssertWhole(block, EndText(recipe));
+        }
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Effects))]
+    public void AnEffectThatIsRevertedShowsTheTextFromBefore(string recipe, bool reduced)
+    {
+        foreach (var at in (double[])[0, 0.25, 0.75])
+        {
+            foreach (var byScope in (bool[])[false, true])
+            {
+                var (block, effect, scope) = Started(recipe, reduced, at);
+
+                if (byScope)
+                    scope.Revert();
+                else
+                    effect.Revert();
+
+                AssertWhole(block, "12");
+                Assert.Equal(1, block.Opacity);
+            }
+        }
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Effects))]
+    public void AMutedCompleteStillCleansUp(string recipe, bool reduced)
+    {
+        var (block, effect, _) = Started(recipe, reduced, 0.25);
+        effect.Complete(muteCallbacks: true);
+        AssertWhole(block, EndText(recipe));
+        Assert.Equal(1, block.Opacity);
+
+        (block, effect, _) = Started(recipe, reduced, 0.25);
+        var called = 0;
+        effect.OnComplete = _ => called++;
+        RunUntil(() => effect.Completed);
+        AssertWhole(block, EndText(recipe));
+        Assert.Equal(1, called);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Effects))]
+    public void AnEffectRevertedAfterItEndedDoesNotSetTheTextAgain(string recipe, bool reduced)
+    {
+        // Reduced, RollDigits is CountUp's tween of Text, which takes its own number back.
+        var own = recipe == "RollDigits" && reduced ? "12" : EndText(recipe);
+        foreach (var later in (string?[])[null, "56"])
+        {
+            foreach (var byScope in (bool[])[false, true])
+            {
+                var (block, effect, scope) = Started(recipe, reduced, 0.25);
+                RunUntil(() => effect.Completed);
+                if (later is not null)
+                    block.Text = later;
+
+                if (byScope)
+                    scope.Revert();
+                else
+                    effect.Revert();
+
+                AssertWhole(block, later ?? own);
+            }
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("MorphGlyphs", false)]
+    [InlineData("MorphGlyphs", true)]
+    [InlineData("MorphText", true)]
+    [InlineData("RollDigits", false)]
+    public void TextSetMeanwhileSurvivesACancel(string recipe, bool reduced)
+    {
+        foreach (var revert in (bool[])[false, true])
+        {
+            var source = new TextBlock { Text = "12" };
+            var (block, effect, _) = Started(recipe, reduced, 0.25, source);
+            source.Text = "56";
+
+            if (revert)
+                effect.Revert();
+            else
+                effect.Cancel();
+
+            AssertWhole(block, "56");
+            source.Text = "78";
+            Assert.Equal("78", block.Text);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("WriteIn")]
+    [InlineData("MorphText")]
+    [InlineData("Typewriter")]
+    public void ATextSetMidEffectCompletesItAndIsKept(string recipe)
+    {
+        // "34" is also the text MorphText is heading for.
+        foreach (var text in (string[])["56", "34"])
+        {
+            var source = new TextBlock { Text = "12" };
+            var (block, effect, _) = Started(recipe, false, 0.25, source);
+
+            source.Text = text;
+
+            Assert.True(effect.Completed);
+            AssertWhole(block, text);
+            effect.Revert();
+            AssertWhole(block, text);
+            source.Text = "78";
+            Assert.Equal("78", block.Text);
+        }
+    }
+
+    public static MatrixTheoryData<string, bool> PieceEffects => new(["WriteIn", "MorphText", "Typewriter"], [false, true]);
+
+    [AvaloniaTheory]
+    [MemberData(nameof(PieceEffects))]
+    public void AFontChangeMidEffectCompletesIt(string recipe, bool direction)
+    {
+        var (block, effect, _) = Started(recipe, false, 0.25);
+
+        if (direction)
+            block.FlowDirection = FlowDirection.RightToLeft;
+        else
+            block.FontSize = 30;
+        Assert.False(effect.Completed);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(effect.Completed);
+        AssertWhole(block, EndText(recipe));
+    }
+
+    [AvaloniaFact]
+    public void AnEffectStartedAsAnotherCompletesPlaysOnTheWholeBlock()
+    {
+        var block = Shown("12");
+        var write = Recipes.WriteIn(block);
+        Timeline? morph = null;
+        write.OnComplete = _ => morph = Recipes.MorphText(block, "34");
+
+        RunUntil(() => write.Completed);
+
+        Assert.Equal(["3", "4"], TextSplitter.Of(block)!.Chars.Select(TextSplitter.GraphemeOf));
+        RunUntil(() => morph!.Completed);
+        AssertWhole(block, "34");
     }
 
     [AvaloniaTheory]
@@ -544,6 +710,8 @@ public sealed class GlyphRecipeTests : BridgeTestBase
     [InlineData("WriteIn")]
     [InlineData("MorphGlyphs")]
     [InlineData("MorphText")]
+    [InlineData("Typewriter")]
+    [InlineData("RollDigits")]
     [InlineData("Shatter")]
     [InlineData("Extension")]
     public void AnEffectOnAHeldBlockRevertsTheHeldOneFirst(string second)
@@ -555,11 +723,13 @@ public sealed class GlyphRecipeTests : BridgeTestBase
         string? start = null;
         block.PropertyChanged += (_, e) => start ??= e.Property == TextBlock.TextProperty ? e.NewValue as string : null;
 
-        var next = second switch
+        Timer? next = second switch
         {
             "WriteIn" => Recipes.WriteIn(block),
             "MorphGlyphs" => Recipes.MorphGlyphs(block, "56"),
             "MorphText" => Recipes.MorphText(block, "56"),
+            "Typewriter" => Recipes.Typewriter(block),
+            "RollDigits" => Recipes.RollDigits(block, 56),
             "Shatter" => Recipes.Shatter(block),
             _ => null,
         };
@@ -570,7 +740,7 @@ public sealed class GlyphRecipeTests : BridgeTestBase
         Assert.Empty(Pieces(block).Intersect(pieces));
         if (next is not null)
             RunUntil(() => next.Completed);
-        AssertPlain(block, second is "WriteIn" or "Shatter" ? "12" : "56");
+        AssertPlain(block, second is "WriteIn" or "Typewriter" or "Shatter" ? "12" : "56");
     }
 
     [AvaloniaTheory]
@@ -594,6 +764,44 @@ public sealed class GlyphRecipeTests : BridgeTestBase
         Assert.Equal("56", block.Text);
         source.Text = "78";
         Assert.Equal("78", block.Text);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AHeldWriteInRevertsToATextSetFromOutside(bool completed)
+    {
+        var source = new TextBlock { Text = "12" };
+        var block = new TextBlock { FontSize = 40, [!TextBlock.TextProperty] = source[!TextBlock.TextProperty] };
+        Show(block);
+        var write = Recipes.WriteIn(block, hold: true);
+        if (completed)
+            RunUntil(() => write.Completed);
+        else
+            Frames.Advance(100, 10);
+
+        source.Text = "56";
+
+        Assert.True(write.Canceled);
+        AssertWhole(block, "56");
+        write.Seek(0);
+        AssertWhole(block, "56");
+        source.Text = "78";
+        Assert.Equal("78", block.Text);
+    }
+
+    [AvaloniaFact]
+    public void AHeldWriteInRevertsWhenItsFontChanges()
+    {
+        var block = Shown("12");
+        var write = Recipes.WriteIn(block, hold: true);
+        RunUntil(() => write.Completed);
+
+        block.FontSize = 30;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(write.Canceled);
+        AssertWhole(block, "12");
     }
 
     [AvaloniaFact]
@@ -819,6 +1027,84 @@ public sealed class GlyphRecipeTests : BridgeTestBase
         Assert.Throws<InvalidOperationException>(() => action.Invoke(new Border(), "a", first: true));
     }
 
+    public static MatrixTheoryData<string, string> Placements => new(
+        ["WriteIn", "MorphGlyphs", "MorphText", "MorphText explode", "MorphText shape", "MorphText explode shape", "Shatter", "Shatter held", "Typewriter", "RollDigits"],
+        ["window", "nested", "zoomed"]);
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Placements))]
+    public void PiecesStandOnTheTextInARightToLeftWindow(string recipe, string layer)
+    {
+        foreach (var (font, from, to) in ((FontFamily, string, string)[])[(Inter, "bFar 14", "Feb 40"), (Hebrew, "שלום ab", "abc לוג"), (Inter, "👈", "👉")])
+        {
+            var roll = recipe == "RollDigits";
+            var format = font == Inter ? "N0" : "#,0;(#,0)";
+            var (old, next) = roll ? ((-1204).ToString(format), (-1239).ToString(format)) : (from, to);
+            var zoomed = layer == "zoomed";
+            var block = new TextBlock
+            {
+                Text = old, FontFamily = font, FontSize = zoomed ? 18 : 30, Foreground = Brushes.Black, FontFeatures = [FontFeature.Parse("+tnum")], ClipToBounds = false, Margin = new Thickness(6, 10, 2, 0),
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+            };
+            var window = layer == "window" ? Show(block) : ShowNested(block, zoomed).Window;
+            window.Background = Brushes.White;
+            window.FlowDirection = FlowDirection.RightToLeft;
+            var plain = PixelsOf(window);
+
+            Timer effect = recipe switch
+            {
+                "WriteIn" => Recipes.WriteIn(block),
+                "MorphGlyphs" => Recipes.MorphGlyphs(block, next),
+                "Shatter" => Recipes.Shatter(block, duration: 1e6),
+                "Shatter held" => Recipes.Shatter(block, duration: 1e6, hold: true),
+                "Typewriter" => Recipes.Typewriter(block),
+                "RollDigits" => Recipes.RollDigits(block, -1239, format),
+                _ => Recipes.MorphText(block, next, explode: recipe.Contains("explode"), shape: recipe.Contains("shape")),
+            };
+            effect.Pause();
+            effect.Seek(recipe switch
+            {
+                "WriteIn" or "Typewriter" => effect.Duration - 0.01,
+                "Shatter" or "Shatter held" => 1,
+                _ => 0,
+            });
+            AssertSameInk(plain, PixelsOf(window));
+            if (recipe is not ("MorphGlyphs" or "RollDigits") && !recipe.StartsWith("MorphText"))
+                continue;
+
+            effect.Seek(effect.Duration - 0.01);
+            var end = PixelsOf(window);
+            effect.Complete();
+            Assert.Equal(next, block.Text);
+            AssertSameInk(PixelsOf(window), end);
+        }
+    }
+
+    /// <summary>Asserts that a frame has ink where the text does, and none far from it: a snapshot draws its text heavier than the block.</summary>
+    private static void AssertSameInk((byte[] Pixels, int Stride) text, (byte[] Pixels, int Stride) drawn)
+    {
+        Assert.Contains(Enumerable.Range(0, text.Pixels.Length / 4), i => Ink(text.Pixels, i) > 200);
+        Assert.Equal((0, 0), (Strays(text.Pixels, drawn.Pixels, 2), Strays(drawn.Pixels, text.Pixels, 6)));
+
+        int Strays(byte[] from, byte[] to, int reach) => Enumerable.Range(0, from.Length / 4).Count(i => Ink(from, i) > 200 && !Near(to, i, reach));
+
+        bool Near(byte[] pixels, int i, int reach)
+        {
+            for (var y = -reach; y <= reach; y++)
+            {
+                for (var x = -reach; x <= reach; x++)
+                {
+                    var at = i + (y * text.Stride / 4) + x;
+                    if (at >= 0 && at < pixels.Length / 4 && Ink(pixels, at) > 60)
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        static int Ink(byte[] pixels, int i) => 765 - pixels[i * 4] - pixels[(i * 4) + 1] - pixels[(i * 4) + 2];
+    }
+
     private const string OldText = "a😀b12";
 
     private static Timeline Held(string recipe, TextBlock block) => recipe switch
@@ -828,6 +1114,39 @@ public sealed class GlyphRecipeTests : BridgeTestBase
         "Shatter" => Recipes.Shatter(block, seed: 3, hold: true),
         _ => Recipes.MorphGlyphs(block, "x😎y9", hold: true),
     };
+
+    /// <summary>Starts <paramref name="recipe"/> in a scope on a block that shows "12" and plays it <paramref name="at"/> of its duration.</summary>
+    private (TextBlock Block, Timer Effect, Scope Scope) Started(string recipe, bool reduced, double at, TextBlock? source = null)
+    {
+        var block = Shown("12");
+        if (source is not null)
+            block.Bind(TextBlock.TextProperty, source[!TextBlock.TextProperty]);
+        Presto.Defaults.ReducedMotion = reduced;
+        var scope = Presto.CreateScope();
+        var effect = scope.Execute<Timer>(_ => recipe switch
+        {
+            "WriteIn" => Recipes.WriteIn(block),
+            "MorphGlyphs" => Recipes.MorphGlyphs(block, "34"),
+            "MorphText" => Recipes.MorphText(block, "34"),
+            "Typewriter" => Recipes.Typewriter(block),
+            _ => Recipes.RollDigits(block, 34, delay: 50),
+        });
+        Presto.Defaults.ReducedMotion = false;
+        if (at > 0)
+            Frames.Advance(effect.Duration * at, 10);
+        return (block, effect, scope);
+    }
+
+    private static string EndText(string recipe) => recipe is "WriteIn" or "Typewriter" ? "12" : "34";
+
+    private static void AssertWhole(TextBlock block, string text)
+    {
+        AssertPlain(block, text);
+        Assert.False(block.IsSet(Layoutable.WidthProperty));
+        Assert.False(block.IsSet(Avalonia.Visual.ClipToBoundsProperty));
+        Assert.Empty(Pieces(block));
+        Assert.Empty(OverlayLayer.GetOverlayLayer(block)!.Children);
+    }
 
     private static string State(TextBlock block)
     {

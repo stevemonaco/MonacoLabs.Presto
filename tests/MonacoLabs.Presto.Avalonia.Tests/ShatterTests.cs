@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Text;
@@ -116,6 +117,46 @@ public sealed class ShatterTests : BridgeTestBase
         Assert.Single(OverlayLayer.GetOverlayLayer(block)!.Children);
         RunUntil(() => second.Completed);
         Assert.Empty(OverlayLayer.GetOverlayLayer(block)!.Children);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ShatteringMidTypewriterOrRollDigitsCompletesItFirst(bool roll)
+    {
+        var block = Shown("12");
+        var first = roll ? Recipes.RollDigits(block, 34) : Recipes.Typewriter(block, charDelay: 200);
+        Frames.Advance(100, 10);
+        Assert.False(first.Completed);
+
+        var shatter = Recipes.Shatter(block);
+
+        Assert.True(first.Completed);
+        Assert.Equal(roll ? "34" : "12", block.Text);
+        Assert.NotEmpty(Shards(block));
+        RunUntil(() => shatter.Completed);
+        Assert.Empty(OverlayLayer.GetOverlayLayer(block)!.Children);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CancelingRemovesTheShards(bool revert)
+    {
+        var block = Shown("O😀");
+        block.Opacity = 0.8;
+        var shatter = Recipes.Shatter(block);
+        var snapshot = (Bitmap)Assert.Single(GhostImages(block)).Source!;
+        Frames.Advance(100, 10);
+
+        if (revert)
+            shatter.Revert();
+        else
+            shatter.Cancel();
+
+        Assert.Empty(OverlayLayer.GetOverlayLayer(block)!.Children);
+        Assert.Throws<ObjectDisposedException>(() => snapshot.PixelSize);
+        Assert.Equal(revert ? 0.8 : 0, block.Opacity);
     }
 
     [AvaloniaFact]

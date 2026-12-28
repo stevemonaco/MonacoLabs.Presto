@@ -149,7 +149,7 @@ public static class TextPath
         private void Place()
         {
             var chars = _split.Chars;
-            if (chars.Count == 0 || _shape.RenderedGeometry is not { } geometry || _shape.TransformToVisual(_block) is not { } matrix)
+            if (chars.Count == 0 || _shape.RenderedGeometry is not { } geometry || OverlayLayers.Between(_shape, _block) is not { } matrix)
                 return;
             var length = geometry.ContourLength;
             if (!(length > 0))

@@ -58,28 +58,21 @@ internal static class GlyphCutter
 
     private static void AddClusters(TextLine line, Point origin, List<Cluster> clusters)
     {
-        // Runs are in visual order, so where each starts in the text comes from the line's bounds.
-        var bounds = line.GetTextBounds(line.FirstTextSourceIndex, line.Length).SelectMany(bounds => bounds.TextRunBounds).ToList();
-        var left = origin.X + line.Start;
-        foreach (var run in line.TextRuns)
+        foreach (var (run, offset, runLeft) in ShapedRuns.Of(line))
         {
-            if (run is ShapedTextRun { GlyphRun: { GlyphInfos.Count: > 0 } glyphs } shaped)
+            var glyphs = run.GlyphRun;
+            var left = origin.X + runLeft;
+            var runOrigin = new Point(left, origin.Y + line.Baseline - run.Baseline);
+            var x = 0d;
+            for (var i = 0; i < glyphs.GlyphInfos.Count;)
             {
-                var start = bounds.Find(each => each.TextRun == run)!.TextSourceCharacterIndex - glyphs.Metrics.FirstCluster;
-                var runOrigin = new Point(left, origin.Y + line.Baseline - shaped.Baseline);
-                var x = 0d;
-                for (var i = 0; i < glyphs.GlyphInfos.Count;)
-                {
-                    var cluster = glyphs.GlyphInfos[i].GlyphCluster;
-                    var (from, width) = (i, 0d);
-                    for (; i < glyphs.GlyphInfos.Count && glyphs.GlyphInfos[i].GlyphCluster == cluster; i++)
-                        width += glyphs.GlyphInfos[i].GlyphAdvance;
-                    clusters.Add(new Cluster(start + cluster, new Rect(left + x, origin.Y, width, line.Height), glyphs, from, i, x, runOrigin));
-                    x += width;
-                }
+                var cluster = glyphs.GlyphInfos[i].GlyphCluster;
+                var (from, width) = (i, 0d);
+                for (; i < glyphs.GlyphInfos.Count && glyphs.GlyphInfos[i].GlyphCluster == cluster; i++)
+                    width += glyphs.GlyphInfos[i].GlyphAdvance;
+                clusters.Add(new Cluster(offset + cluster, new Rect(left + x, origin.Y, width, line.Height), glyphs, from, i, x, runOrigin));
+                x += width;
             }
-            if (run is DrawableTextRun drawable)
-                left += drawable.Size.Width;
         }
     }
 

@@ -57,31 +57,25 @@ public sealed class ShaderEffect : IMemberTarget
     }
 
     /// <summary>Sets a <c>float</c> or <c>int</c> uniform; an <c>int</c> draws rounded.</summary>
-    /// <exception cref="ArgumentException">The program is compiled and declares no such uniform of that type.</exception>
+    /// <exception cref="ArgumentException">The program declares no such uniform of that type.</exception>
     public void Set(string name, double value) => Set(name, [(float)value]);
 
     /// <summary>Sets a <c>float2</c> uniform.</summary>
-    /// <exception cref="ArgumentException">The program is compiled and declares no such uniform of that type.</exception>
+    /// <exception cref="ArgumentException">The program declares no such uniform of that type.</exception>
     public void Set(string name, Point value) => Set(name, [(float)value.X, (float)value.Y]);
 
     /// <inheritdoc cref="Set(string, Point)"/>
     public void Set(string name, Vector value) => Set(name, [(float)value.X, (float)value.Y]);
 
     /// <summary>Sets a <c>layout(color)</c> or <c>float4</c> uniform to the color's unpremultiplied channels, each 0 to 1.</summary>
-    /// <exception cref="ArgumentException">The program is compiled and declares no such uniform of that type.</exception>
+    /// <exception cref="ArgumentException">The program declares no such uniform of that type.</exception>
     public void Set(string name, Color value) => Set(name, [value.R / 255f, value.G / 255f, value.B / 255f, value.A / 255f]);
 
     /// <summary>Sets a uniform of as many components as <paramref name="value"/> has, such as a <c>float3</c>.</summary>
-    /// <exception cref="ArgumentException">The program is compiled and declares no such uniform of that many components.</exception>
+    /// <exception cref="ArgumentException">The program declares no such uniform of that many components.</exception>
     public void Set(string name, params ReadOnlySpan<float> value)
     {
-        if (!_values.TryGetValue(name, out var slot) || slot.Length != value.Length)
-        {
-            if (Program.IsCompiled)
-                throw Undeclared(name, value.Length);
-            _values[name] = slot = new float[value.Length];
-        }
-        value.CopyTo(slot);
+        value.CopyTo(Read(name, value.Length));
         _snapshot = default;
         Changed?.Invoke(this);
     }
@@ -97,11 +91,7 @@ public sealed class ShaderEffect : IMemberTarget
     }
 
     /// <summary>Throws as <see cref="Set(string, ReadOnlySpan{float})"/> would for a value of <paramref name="components"/> components.</summary>
-    internal void Validate(string name, int components)
-    {
-        if (Program.IsCompiled && (!_values.TryGetValue(name, out var slot) || slot.Length != components))
-            throw Undeclared(name, components);
-    }
+    internal void Validate(string name, int components) => Read(name, components);
 
     /// <summary>The values of the program's uniforms, in declaration order and as many floats as each has components, as they stand now.</summary>
     internal ImmutableArray<float> Snapshot
@@ -146,7 +136,7 @@ public sealed class ShaderEffect : IMemberTarget
         return ImmutableCollectionsMarshal.AsImmutableArray(values);
     }
 
-    /// <summary>Takes every value from <paramref name="snapshot"/>, the <see cref="Snapshot"/> of an effect over the same compiled program, without raising <see cref="Changed"/>.</summary>
+    /// <summary>Takes every value from <paramref name="snapshot"/>, the <see cref="Snapshot"/> of an effect over the same program, without raising <see cref="Changed"/>.</summary>
     internal void Apply(ImmutableArray<float> snapshot)
     {
         var offset = 0;

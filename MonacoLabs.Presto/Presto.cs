@@ -172,22 +172,41 @@ public static class Presto
     }
 
     /// <summary>
-    /// Stops <paramref name="renderable"/>, or every running animation, from animating <paramref name="targets"/> — only their
+    /// Stops <paramref name="timer"/>, or every animation that has not ended, from animating <paramref name="targets"/> — only their
     /// <paramref name="property"/> tweens when one is named — canceling the animations left with no tweens.
     /// </summary>
+    /// <remarks>
+    /// Paused and unplayed animations are included, except one composed by <see cref="Composition.Overlap"/> or still waiting for its
+    /// start with <see cref="AnimationParams.ImmediateRender"/> false: name that one as <paramref name="timer"/>.
+    /// </remarks>
     /// <returns>The parsed targets.</returns>
-    public static IReadOnlyList<object> Remove(object? targets, Timer? renderable = null, PropertyKey? property = null)
+    public static IReadOnlyList<object> Remove(object? targets, Timer? timer = null, PropertyKey? property = null)
     {
         var parsed = TargetParser.Parse(targets);
         var name = property?.Unwrap();
-        Composer.RemoveTargetsFromRenderable(parsed, (Clock?)renderable ?? Engine.Current, name);
-        // Naming a renderable removes that one timer's tweens, which is no reason to stop what an adapter drives elsewhere.
-        if (renderable == null)
+        // Naming a timer removes that one's tweens, which is no reason to stop what an adapter drives elsewhere.
+        if (timer != null)
         {
-            for (var i = 0; i < Adapters.Count; i++)
-                Adapters[i].Removed(parsed, name);
+            Composer.RemoveTargetsFromRenderable(parsed, timer, name);
+            return parsed;
         }
+        Composer.RemoveTargets(parsed, Engine.Current, name);
+        NotifyRemoved(parsed, name);
         return parsed;
+    }
+
+    /// <summary>Stops the running animations of <paramref name="target"/>'s <paramref name="property"/>, leaving alone those an app holds paused or unplayed.</summary>
+    internal static void RemoveRunning(object target, string property)
+    {
+        object[] targets = [target];
+        Composer.RemoveTargetsFromRenderable(targets, Engine.Current, property);
+        NotifyRemoved(targets, property);
+    }
+
+    private static void NotifyRemoved(IReadOnlyList<object> targets, string? property)
+    {
+        for (var i = 0; i < Adapters.Count; i++)
+            Adapters[i].Removed(targets, property);
     }
 
     /// <summary>

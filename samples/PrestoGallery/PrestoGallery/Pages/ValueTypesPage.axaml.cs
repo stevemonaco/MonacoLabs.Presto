@@ -5,7 +5,6 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using MonacoLabs.Presto;
-using MonacoLabs.Presto.Values;
 using PrestoGallery.Showcase;
 using static PrestoGallery.Showcase.Snippet;
 

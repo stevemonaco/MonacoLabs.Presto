@@ -422,6 +422,7 @@ internal sealed class ReorderList : IGestureMember
         {
             // Cleared first: dropping the capture raises PointerCaptureLost, which lands back here.
             _pointer = null;
+            GestureArena.Leave(pointer, this);
             if (ReferenceEquals(pointer.Captured, _list))
                 pointer.Capture(null);
         }

@@ -174,6 +174,41 @@ public sealed class AllocationTests : EngineTestBase
         Assert.True(bytes <= 0, $"{bytes:0.##} bytes per tick");
     }
 
+    [Fact]
+    public void ASpringThatKeptTheSpeedItTookOverTicksWithoutAllocating()
+    {
+        Presto.Codecs[typeof(Pair)] = new PairCodec();
+        try
+        {
+            var number = new TestObject();
+            var color = new ColorTarget();
+            var complex = new PairTarget();
+            Presto.Animate(number, new() { ["PlainValue"] = 1000 });
+            Presto.Animate(color, new() { ["Background"] = "#FF4B4B" });
+            Presto.Animate(complex, new() { ["Size"] = TweenValue.Of(new Pair { X = 400, Y = 50 }) });
+            Frames.Advance(160, 16);
+            // Barely damped, so all of them are still moving for the whole measurement.
+            var parameters = new AnimationParams { Ease = new Spring(stiffness: 5, damping: .2), PreserveVelocity = true };
+            Animation[] thrown =
+            [
+                Presto.Animate(number, parameters with { Properties = new() { ["PlainValue"] = 0 } }),
+                Presto.Animate(color, parameters with { Properties = new() { ["Background"] = "#2563EB" } }),
+                Presto.Animate(complex, parameters with { Properties = new() { ["Size"] = TweenValue.Of(new Pair()) } }),
+            ];
+
+            var bytes = BytesPerTick();
+
+            Assert.All(thrown, animation => Assert.False(animation.Paused));
+            Assert.NotNull(thrown[1]._headTween!._channelEases);
+            Assert.NotNull(thrown[2]._headTween!._channelEases);
+            Assert.True(bytes <= 0, $"{bytes:0.##} bytes per tick");
+        }
+        finally
+        {
+            Presto.Codecs.Remove(typeof(Pair));
+        }
+    }
+
     [Theory]
     [InlineData(false, false, null)]
     [InlineData(true, false, null)]
@@ -191,7 +226,7 @@ public sealed class AllocationTests : EngineTestBase
         {
             parameters = parameters with
             {
-                Along = new(MotionPath.Through([(0, 0), (300, 100), (500, 0)]), 1000, "inOutQuad", AlignAngle: true) { Loop = true, Offset = 250 },
+                Along = new() { Path = MotionPath.Through([(0, 0), (300, 100), (500, 0)]), Duration = 1000, Ease = "inOutQuad", AlignAngle = true, Loop = true, Offset = 250 },
                 Attached = attached,
                 InheritVelocity = attached ? 0 : .5,
             };

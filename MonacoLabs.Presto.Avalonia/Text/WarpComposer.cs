@@ -33,7 +33,9 @@ internal sealed class WarpComposer
     private readonly TextBlock _block;
     private readonly MotionValue _requests = new(0);
     private readonly Action<MotionValue> _write;
+    private readonly Func<TextSplitter, Action?> _effect;
     private readonly List<Control> _pieces = [];
+    private readonly List<GlyphContours?> _contours = [];
     private readonly List<AnimatedValue<Geometry?>?> _written = [];
     private TextSplitter? _hooked;
     private int _animated;
@@ -52,6 +54,11 @@ internal sealed class WarpComposer
         _block = block;
         _write = _ => Write();
         _requests.Changed += _write;
+        _effect = _ =>
+        {
+            Request();
+            return null;
+        };
     }
 
     public static WarpShorthand? Parse(string name) => name switch
@@ -124,6 +131,7 @@ internal sealed class WarpComposer
             return;
         }
         composer._requests.Changed -= composer._write;
+        composer._hooked?.RemoveEffect(composer._effect);
         composer.Forget();
         s_composers.Remove(block);
     }
@@ -286,41 +294,91 @@ internal sealed class WarpComposer
         }
     }
 
-    /// <summary>Takes up the split's current pieces, starting afresh after a re-split; false when there are none.</summary>
+    /// <summary>Takes up the split's current pieces and outlines, starting afresh after a re-split; false when there are none.</summary>
     private bool Sync(TextSplitter split)
     {
         if (_hooked != split)
         {
+            _hooked?.RemoveEffect(_effect);
             _hooked = split;
-            var block = _block;
-            split.AddEffect(_ =>
-            {
-                if (s_composers.TryGetValue(block, out var composer))
-                    composer.Request();
-                return (Action?)null;
-            });
+            split.AddEffect(_effect);
         }
         var chars = split.Chars;
         var same = chars.Count == _pieces.Count;
         for (var i = 0; same && i < chars.Count; i++)
             same = chars[i] == _pieces[i];
-        if (same)
-            return chars.Count > 0;
-
-        Forget();
-        _pieces.AddRange(chars);
-        var count = 0;
-        foreach (var piece in chars)
+        if (!same)
         {
-            _written.Add(null);
-            if (TextSplitter.ContoursOf(piece) is not { } contours)
-                continue;
-            foreach (var contour in contours.Contours)
-                count += contour.Points.Length;
+            Forget();
+            foreach (var piece in chars)
+            {
+                _pieces.Add(piece);
+                _written.Add(null);
+                _contours.Add(null);
+            }
         }
-        _offsets = new double[2 * count];
-        _velocities = new double[2 * count];
+        FollowOutlines();
         return chars.Count > 0;
+    }
+
+    // Flattening adds and drops points as an outline grows, so the springs follow each contour by fraction.
+    private void FollowOutlines()
+    {
+        var replaced = false;
+        var count = 0;
+        for (var i = 0; i < _pieces.Count; i++)
+        {
+            var contours = TextSplitter.ContoursOf(_pieces[i]);
+            replaced |= contours != _contours[i];
+            count += PointsIn(contours);
+        }
+        if (!replaced)
+            return;
+
+        var offsets = new double[2 * count];
+        var velocities = new double[2 * count];
+        var (from, to) = (0, 0);
+        for (var i = 0; i < _pieces.Count; i++)
+        {
+            var (old, current) = (_contours[i], TextSplitter.ContoursOf(_pieces[i]));
+            _contours[i] = current;
+            if (old is null || current is null || old.Contours.Length != current.Contours.Length)
+            {
+                from += PointsIn(old);
+                to += PointsIn(current);
+                continue;
+            }
+            for (var c = 0; c < current.Contours.Length; c++)
+            {
+                var (was, now) = (old.Contours[c].Points.Length, current.Contours[c].Points.Length);
+                Resample(_offsets, from, was, offsets, to, now);
+                Resample(_velocities, from, was, velocities, to, now);
+                from += was;
+                to += now;
+            }
+        }
+        _offsets = offsets;
+        _velocities = velocities;
+    }
+
+    private static int PointsIn(GlyphContours? contours)
+    {
+        var count = 0;
+        foreach (var contour in contours?.Contours ?? [])
+            count += contour.Points.Length;
+        return count;
+    }
+
+    private static void Resample(double[] source, int from, int was, double[] target, int to, int now)
+    {
+        for (var p = 0; p < now; p++)
+        {
+            var position = (double)p * was / now;
+            var left = (int)position;
+            var right = (left + 1) % was;
+            for (var axis = 0; axis < 2; axis++)
+                target[2 * (to + p) + axis] = Utils.Lerp(source[2 * (from + left) + axis], source[2 * (from + right) + axis], position - left);
+        }
     }
 
     private void Excite(Vector moved)
@@ -405,6 +463,7 @@ internal sealed class WarpComposer
         Restore();
         _pieces.Clear();
         _written.Clear();
+        _contours.Clear();
         _jelly?.Revert();
         _jelly = null;
         _moving = false;

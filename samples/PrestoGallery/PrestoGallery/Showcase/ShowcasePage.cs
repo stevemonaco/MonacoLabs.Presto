@@ -13,7 +13,7 @@ public abstract class ShowcasePage : UserControl
     protected ShowcasePage() => Scope = PrestoAvalonia.CreateScope(this);
 
     /// <summary>The page's lifetime, current while <see cref="OnAttached"/> runs; it reverts itself on detach.</summary>
-    public ControlScope Scope { get; }
+    public Scope Scope { get; }
 
     /// <summary>
     /// Whether the page fills the shell's viewport and scrolls inside itself (a chat log, a scroll story), instead of
@@ -40,7 +40,7 @@ public abstract class ShowcasePage : UserControl
         Scope.Execute(_ => OnAttached());
     }
 
-    // ControlScope stops listening for detach after its first revert, and a page can be attached again or replayed.
+    // The scope stops listening for detach after its first revert, and a page can be attached again or replayed.
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);

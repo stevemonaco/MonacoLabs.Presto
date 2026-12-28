@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Platform;
+using MonacoLabs.Presto.Text;
 using SkiaSharp;
 
 namespace MonacoLabs.Presto.Rendering.Skia;
@@ -14,8 +15,8 @@ internal static class SkiaOutlineReader
     private static readonly ConditionalWeakTable<GlyphTypeface, SKTypeface?> s_faces = new();
     private static readonly uint[] s_colorTables = [Tag("COLR"), Tag("CBDT"), Tag("sbix"), Tag("SVG ")];
 
-    /// <summary>Whether Skia built <paramref name="geometry"/>.</summary>
-    public static bool CanRead(Geometry geometry) => PlatformImpl(geometry) is { } impl && IsSkia(impl);
+    /// <summary>Whether Skia built <paramref name="geometry"/>, through SkiaSharp.</summary>
+    public static bool CanRead(Geometry geometry) => AvaloniaSkia.DrawsWithSkiaSharp && PlatformImpl(geometry) is { } impl && AvaloniaSkia.Made(impl);
 
     /// <inheritdoc cref="IRenderBackend.ReadOutline(Geometry)"/>
     public static OutlineSegment[]? Read(Geometry geometry) => PathOf(geometry) is { } path ? Segments(path) : null;
@@ -27,51 +28,42 @@ internal static class SkiaOutlineReader
         var top = 0d;
         foreach (var line in layout.TextLines)
         {
-            var x = line.Start;
-            var index = line.FirstTextSourceIndex;
-            foreach (var run in line.TextRuns)
+            foreach (var (run, offset, left) in ShapedRuns.Of(line))
             {
-                if (run is ShapedTextRun { GlyphRun: var glyphs } && Face(DefaultInstance(glyphs.GlyphTypeface)) is { } face)
+                var glyphs = run.GlyphRun;
+                if (Face(DefaultInstance(glyphs.GlyphTypeface)) is not { } face)
+                    continue;
+                var simulations = SkiaSimulations(glyphs.GlyphTypeface);
+                // As Avalonia.Skia simulates bold and oblique.
+                using var font = new SKFont(face, (float)glyphs.FontRenderingEmSize)
                 {
-                    // Clusters count from the run's shaping, not the layout's text, and RTL runs list them in reverse.
-                    var firstCluster = int.MaxValue;
-                    foreach (var glyph in glyphs.GlyphInfos)
-                        firstCluster = Math.Min(firstCluster, glyph.GlyphCluster);
-                    var from = start - index + firstCluster;
-                    var simulations = SkiaSimulations(glyphs.GlyphTypeface);
-                    // As Avalonia.Skia simulates bold and oblique.
-                    using var font = new SKFont(face, (float)glyphs.FontRenderingEmSize)
+                    Embolden = simulations.HasFlag(FontSimulations.Bold),
+                    SkewX = simulations.HasFlag(FontSimulations.Oblique) ? -0.3f : 0,
+                };
+                var instance = !ReferenceEquals(DefaultInstance(glyphs.GlyphTypeface), glyphs.GlyphTypeface);
+                var scale = (float)(glyphs.FontRenderingEmSize / glyphs.GlyphTypeface.Metrics.DesignEmHeight);
+                var advance = left;
+                foreach (var glyph in glyphs.GlyphInfos)
+                {
+                    var index = offset + glyph.GlyphCluster;
+                    if (index >= start && index < start + length && glyph.GlyphIndex != 0)
                     {
-                        Embolden = simulations.HasFlag(FontSimulations.Bold),
-                        SkewX = simulations.HasFlag(FontSimulations.Oblique) ? -0.3f : 0,
-                    };
-                    var instance = !ReferenceEquals(DefaultInstance(glyphs.GlyphTypeface), glyphs.GlyphTypeface);
-                    var scale = (float)(glyphs.FontRenderingEmSize / glyphs.GlyphTypeface.Metrics.DesignEmHeight);
-                    var advance = x;
-                    foreach (var glyph in glyphs.GlyphInfos)
-                    {
-                        if (glyph.GlyphCluster >= from && glyph.GlyphCluster < from + length && glyph.GlyphIndex != 0)
+                        var originX = (float)(advance + glyph.GlyphOffset.X);
+                        var originY = (float)(top + line.Baseline + glyph.GlyphOffset.Y);
+                        if (instance && InstanceOutline(glyphs.GlyphTypeface, glyph.GlyphIndex) is { } designed)
                         {
-                            var originX = (float)(advance + glyph.GlyphOffset.X);
-                            var originY = (float)(top + line.Baseline + glyph.GlyphOffset.Y);
-                            if (instance && InstanceOutline(glyphs.GlyphTypeface, glyph.GlyphIndex) is { } designed)
-                            {
-                                // In design units with y up, as Avalonia reads the glyf outline at the instance's coordinates.
-                                var place = SKMatrix.CreateScale(scale, -scale).PostConcat(SKMatrix.CreateSkew(font.SkewX, 0)).PostConcat(SKMatrix.CreateTranslation(originX, originY));
-                                path.AddPath(designed, in place);
-                            }
-                            else if (font.GetGlyphPath(glyph.GlyphIndex) is { } outline)
-                            {
-                                using (outline)
-                                    path.AddPath(outline, originX, originY);
-                            }
+                            // In design units with y up, as Avalonia reads the glyf outline at the instance's coordinates.
+                            var place = SKMatrix.CreateScale(scale, -scale).PostConcat(SKMatrix.CreateSkew(font.SkewX, 0)).PostConcat(SKMatrix.CreateTranslation(originX, originY));
+                            path.AddPath(designed, in place);
                         }
-                        advance += glyph.GlyphAdvance;
+                        else if (font.GetGlyphPath(glyph.GlyphIndex) is { } outline)
+                        {
+                            using (outline)
+                                path.AddPath(outline, originX, originY);
+                        }
                     }
+                    advance += glyph.GlyphAdvance;
                 }
-                if (run is DrawableTextRun drawable)
-                    x += drawable.Size.Width;
-                index += run.Length;
             }
             top += line.Height;
         }
@@ -104,7 +96,7 @@ internal static class SkiaOutlineReader
     /// <summary>The path Avalonia.Skia keeps for <paramref name="geometry"/>, owned by the geometry, or null when Skia did not build it.</summary>
     internal static SKPath? PathOf(Geometry geometry) => PlatformImpl(geometry) is { } impl ? PathOf(impl) : null;
 
-    internal static SKPath? PathOf(IGeometryImpl impl) => IsSkia(impl) ? FillPath(impl) : null;
+    internal static SKPath? PathOf(IGeometryImpl impl) => AvaloniaSkia.Made(impl) ? FillPath(impl) : null;
 
     // A Geometry hides its figures; Avalonia.Skia keeps them on its internal implementation as an SKPath.
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_PlatformImpl")]
@@ -126,9 +118,7 @@ internal static class SkiaOutlineReader
         glyphTypeface.FontSimulations & ~PlatformSimulations(glyphTypeface.PlatformTypeface);
 
     private static FontSimulations PlatformSimulations(IPlatformTypeface platform) =>
-        IsSkia(platform) ? PlatformSimulationsOf(platform) : FontSimulations.None;
-
-    private static bool IsSkia(object platform) => platform.GetType().Assembly == typeof(SkiaOptions).Assembly;
+        AvaloniaSkia.Made(platform) ? PlatformSimulationsOf(platform) : FontSimulations.None;
 
     private static SKTypeface? Load(GlyphTypeface glyphTypeface)
     {

@@ -182,7 +182,7 @@ internal sealed class ConnectorEnd : IDisposable
     private static Matrix ToParent(Visual visual)
     {
         var bounds = visual.Bounds;
-        var matrix = visual.HasMirrorTransform ? new Matrix(-1, 0, 0, 1, bounds.Width, 0) : Matrix.Identity;
+        var matrix = OverlayLayers.Mirror(visual.HasMirrorTransform, bounds.Width);
         var origin = (Vector)visual.RenderTransformOrigin.ToPixels(bounds.Size);
         if (visual.RenderTransform is { } transform)
             matrix *= About(origin, transform.Value);

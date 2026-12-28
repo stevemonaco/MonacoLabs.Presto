@@ -4,17 +4,17 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
-using MonacoLabs.Presto.Gestures;
 
 namespace MonacoLabs.Presto.Controls;
 
-/// <summary>A toast <see cref="ToastHost.Show"/> added, whose countdown starts once it loads.</summary>
+/// <summary>A toast <see cref="ToastHost.Show"/> added, whose countdown starts once it loads and stops while it is off screen.</summary>
 public sealed class Toast
 {
     private readonly ToastHost _host;
     private readonly double _duration;
     private Control? _container;
     private Timer? _countdown;
+    private Control? _bar;
 
     internal Toast(ToastHost host, double duration)
     {
@@ -38,6 +38,7 @@ public sealed class Toast
         Swipe.SetDismiss(container, true);
         Swipe.SetCommand(container, new Swiped(this));
         container.Loaded += HandleLoaded;
+        container.DetachedFromVisualTree += HandleDetached;
         container.PropertyChanged += HandlePropertyChanged;
     }
 
@@ -46,14 +47,27 @@ public sealed class Toast
         if (_container is not { } container)
             return;
         container.Loaded -= HandleLoaded;
+        container.DetachedFromVisualTree -= HandleDetached;
         container.PropertyChanged -= HandlePropertyChanged;
     }
 
     private void HandleLoaded(object? sender, RoutedEventArgs e)
     {
-        if (_countdown is not null)
-            return;
+        if (_countdown is null)
+            _host.Announce(_container!);
         var bar = _container!.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => ToastHost.GetCountdown(control) is not null);
+        if (_countdown is null || (bar is not null && bar != _bar))
+            Start(bar);
+        Hold();
+    }
+
+    private void HandleDetached(object? sender, VisualTreeAttachmentEventArgs e) => _countdown?.Pause();
+
+    private void Start(Control? bar)
+    {
+        var elapsed = _countdown?.CurrentTime ?? 0;
+        _countdown?.Cancel();
+        _bar = bar;
         if (bar is null)
         {
             _countdown = Presto.CreateTimer(new TimerParams { Duration = _duration, OnComplete = _ => Dismiss() });
@@ -67,9 +81,10 @@ public sealed class Toast
                 Duration = _duration,
                 Ease = Eases.None,
                 OnComplete = _ => Dismiss(),
+                WhenDetached = WhenDetached.Continue,
             });
         }
-        Hold();
+        _countdown.Seek(elapsed);
     }
 
     private void HandlePropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -80,7 +95,8 @@ public sealed class Toast
 
     private void Hold()
     {
-        if (_container is { IsPointerOver: true } or { IsKeyboardFocusWithin: true })
+        // Both flags turn false as the container detaches.
+        if (_container is { IsPointerOver: true } or { IsKeyboardFocusWithin: true } || !_container!.IsAttachedToVisualTree())
             _countdown?.Pause();
         else
             _countdown?.Resume();

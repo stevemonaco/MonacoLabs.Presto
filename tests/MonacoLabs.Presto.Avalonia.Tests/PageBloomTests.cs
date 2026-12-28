@@ -111,6 +111,69 @@ public sealed class PageBloomTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void AReturningPageOpensFromTheCircleItStoodAt()
+    {
+        var (first, second) = (Page(Brushes.Blue), Page(Brushes.Green));
+        var window = Show(new Grid { Children = { first, second } });
+        Tick();
+        var transition = Recipes.PageBloom();
+        using var forward = new CancellationTokenSource();
+        using var back = new CancellationTokenSource();
+        Press(window, new Point(30, 40));
+        _ = transition.Start(first, second, true, forward.Token);
+        Frames.Advance(Bloom / 3, 16);
+        forward.Cancel();
+        _ = transition.Start(second, first, false, back.Token);
+        Frames.Advance(32, 16);
+        var stood = Assert.IsType<EllipseGeometry>(second.Clip).Rect;
+        Press(window, new Point(150, 150));
+
+        back.Cancel();
+        var again = transition.Start(first, second, true, CancellationToken.None);
+
+        var last = Assert.IsType<EllipseGeometry>(second.Clip).Rect;
+        Assert.Equal(stood, last);
+        for (var elapsed = 0d; elapsed < Bloom * .8; elapsed += 16)
+        {
+            Frames.Advance(16);
+            var circle = Assert.IsType<EllipseGeometry>(second.Clip).Rect;
+            Assert.Equal(30, circle.Center.X, 6);
+            Assert.Equal(40, circle.Center.Y, 6);
+            Assert.True(circle.Width >= last.Width, $"the circle shrank from {last.Width} to {circle.Width}");
+            last = circle;
+        }
+        Settle(() => again.IsCompleted);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(second.Clip);
+        Assert.False(second.IsAnimating(Visual.ClipProperty));
+        Assert.False(first.IsVisible);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(.3)]
+    [InlineData(.75)]
+    public void ThePageBloomedAgainMidRiseShowsItsChildrenAtRest(double left)
+    {
+        var (first, second) = (Page(Brushes.Blue, tiles: 3), Page(Brushes.Green, tiles: 3));
+        var tiles = ((Panel)second.Child!).Children;
+        tiles[2].Opacity = .5;
+        Show(new Grid { Children = { first, second } });
+        Tick();
+        var transition = Recipes.PageBloom();
+        _ = transition.Start(first, second, true, CancellationToken.None);
+        Frames.Advance(Bloom * left, 16);
+        _ = transition.Start(second, first, false, CancellationToken.None);
+        Frames.Advance(32, 16);
+
+        var again = transition.Start(first, second, true, CancellationToken.None);
+        Settle(() => again.IsCompleted);
+        Frames.Advance(2000, 16);
+
+        Assert.Equal([1, 1, .5], tiles.Select(tile => tile.Opacity));
+        Assert.All(tiles, tile => Assert.Equal(0d, Presto.Get(tile, "Y")));
+    }
+
+    [AvaloniaFact]
     public void ReducedFadesTheNewPageInWithNoBloom()
     {
         var (window, host) = ShowBloomHost();
@@ -163,7 +226,7 @@ public sealed class PageBloomTests : CompositorTestBase
     }
 
     [AvaloniaFact]
-    public void AThemeRevealShowsTheNewLookInACircleOverTheOldThenRemovesItsPictures()
+    public async Task AThemeRevealShowsTheNewLookInACircleOverTheOldThenRemovesItsPictures()
     {
         var content = new Border { Background = Brushes.Red };
         var toggle = new Border { Width = 20, Height = 20, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
@@ -171,7 +234,7 @@ public sealed class PageBloomTests : CompositorTestBase
         Tick();
         var layer = OverlayLayer.GetOverlayLayer(window)!;
 
-        Recipes.ThemeReveal(window, () => content.Background = Brushes.Blue, toggle, duration: 400, ease: "linear");
+        var ended = Recipes.ThemeReveal(window, () => content.Background = Brushes.Blue, toggle, duration: 400, ease: "linear").ThenOrCancel();
         Frames.Advance(200, 20);
         Tick();
 
@@ -181,6 +244,7 @@ public sealed class PageBloomTests : CompositorTestBase
 
         Frames.Advance(400, 20);
         Settle(() => layer.Children.Count == 0);
+        await ended;
     }
 
     [AvaloniaFact]
@@ -221,8 +285,40 @@ public sealed class PageBloomTests : CompositorTestBase
         else
             reveal.Cancel();
 
-        Settle(() => layer.Children.Count == 0);
         Assert.Empty(layer.Children);
+    }
+
+    [AvaloniaFact]
+    public void AThemeRevealWhoseSurfaceDetachesRemovesItsPictures()
+    {
+        var surface = new Border { Background = Brushes.Red };
+        var root = new Grid { Children = { surface } };
+        var window = Show(root);
+        Tick();
+        var layer = OverlayLayer.GetOverlayLayer(window)!;
+        var reveal = Recipes.ThemeReveal(surface, () => surface.Background = Brushes.Blue, duration: 400);
+        Frames.Advance(50, 10);
+        Assert.Single(layer.Children);
+
+        root.Children.Remove(surface);
+
+        Assert.Empty(layer.Children);
+        Assert.True(reveal.Paused);
+    }
+
+    [AvaloniaFact]
+    public void AThemeRevealWhoseChangeThrowsLeavesNothing()
+    {
+        var content = new Border { Background = Brushes.Red };
+        var window = Show(content);
+        Tick();
+        var layer = OverlayLayer.GetOverlayLayer(window)!;
+
+        var thrown = Assert.Throws<InvalidOperationException>(() => Recipes.ThemeReveal(window, () => throw new InvalidOperationException("change")));
+
+        Assert.Equal("change", thrown.Message);
+        Assert.Empty(layer.Children);
+        Assert.Null(Presto.Engine._head);
     }
 
     private (Window Window, TransitioningContentControl Host) ShowBloomHost()

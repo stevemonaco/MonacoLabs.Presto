@@ -11,7 +11,7 @@ using MonacoLabs.Presto.Diagnostics;
 namespace MonacoLabs.Presto.Compositor;
 
 /// <summary>
-/// A layout transition played as FLIP on the compositor (COMPOSITOR-PLAN §4.4): where the control was and where
+/// A layout transition played as FLIP on the compositor: where the control was and where
 /// layout has just put it are measured on the UI thread, the move is inverted onto the composition <c>Translation</c>, and
 /// the render thread eases that back to identity, so the transition keeps running while the UI thread is busy. A move that carries
 /// one end of a connector is eased on the UI thread instead, in step with the line.
@@ -492,7 +492,7 @@ public sealed class LayoutTransition : IRevertible, IReleasable, ICompositorTrac
         Start(element, move, ref _translating);
         if (!scaled)
             return;
-        // The inverse scale is anchored on the corner the offset math used, not on the middle a §4.3 rotation centers on.
+        // The inverse scale is anchored on the corner the offset math used, not on the middle a rotation centers on.
         element.StopAnimation("CenterPoint");
         Anchor(element, default);
         Start(element, CompositorCompiler.Segment(CompositorTrackKind.Scale, scale, [1, 1, 1], mirror, [easeScale]), ref _scaling);

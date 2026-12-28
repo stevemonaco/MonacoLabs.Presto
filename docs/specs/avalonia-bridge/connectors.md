@@ -133,6 +133,11 @@ A `Connector` is a control that draws a line between two others, stays attached 
 - **BRIDGE-CONNECTOR-039** — Light shall show only on the drawn slice, and the dashes shall keep their places on the line while `Draw` moves the start of the slice.
   - Tests: `ConnectorPulseTests.LightShowsOnlyOnTheDrawnSlice`, `ConnectorPulseTests.DashesStayPutWhileDrawMovesTheStartOfTheLine`
 
+### Accessibility
+
+- **BRIDGE-CONNECTOR-042** — A connector shall be no control element to automation, also while a pulse or a flow runs.
+  - Tests: `ConnectorTests.ItIsNoAutomationElementAtRestOrWithLightRunning`
+
 ### Defaults
 
 - **BRIDGE-CONNECTOR-028** — When a side is not set, it shall be `Auto`.

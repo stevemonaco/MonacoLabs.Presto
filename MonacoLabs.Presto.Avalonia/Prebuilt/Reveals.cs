@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 
 namespace MonacoLabs.Presto.Prebuilt;
@@ -27,15 +28,15 @@ public static class Reveals
     /// <summary>Reveals the element from the center of <paramref name="from"/>, such as the button that opened it.</summary>
     public static AnimationBuilder CircularReveal(Visual from, double? duration = null, double? delay = null, EaseValue? ease = null) =>
         Circle((FunctionValue)((target, _, _) => TweenValue.Of(
-            from.TranslatePoint(new Point(from.Bounds.Width / 2, from.Bounds.Height / 2), (Visual)target) is { } center
-                ? new RelativePoint(center, RelativeUnit.Absolute)
+            OverlayLayers.Between(from, (Visual)target) is { } toTarget
+                ? new RelativePoint(CenterOf(from).Transform(toTarget), RelativeUnit.Absolute)
                 : RelativePoint.Center)), duration, delay, ease);
 
     /// <summary>
     /// Reveals a change to <paramref name="surface"/>, such as a theme switch, in a circle grown from the center of
     /// <paramref name="from"/> (the surface's center when null): the surface is drawn before and after
     /// <paramref name="change"/> runs, and the new picture is revealed over the old one in the surface's overlay layer,
-    /// both removed when the reveal ends, is canceled or is reverted.
+    /// both removed when the reveal ends, is canceled or is reverted, or the surface leaves the visual tree.
     /// </summary>
     /// <remarks>
     /// A reveal started on a surface while another runs there removes the earlier one; a <see cref="TopLevel"/> surface
@@ -48,7 +49,15 @@ public static class Reveals
         var before = Snapshot(surface);
         if (s_running.TryGetValue(surface, out var running))
             running();
-        change();
+        try
+        {
+            change();
+        }
+        catch
+        {
+            before.Dispose();
+            throw;
+        }
         (surface as Layoutable)?.UpdateLayout();
         var after = Snapshot(surface);
 
@@ -57,15 +66,16 @@ public static class Reveals
         var pictures = new Panel
         {
             IsHitTestVisible = false,
+            FlowDirection = FlowDirection.LeftToRight,
             Children = { new Image { Source = before, Width = size.Width, Height = size.Height }, revealed },
         };
-        var at = surface.TranslatePoint(default, layer) ?? default;
+        var at = new Rect(surface.Bounds.Size).TransformToAABB(OverlayLayers.ToLayer(surface, layer) ?? Matrix.Identity).Position;
         Canvas.SetLeft(pictures, at.X);
         Canvas.SetTop(pictures, at.Y);
         layer.Children.Add(pictures);
 
-        var origin = from?.TranslatePoint(new Point(from.Bounds.Width / 2, from.Bounds.Height / 2), surface) is { } point
-            ? new RelativePoint(point, RelativeUnit.Absolute)
+        var origin = from is not null && OverlayLayers.ToLayer(from, layer) is { } toLayer
+            ? new RelativePoint(CenterOf(from).Transform(toLayer) - at, RelativeUnit.Absolute)
             : RelativePoint.Center;
         var reveal = CircularReveal(origin, duration, ease: ease).Animate(revealed);
         Action remove = null!;
@@ -73,15 +83,21 @@ public static class Reveals
         {
             if (!layer.Children.Remove(pictures))
                 return;
-            reveal.Revert();
+            surface.DetachedFromVisualTree -= HandleDetached;
+            // One that has completed has yet to resolve ThenOrCancel, which a revert would cancel.
+            if (!reveal.Completed)
+                reveal.Revert();
             before.Dispose();
             after.Dispose();
             if (s_running.TryGetValue(surface, out var current) && current == remove)
                 s_running.Remove(surface);
         };
         s_running.AddOrUpdate(surface, remove);
-        _ = reveal.ThenOrCancel().ContinueWith(_ => remove(), TaskScheduler.FromCurrentSynchronizationContext());
+        surface.DetachedFromVisualTree += HandleDetached;
+        reveal.ReleaseWhenEnded(_ => remove());
         return reveal;
+
+        void HandleDetached(object? sender, VisualTreeAttachmentEventArgs e) => remove();
     }
 
     internal static AnimationBuilder Circle(TweenValue center, double? duration, double? delay, EaseValue? ease)
@@ -93,5 +109,7 @@ public static class Reveals
             .WhenReduced(reduced => reduced.Opacity(from: 0).Duration(tokens.Short));
     }
 
-    private static WriteableBitmap Snapshot(Visual surface) => VisualSnapshot.Render(surface, TopLevel.GetTopLevel(surface)?.RenderScaling ?? 1);
+    private static WriteableBitmap Snapshot(Visual surface) => Snapshots.Render(surface, TopLevel.GetTopLevel(surface)?.RenderScaling ?? 1);
+
+    private static Point CenterOf(Visual visual) => new(visual.Bounds.Width / 2, visual.Bounds.Height / 2);
 }

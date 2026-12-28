@@ -24,11 +24,6 @@ public partial class ShaderLabPage : ShowcasePage
 {
     private const double ScrubDuration = 2000;
 
-    private static readonly ShaderUniform SizeUniform = new("size", ShaderUniformType.Float2);
-    private static readonly ShaderUniform TimeUniform = new("time", ShaderUniformType.Float);
-    private static readonly ShaderUniform PointerUniform = new("pointer", ShaderUniformType.Float2);
-    private static readonly ShaderUniform ProgressUniform = new("progress", ShaderUniformType.Float);
-
     private static readonly IReadOnlyList<ImmutableSolidColorBrush> Swatches =
         [Palette.Background, Palette.Surface, Palette.Ink, .. Palette.AccentBrushRamp, Palette.Aqua, Palette.Amber, Palette.Coral, Palette.Violet, Palette.Lime, Palette.Rose];
 
@@ -55,14 +50,14 @@ public partial class ShaderLabPage : ShowcasePage
     {
         _preset = preset;
         Host(preset.CreateEffect());
-        Editor.Text = preset.Program.Source;
+        Editor.Text = preset.Program.Sksl;
         BuildControls();
     }
 
     private void EditorChanged(object? sender, TextChangedEventArgs e)
     {
         _debounce?.Cancel();
-        if (Editor.Text == _effect.Program.Source)
+        if (Editor.Text == _effect.Program.Sksl)
         {
             ErrorBox.IsVisible = false;
             return;
@@ -119,10 +114,10 @@ public partial class ShaderLabPage : ShowcasePage
         if (!this.IsAttachedToVisualTree())
             return;
         var uniforms = _effect.Program.Uniforms;
-        Bar.IsVisible = uniforms.Contains(ProgressUniform);
+        Bar.IsVisible = uniforms.Any(IsProgress);
         Scope.Execute(_ =>
         {
-            if (!_preset.OnCanvas && uniforms.Contains(TimeUniform))
+            if (!_preset.OnCanvas && uniforms.Any(IsTime))
             {
                 #region snippet ShaderLabTime
                 _time = Presto.Animate(_effect, b => b.Property("time", from: 0, to: 60).Duration(60_000).Ease(Eases.None).Loop()
@@ -145,15 +140,20 @@ public partial class ShaderLabPage : ShowcasePage
         });
     }
 
+    private static bool IsTime(ShaderUniform uniform) => uniform is { Name: "time", Type: ShaderUniformType.Float };
+
+    private static bool IsProgress(ShaderUniform uniform) => uniform is { Name: "progress", Type: ShaderUniformType.Float };
+
     private bool IsSupplied(ShaderUniform uniform) =>
-        uniform == SizeUniform || uniform == TimeUniform || (uniform == PointerUniform && _preset.OnCanvas);
+        IsTime(uniform) || uniform is { Name: "size", Type: ShaderUniformType.Float2 } ||
+        (_preset.OnCanvas && uniform is { Name: "pointer", Type: ShaderUniformType.Float2 });
 
     private void BuildControls()
     {
         Uniforms.Children.Clear();
         foreach (var uniform in _effect.Program.Uniforms)
         {
-            if (IsSupplied(uniform) || uniform == ProgressUniform)
+            if (IsSupplied(uniform) || IsProgress(uniform))
                 continue;
             Uniforms.Children.Add(uniform.Type switch
             {
@@ -272,7 +272,7 @@ public partial class ShaderLabPage : ShowcasePage
     private string CSharp()
     {
         var code = new StringBuilder("private static readonly ShaderProgram Program = ShaderProgram.Shader(\"\"\"\n");
-        foreach (var line in _effect.Program.Source.ReplaceLineEndings("\n").TrimEnd().Split('\n'))
+        foreach (var line in _effect.Program.Sksl!.ReplaceLineEndings("\n").TrimEnd().Split('\n'))
             code.Append("    ").Append(line).Append('\n');
         code.Append("    \"\"\");\n\nvar effect = new ShaderEffect(Program);\n");
         foreach (var uniform in _effect.Program.Uniforms)

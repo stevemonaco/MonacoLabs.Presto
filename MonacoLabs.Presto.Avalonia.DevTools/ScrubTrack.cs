@@ -59,10 +59,8 @@ internal sealed class ScrubTrack : Control
     {
         if (root != _root)
         {
+            Clear();
             _root = root;
-            LabelTexts.Clear();
-            BarTexts.Clear();
-            _children = -1;
         }
         Highlight = highlight;
         var children = 0;
@@ -79,6 +77,16 @@ internal sealed class ScrubTrack : Control
         _drawn = drawn;
         InvalidateVisual();
         return true;
+    }
+
+    /// <summary>Lets go of the root and the texts drawn for it; a scrub in progress goes on.</summary>
+    internal void Clear()
+    {
+        _root = null;
+        _drawn = 0;
+        _children = -1;
+        LabelTexts.Clear();
+        BarTexts.Clear();
     }
 
     protected override Size MeasureOverride(Size availableSize)

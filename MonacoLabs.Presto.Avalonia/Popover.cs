@@ -105,6 +105,14 @@ public static class Popover
     /// <summary>Sets the builder played on <paramref name="element"/>'s presenter before its popup closes.</summary>
     public static void SetClose(AvaloniaObject element, AnimationBuilder? value) => element.SetValue(CloseProperty, value);
 
+    /// <summary>
+    /// Has the static constructor register the class handlers, which any use of the class does too, so a popup is watched
+    /// even in an app that only sets <see cref="OpenProperty"/> or <see cref="CloseProperty"/>.
+    /// </summary>
+    internal static void Install()
+    {
+    }
+
     private static void Start(AvaloniaObject owner, Control presenter, Popup popup)
     {
         if (Design.IsDesignMode || owner.GetValue(RunProperty) is not null)

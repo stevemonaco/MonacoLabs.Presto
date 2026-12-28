@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using MonacoLabs.Presto;
-using MonacoLabs.Presto.Values;
 
 namespace PrestoGallery.Builder;
 

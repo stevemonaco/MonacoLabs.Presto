@@ -4,7 +4,7 @@ namespace MonacoLabs.Presto.Values;
 /// Converts a decomposed value to a target unit. Only the angle units <c>deg</c>, <c>rad</c> and <c>turn</c> are scaled;
 /// upstream measures every other unit against a DOM clone, and without layout the core adopts the target unit 1:1.
 /// </summary>
-public static class UnitConverter
+internal static class UnitConverter
 {
     /// <summary>Rewrites <paramref name="value"/> in <paramref name="unit"/>, scaling its number only when both units are angles.</summary>
     public static void Convert(DecomposedValue value, string unit)

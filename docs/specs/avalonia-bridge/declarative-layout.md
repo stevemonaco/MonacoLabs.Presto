@@ -9,6 +9,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/LayoutArm.cs
   - MonacoLabs.Presto.Avalonia/ItemChanges.cs
   - MonacoLabs.Presto.Avalonia/ItemTransfers.cs
+  - MonacoLabs.Presto.Avalonia/ItemContainers.cs
   - MonacoLabs.Presto.Avalonia/Compositor/LayoutTransition.cs
 types: []
 tests:

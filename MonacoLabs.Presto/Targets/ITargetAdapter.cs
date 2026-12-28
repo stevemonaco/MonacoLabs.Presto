@@ -2,7 +2,7 @@ namespace MonacoLabs.Presto.Targets;
 
 /// <summary>
 /// Resolves animatable properties on a family of targets. Adapters registered in <see cref="Presto.Adapters"/> are asked in
-/// order; the first one that handles the target and returns an accessor wins, otherwise <see cref="ObjectTargetAdapter"/> does.
+/// order; the first one that handles the target and returns an accessor wins, otherwise the core reaches the target's public members, or a dictionary's entries.
 /// </summary>
 public interface ITargetAdapter
 {

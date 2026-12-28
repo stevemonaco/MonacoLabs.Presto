@@ -1,5 +1,8 @@
 using System.ComponentModel;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Headless;
@@ -298,6 +301,47 @@ public sealed class PagerTests : CompositorTestBase
 
         touch.Up(1, new Point(100, 100));
         Frames.Advance(1100, 20);
+        Assert.Equal(1, pager.SelectedIndex);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(PointerType.Touch)]
+    [InlineData(PointerType.Mouse)]
+    public void ACanceledPressStopsHoldingAutoplay(PointerType type)
+    {
+        var (window, pager) = Stage();
+        pager.AutoplayInterval = 1000;
+        var pointer = new Touch(window).Press(1, new Point(100, 100), type);
+        Frames.Advance(3000, 20);
+        Assert.Equal(0, pager.SelectedIndex);
+
+        pointer.Capture(null);
+        Frames.Advance(1100, 20);
+
+        Assert.Equal(1, pager.SelectedIndex);
+    }
+
+    [AvaloniaFact]
+    public void AScrollThatStartsOnAButtonInASlideStopsHoldingAutoplay()
+    {
+        var (window, page, pager) = Feed();
+        ((Border)pager.Slides[0]).Child = new Button { Width = 100, Height = 100, HorizontalAlignment = HorizontalAlignment.Center };
+        pager.AutoplayInterval = 1000;
+        Tick();
+        var touch = new Touch(window);
+
+        var pressed = touch.Press(1, new Point(100, 100));
+        Assert.NotNull(((Visual)pressed.Captured!).FindAncestorOfType<Button>(includeSelf: true));
+        Frames.Advance(3000, 20);
+        Assert.Equal(0, pager.SelectedIndex);
+        for (var i = 1; i <= 5; i++)
+        {
+            Frames.Advance(20);
+            touch.Move(1, new Point(100, 100 - (10 * i)));
+        }
+        Assert.True(page.Offset.Y > 0);
+        Frames.Advance(1100, 20);
+
         Assert.Equal(1, pager.SelectedIndex);
     }
 
@@ -702,6 +746,33 @@ public sealed class PagerTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void APagerDetachedMidDragAutoplaysAndSettlesOnceAttachedAgain()
+    {
+        var (window, pager) = Stage();
+        pager.AutoplayInterval = 1000;
+        var touch = new Touch(window);
+        touch.Press(1, new Point(150, 100));
+        Frames.Advance(20);
+        touch.Move(1, new Point(100, 100));
+        Frames.Advance(20);
+        Assert.True(pager.Position.Value > 0);
+
+        var host = (Panel)pager.Parent!;
+        host.Children.Remove(pager);
+        host.Children.Add(pager);
+        Tick();
+        Assert.Equal(0, pager.Position.Value);
+        Frames.Advance(1100, 20);
+        Assert.Equal(1, pager.SelectedIndex);
+
+        pager.AutoplayInterval = 0;
+        Frames.Advance(2000, 20);
+        new Touch(window).Drag(Frames, new Point(170, 100), new Vector(-120, 0));
+        Frames.Advance(3000, 20);
+        Assert.Equal(2, pager.SelectedIndex);
+    }
+
+    [AvaloniaFact]
     public void ABindingWithNoModeWritesPagingBackToTheSource()
     {
         var (_, pager) = Stage();
@@ -799,6 +870,143 @@ public sealed class PagerTests : CompositorTestBase
         Assert.False(handled);
         Assert.Equal(0, pager.SelectedIndex);
     }
+
+    [AvaloniaFact]
+    public void ToAutomationItIsAPaneWithASettableRangeOverItsSlides()
+    {
+        var (_, pager) = Stage();
+        AutomationProperties.SetName(pager, "Photos");
+        pager.SelectedIndex = 1;
+
+        var peer = ControlAutomationPeer.CreatePeerForElement(pager);
+        var range = peer.GetProvider<IRangeValueProvider>()!;
+
+        Assert.Equal(AutomationControlType.Pane, peer.GetAutomationControlType());
+        Assert.True(peer.IsControlElement());
+        Assert.Equal("Photos", peer.GetName());
+        Assert.False(range.IsReadOnly);
+        Assert.Equal((1, 4, 2), (range.Minimum, range.Maximum, range.Value));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(3, false, 2)]
+    [InlineData(2.6, false, 2)]
+    [InlineData(2.4, false, 1)]
+    [InlineData(9, false, 3)]
+    [InlineData(-1e300, false, 0)]
+    [InlineData(5, true, 0)]
+    [InlineData(0, true, 3)]
+    public void SettingTheRangeGoesToTheNearestSlide(double value, bool loop, int slide)
+    {
+        var (_, pager) = Stage();
+        pager.Loop = loop;
+
+        ControlAutomationPeer.CreatePeerForElement(pager).GetProvider<IRangeValueProvider>()!.SetValue(value);
+        Frames.Advance(3000, 20);
+
+        Assert.Equal(slide, pager.SelectedIndex);
+        Assert.Equal(slide, ((pager.Position.Value % 4) + 4) % 4, 3);
+    }
+
+    [AvaloniaFact]
+    public void SettingTheRangeOfADisabledPagerThrows()
+    {
+        var (_, pager) = Stage();
+        pager.IsEnabled = false;
+        var range = ControlAutomationPeer.CreatePeerForElement(pager).GetProvider<IRangeValueProvider>()!;
+
+        Assert.Throws<ElementNotEnabledException>(() => range.SetValue(3));
+
+        Assert.Equal(0, pager.SelectedIndex);
+    }
+
+    [AvaloniaFact]
+    public void ToAutomationAnEmptyPagerHasNoRange()
+    {
+        var pager = new Pager { SelectedIndex = 2 };
+        var peer = ControlAutomationPeer.CreatePeerForElement(pager);
+        var values = AutomationTree.Changes<double>(pager, RangeValuePatternIdentifiers.ValueProperty);
+        var maxima = AutomationTree.Changes<double>(pager, RangeValuePatternIdentifiers.MaximumProperty);
+
+        Assert.Equal(AutomationControlType.Pane, peer.GetAutomationControlType());
+        Assert.Null(peer.GetProvider<IRangeValueProvider>());
+        Assert.Empty(SlidesRead(pager));
+        pager.SelectedIndex = 0;
+
+        pager.Slides.Add(new Border());
+        Assert.NotNull(peer.GetProvider<IRangeValueProvider>());
+        Assert.Equal([(0, 1)], maxima);
+
+        pager.Slides.Clear();
+        Assert.Null(peer.GetProvider<IRangeValueProvider>());
+        Assert.Single(maxima);
+        Assert.Empty(values);
+    }
+
+    [AvaloniaFact]
+    public void AutomationHearsOfASlideOnceAsItIsSelectedAndNotAsTheStripMoves()
+    {
+        var (window, pager) = Stage();
+        var values = AutomationTree.Changes<double>(pager, RangeValuePatternIdentifiers.ValueProperty);
+        var maxima = AutomationTree.Changes<double>(pager, RangeValuePatternIdentifiers.MaximumProperty);
+
+        pager.GoTo(2);
+        Assert.Equal([(1, 3)], values);
+        Frames.Advance(3000, 20);
+        Assert.Single(values);
+
+        new Touch(window).Drag(Frames, new Point(50, 100), new Vector(120, 0));
+        Frames.Advance(3000, 20);
+        Assert.Equal([(1, 3), (3, 2)], values);
+        Assert.Empty(maxima);
+
+        pager.Slides.Add(new Border());
+        pager.Slides.Move(4, 3);
+        Assert.Equal([(4, 5)], maxima);
+        Assert.Equal(2, values.Count);
+    }
+
+    [AvaloniaFact]
+    public void OnlyTheSelectedSlideIsInTheAutomationTree()
+    {
+        var (_, pager) = Stage();
+        Assert.Equal([pager.Slides[0]], SlidesRead(pager));
+        var strip = ControlAutomationPeer.CreatePeerForElement(pager).GetChildren().Single();
+        Assert.False(strip.IsControlElement());
+        var refreshed = 0;
+        strip.ChildrenChanged += (_, _) => refreshed++;
+
+        pager.GoTo(2);
+        Assert.Equal([pager.Slides[2]], SlidesRead(pager));
+        Frames.Advance(3000, 20);
+        Assert.Equal(1, refreshed);
+
+        pager.Slides.RemoveAt(0);
+        Assert.Equal([pager.Slides[2]], SlidesRead(pager));
+        pager.Slides.RemoveAt(2);
+        Assert.Equal([pager.Slides[1]], SlidesRead(pager));
+
+        pager.Slides[1].IsVisible = false;
+        Assert.Empty(SlidesRead(pager));
+        pager.Slides[1].IsVisible = true;
+        Assert.Equal([pager.Slides[1]], SlidesRead(pager));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(PagerIndicatorMode.Dots)]
+    [InlineData(PagerIndicatorMode.Progress)]
+    public void NeitherTheIndicatorNorItsDotsAreControlElements(PagerIndicatorMode mode)
+    {
+        var (_, pager) = Stage();
+        var peer = ControlAutomationPeer.CreatePeerForElement(Indicator(pager, mode));
+
+        Assert.False(peer.IsControlElement());
+        Assert.NotEmpty(peer.GetChildren());
+        Assert.All(peer.GetChildren(), dot => Assert.False(dot.IsControlElement()));
+    }
+
+    private static Control[] SlidesRead(Pager pager) =>
+        [.. ControlAutomationPeer.CreatePeerForElement(pager).GetChildren().Single().GetChildren().Select(slide => ((ControlAutomationPeer)slide).Owner)];
 
     private static double StripX(Pager pager) => Convert.ToDouble(PrestoAvalonia.Get(pager.GetVisualChildren().Single(), "X"));
 

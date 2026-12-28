@@ -149,7 +149,7 @@ internal sealed class PointerTracker
         {
             var tracker = _tracker!;
             var position = tracker._position;
-            if (tracker._pointer is null || _control.GetVisualParent() is not { } parent || parent.TransformToVisual(tracker._surface) is not { } transform)
+            if (tracker._pointer is null || _control.GetVisualParent() is not { } parent || OverlayLayers.Between(parent, tracker._surface) is not { } transform)
             {
                 Value.Assign(0);
                 return;

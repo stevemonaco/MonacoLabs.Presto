@@ -1,6 +1,8 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Animation;
+using Avalonia.Automation;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
@@ -324,6 +326,21 @@ public sealed class AccordionTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void AnUnplayedTurnOfTheChevronSurvivesALink()
+    {
+        var expander = new Expander { Header = "h", Content = new Border { Height = 60 } };
+        ShowWhite(expander);
+        var chevron = Chevron(expander);
+        var prepared = chevron.Animate(b => b.Rotate(45).Duration(100).Autoplay(false));
+
+        Accordion.SetChevron(chevron, 90);
+        prepared.Play();
+        Run(40);
+
+        Assert.Equal(45, Rotation(chevron), 0.5);
+    }
+
+    [AvaloniaFact]
     public void AChevronOutsideAnItemsTemplateDoesNotMove()
     {
         var chevron = new Border { Width = 10, Height = 10 };
@@ -405,6 +422,62 @@ public sealed class AccordionTests : CompositorTestBase
 
         Assert.Equal(0, Rotation(border), 0.5);
         Assert.Empty(Presto.GetAnimations(border));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ACollapsingBodyLeavesTheAutomationTreeAtOnceAndReturnsAsItExpands(bool treeItem, bool reduced)
+    {
+        Presto.Defaults.ReducedMotion = reduced;
+        var body = treeItem ? (Control)new TreeViewItem { Header = "a1" } : new Button { Content = "b" };
+        TemplatedControl item = treeItem ? new TreeViewItem { Header = "a", Items = { body } } : new Expander { Header = "a", Content = body };
+        Accordion.SetEnabled(item, true);
+        ShowWhite(treeItem ? new TreeView { Items = { item } } : item);
+        var window = (Window)TopLevel.GetTopLevel(item)!;
+        var state = (IExpandCollapseProvider)AutomationTree.Peer(item);
+        var part = Part(item, treeItem ? "PART_ItemsPresenter" : "ExpanderContent");
+        AssertBody(shown: false);
+
+        Expand(true);
+        Run(40);
+        AssertBody(shown: true);
+
+        Expand(false);
+        Assert.Equal(!reduced, part.IsVisible);
+        AssertBody(shown: false);
+        Run(2);
+        AssertBody(shown: false);
+
+        Expand(true);
+        Tick();
+        AssertBody(shown: true);
+        Expand(false);
+        Run(40);
+        AssertBody(shown: false);
+
+        void Expand(bool expanded) => item.SetCurrentValue(treeItem ? TreeViewItem.IsExpandedProperty : Expander.IsExpandedProperty, expanded);
+
+        void AssertBody(bool shown)
+        {
+            Assert.Equal(shown ? ExpandCollapseState.Expanded : ExpandCollapseState.Collapsed, state.ExpandCollapseState);
+            Assert.Equal(shown, AutomationTree.Exposes(window, body));
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ItsMotionAddsNothingToTheAutomationTree(bool expanded)
+    {
+        var plain = new Expander { Header = "h", Content = "c", IsExpanded = expanded };
+        var accordion = new Expander { Header = "h", Content = "c", IsExpanded = expanded };
+        Accordion.SetEnabled(accordion, true);
+        ShowWhite(new StackPanel { Children = { plain, accordion } });
+
+        Assert.Equal(AutomationTree.Elements(plain), AutomationTree.Elements(accordion));
     }
 
     private static void Retemplate(TemplatedControl control)

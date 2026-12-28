@@ -524,6 +524,37 @@ public sealed class PresenceExitOnHideTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void AnEntranceReplacedDuringAHideStaysCanceledWhenTheHostIsShownAgain()
+    {
+        var late = Row(Fade());
+        Presence.SetEnter(late, Presto.Build().Opacity(from: 0, to: 1).Duration(160).Ease("linear").Delay(160));
+        var host = new StackPanel { IsVisible = false, Children = { Row(Fade(480)), late } };
+        Presence.SetEnterOnShow(host, true);
+        ShowHost(host);
+        host.IsVisible = true;
+        Tick();
+        Run(2);
+        var arrival = Assert.Single(Presto.GetAnimations(late));
+        host.IsVisible = false;
+        Tick();
+        Run(10);
+
+        Presto.Animate(late, new() { ["Opacity"] = .25, Duration = 400 });
+        Assert.True(arrival.Canceled);
+        host.IsVisible = true;
+        Run(1);
+        Assert.True(arrival.Canceled);
+        for (var i = 0; i < 40; i++)
+        {
+            var before = OpacityOf(late);
+            Run(1);
+            Assert.True(OpacityOf(late) >= before, "The entrance wrote over the newer animation.");
+        }
+
+        Assert.Equal(.25, OpacityOf(late), .001);
+    }
+
+    [AvaloniaFact]
     public void ASplitBlockLeavesOnItsPieces()
     {
         var block = TextRevealTests.Block(TextPieces.Words);

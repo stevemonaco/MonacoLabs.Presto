@@ -1,3 +1,5 @@
+using MonacoLabs.Presto.Core;
+
 namespace MonacoLabs.Presto.Tests;
 
 /// <summary>
@@ -23,7 +25,11 @@ public sealed class PremultipliedColorTests : EngineTestBase
         return (animation, TestHelpers.GetTweenAtIndex(animation, 0)!);
     }
 
-    private static double Straight(double from, double to, double progress) => Math.Sqrt(from * from * (1 - progress) + to * to * progress);
+    private static double Straight(double from, double to, double progress)
+    {
+        var square = from * Math.Abs(from) * (1 - progress) + to * Math.Abs(to) * progress;
+        return Math.CopySign(Math.Sqrt(Math.Abs(square)), square);
+    }
 
     private static double Progress(Tween tween) => tween._ease(tween._currentTime / tween._updateDuration);
 
@@ -125,6 +131,81 @@ public sealed class PremultipliedColorTests : EngineTestBase
         for (var i = 0; i < 3; i++)
             Assert.Equal(Straight(tween._fromNumbers[i], tween._toNumbers[i], progress), tween._numbers[i]);
     }
+
+    [Theory]
+    [InlineData("linear")]
+    [InlineData("inOutQuad")]
+    public void ARisingAdditiveChannelStaysBetweenItsEnds(string ease)
+    {
+        var (animation, tween) = Fade("rgba(10,200,10,1)", "rgba(200,10,10,1)", ease, Composition.Additive);
+        var (red, green) = (10d, 200d);
+
+        for (var time = 5; time <= 100; time += 5)
+        {
+            animation.Seek(time);
+            var sum = WrittenSum(tween);
+            Assert.InRange(sum[0], red, 200);
+            Assert.InRange(sum[1], 10, green);
+            Assert.Equal(10, sum[2]);
+            (red, green) = (sum[0], sum[1]);
+        }
+        Assert.Equal([200, 10, 10, 1], WrittenSum(tween));
+    }
+
+    [Fact]
+    public void ANegativeOffsetAmountDarkens()
+    {
+        var target = new Dictionary<string, object?> { ["Color"] = "rgb(100,100,100)" };
+        var shade = Offset(target, new PrestoColor(-50, -20, 0, 0));
+
+        shade.Seek(50);
+        var sum = WrittenSum(shade._headTween!);
+        Assert.Equal(100 - Math.Sqrt(1250), sum[0], 9);
+        Assert.Equal(100 - Math.Sqrt(200), sum[1], 9);
+
+        shade.Seek(100);
+        Assert.Equal([50, 80, 100, 1], WrittenSum(shade._headTween!));
+    }
+
+    [Fact]
+    public void AColorOffsetThatReturnsToZeroEndsExactlyOnTheBase()
+    {
+        var target = new Dictionary<string, object?> { ["Color"] = "rgba(30,60,90,1)" };
+        var glow = Offset(target, new TweenParams[] { new() { To = "rgba(120,70,33,0)" }, new() { To = "rgba(0,0,0,0)" } });
+        var tween = glow._headTween!;
+
+        foreach (var time in new[] { 25, 50, 75 })
+        {
+            glow.Seek(time);
+            Assert.InRange(WrittenSum(tween)[0], 31, 150);
+        }
+        glow.Seek(100);
+        Assert.Equal([30, 60, 90, 1], WrittenSum(tween));
+    }
+
+    [Fact]
+    public void ACarriedAdditiveChannelKeepsItsSpeedAcrossZero()
+    {
+        var spring = new Spring(stiffness: 120, damping: 12);
+        var (animation, running) = Fade("rgba(10,200,10,1)", "rgba(200,10,10,1)", composition: Composition.Additive);
+        animation.Seek(40);
+        var next = running.Clone();
+        next._fromNumbers = [.. running._numbers];
+        next._toNumbers = [100, -100, 0, 0];
+        next._currentTime = 0;
+        next._updateDuration = spring.SettlingDuration;
+
+        ThrownSpring.Carry(running, next, spring);
+
+        var (before, after) = (Displayed(running).Velocities, Displayed(next).Velocities);
+        Assert.Equal(before[0], after[0], Math.Abs(before[0]) * .02);
+        Assert.Equal(before[1], after[1], Math.Abs(before[1]) * .02);
+    }
+
+    private static Animation Offset(Dictionary<string, object?> target, TweenValue amount) =>
+        Presto.Animate(target, new() { ["Color"] = amount, Duration = 100, Ease = "linear", Composition = Composition.Offset, Autoplay = false });
+
+    private static double[] WrittenSum(Tween tween) => Composer.GetTweenSiblings(tween.Target, tween.Property, Presto.Engine.Additive)._head!._numbers;
 
     [Fact]
     public void RetargetingAChannelFadeBetweenAlphasCarriesOnWithoutAJump()

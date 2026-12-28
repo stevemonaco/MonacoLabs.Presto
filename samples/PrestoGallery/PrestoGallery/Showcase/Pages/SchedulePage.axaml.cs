@@ -8,7 +8,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using MonacoLabs.Presto;
-using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Draggables;
 
 namespace PrestoGallery.Showcase.Pages;

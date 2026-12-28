@@ -1,4 +1,8 @@
+using System.Collections.Specialized;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Input;
@@ -6,6 +10,7 @@ using Avalonia.Interactivity;
 using Avalonia.Metadata;
 using MonacoLabs.Presto.Core;
 using MonacoLabs.Presto.Draggables;
+using MonacoLabs.Presto.Gestures;
 
 namespace MonacoLabs.Presto.Controls;
 
@@ -62,8 +67,7 @@ public sealed class Pager : Control
     private double _arrangedSlots;
     private double _grabX;
     private bool _released;
-    private IPointer? _pressed;
-    private TopLevel? _pressRoot;
+    private PressWatcher? _press;
     private bool _dragging;
     private bool _settling;
     private bool _keyboardFocus;
@@ -182,7 +186,6 @@ public sealed class Pager : Control
             OnRelease = Released,
             OnSettle = _ => Settle(),
         });
-        _drag._onPressLost = EndPress;
         _drag.Animate.Animations[Presto.Canonicalize(_strip, "X")]._onRender += _ => Moved();
         Place();
         StartAutoplay();
@@ -195,9 +198,12 @@ public sealed class Pager : Control
         _travel?.Pause();
         _autoplay?.Cancel();
         _autoplay = null;
-        EndPress();
+        _press?.Stop();
+        _press = null;
         _drag?.Revert();
         _drag = null;
+        // Reverting the draggable ends a drag without OnRelease.
+        _dragging = false;
     }
 
     /// <inheritdoc/>
@@ -238,6 +244,9 @@ public sealed class Pager : Control
         }
         return finalSize;
     }
+
+    /// <inheritdoc/>
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
     private double MinX => -Math.Max(0, Slides.Count - 1) * _width;
 
@@ -401,7 +410,7 @@ public sealed class Pager : Control
 
     private void Hold()
     {
-        if (_dragging || _pressed is not null || IsPointerOver || _keyboardFocus)
+        if (_dragging || _press is not null || IsPointerOver || _keyboardFocus)
             _autoplay?.Pause();
         else
             _autoplay?.Resume();
@@ -409,28 +418,14 @@ public sealed class Pager : Control
 
     private void HandlePressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_pressed is not null || TopLevel.GetTopLevel(this) is not { } root)
+        if (_press is not null)
             return;
-        _pressed = e.Pointer;
-        _pressRoot = root;
-        // At the root, so a release goes on counting when another element holds the capture.
-        root.AddHandler(PointerReleasedEvent, HandleRootReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
-        Hold();
-    }
-
-    private void HandleRootReleased(object? sender, PointerReleasedEventArgs e)
-    {
-        if (e.Pointer == _pressed)
-            EndPress();
-    }
-
-    private void EndPress()
-    {
-        if (_pressed is null)
-            return;
-        _pressRoot?.RemoveHandler(PointerReleasedEvent, HandleRootReleased);
-        _pressed = null;
-        _pressRoot = null;
+        // The capture is lost only when it leaves the pager, so a slider in a slide or the pager's own drag keeps the hold.
+        _press = new PressWatcher(this, e.Pointer, _ =>
+        {
+            _press = null;
+            Hold();
+        });
         Hold();
     }
 
@@ -462,6 +457,91 @@ public sealed class Pager : Control
                 Children[i].Arrange(new Rect(pager.Slot(i, page) * finalSize.Width, 0, finalSize.Width, finalSize.Height));
             }
             return finalSize;
+        }
+
+        protected override AutomationPeer OnCreateAutomationPeer() => new StripPeer(this, pager);
+    }
+
+    private sealed class Peer : ControlAutomationPeer, IRangeValueProvider
+    {
+        private readonly Pager _pager;
+        private int _count;
+
+        public Peer(Pager pager) : base(pager)
+        {
+            _pager = pager;
+            _count = pager.Slides.Count;
+            pager.PropertyChanged += HandlePagerChanged;
+            pager.Slides.CollectionChanged += HandleSlidesChanged;
+        }
+
+        public bool IsReadOnly => false;
+
+        public double Minimum => 1;
+
+        public double Maximum => _pager.Slides.Count;
+
+        public double Value => _pager.SelectedIndex + 1;
+
+        public double SmallChange => 1;
+
+        public double LargeChange => 1;
+
+        public void SetValue(double value)
+        {
+            EnsureEnabled();
+            _pager.GoTo((int)Math.Round(value - 1));
+        }
+
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Pane;
+
+        protected override object? GetProviderCore(Type providerType) =>
+            providerType == typeof(IRangeValueProvider) && _pager.Slides.Count == 0 ? null : base.GetProviderCore(providerType);
+
+        private void HandlePagerChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+        {
+            if (e.Property == SelectedIndexProperty)
+                Raise(RangeValuePatternIdentifiers.ValueProperty, e.GetOldValue<int>() + 1, Value);
+        }
+
+        private void HandleSlidesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            var old = _count;
+            _count = _pager.Slides.Count;
+            if (_count != old)
+                Raise(RangeValuePatternIdentifiers.MaximumProperty, old, Maximum);
+        }
+
+        private void Raise(AutomationProperty property, double old, double value)
+        {
+            if (_pager.Slides.Count > 0)
+                RaisePropertyChangedEvent(property, old, value);
+        }
+    }
+
+    private sealed class StripPeer : NoneAutomationPeer
+    {
+        private readonly Pager _pager;
+
+        public StripPeer(Strip strip, Pager pager) : base(strip)
+        {
+            _pager = pager;
+            pager.PropertyChanged += HandlePagerChanged;
+        }
+
+        protected override IReadOnlyList<AutomationPeer>? GetChildrenCore()
+        {
+            if (_pager.Slides.ElementAtOrDefault(_pager.SelectedIndex) is not { } slide)
+                return null;
+            // Created for a hidden slide too: its peer is what tells this one that it shows again.
+            var peer = GetOrCreate(slide);
+            return slide.IsVisible ? [peer] : null;
+        }
+
+        private void HandlePagerChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+        {
+            if (e.Property == SelectedIndexProperty)
+                InvalidateChildren();
         }
     }
 }

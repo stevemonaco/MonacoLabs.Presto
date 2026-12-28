@@ -3,7 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using MonacoLabs.Presto.Draggables;
 using MonacoLabs.Presto.Gestures;
 
@@ -533,6 +535,21 @@ public sealed class TransformableTests : BridgeTestBase
 
         transformable.Revert();
         target.CreateTransformable();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0, 4)]
+    [InlineData(-1, 4)]
+    [InlineData(double.NaN, 4)]
+    [InlineData(2, 1)]
+    [InlineData(1, double.NaN)]
+    public void ScaleLimitsThatAreNotPositiveOrAreReversedThrow(double min, double max)
+    {
+        var (_, _, target) = Scene();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => target.CreateTransformable(new() { MinScale = min, MaxScale = max }));
+
+        PrestoAvalonia.CreateDraggable(target);
     }
 
     // Drags pointer 1 from `from` by `step` per 20 ms frame, then lets go mid-motion so the release carries a throw.
@@ -1088,6 +1105,33 @@ public sealed class TransformableTests : BridgeTestBase
         Frames.Advance(5000, 20);
 
         AssertFrames(target, new Rect(0, 0, 50, 50), new Rect(90, 10, 80, 80));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(FlowDirection.LeftToRight, FlowDirection.RightToLeft, 1)]
+    [InlineData(FlowDirection.RightToLeft, FlowDirection.LeftToRight, 1)]
+    [InlineData(FlowDirection.RightToLeft, FlowDirection.RightToLeft, 1)]
+    [InlineData(FlowDirection.LeftToRight, FlowDirection.LeftToRight, 2)]
+    public void AFlightFramesItsAreaInAContainerMirroredOrScaledBesideIt(FlowDirection direction, FlowDirection boardDirection, double scale)
+    {
+        var viewport = new Border
+        {
+            Width = 100, Height = 100, Margin = new Thickness(20, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+            RenderTransform = new ScaleTransform(scale, scale), RenderTransformOrigin = RelativePoint.TopLeft,
+        };
+        var target = new Border { Background = Brushes.Red, Width = 50, Height = 50 };
+        var window = Show(new Panel { Children = { viewport, new Canvas { FlowDirection = boardDirection, Children = { target } } } });
+        window.FlowDirection = direction;
+        Dispatcher.UIThread.RunJobs();
+
+        target.CreateTransformable(s_free with { Container = viewport }).FitTo(margin: 10);
+        Frames.Advance(5000, 20);
+
+        var drawn = WindowRect(viewport, window);
+        var framed = WindowRect(target, window);
+        Assert.Equal(drawn.Center.X, framed.Center.X, 3);
+        Assert.Equal(drawn.Center.Y, framed.Center.Y, 3);
+        Assert.Equal(drawn.Width - 20, framed.Width, 3);
     }
 
     [AvaloniaFact]

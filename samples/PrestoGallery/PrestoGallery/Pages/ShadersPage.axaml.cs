@@ -50,12 +50,12 @@ public partial class ShadersPage : ShowcasePage
 
         Graded.ShaderEffect = _grade;
         GradeCode.Code = $"{Snippets.ShadersGradePrograms}\n\n{Snippets.ShadersGradeSwitch}\n\n{Snippets.ShadersGradeAmount}";
-        GradeSource.Code = Grade.Source;
-        MaskSource.Code = VignetteMask.Source;
+        GradeSource.Code = Grade.Sksl;
+        MaskSource.Code = VignetteMask.Sksl;
 
         Twisted.ShaderEffect = _swirl;
         TwistCode.Code = $"{Snippets.ShadersSwirl}\n\n{Snippets.ShadersTwist}";
-        TwistSource.Code = Swirl.Source;
+        TwistSource.Code = Swirl.Sksl;
 
         #region snippet NoiseFieldEffect
         var noise = new ShaderEffect(NoiseFieldProgram);
@@ -66,7 +66,7 @@ public partial class ShadersPage : ShowcasePage
         #endregion
         NoiseCode.CSharp = $"{Snippets.NoiseFieldProgram}\n\n{Snippets.NoiseFieldEffect}\n\n{Snippets.NoiseFieldWarp}";
         NoiseCode.Xaml = Snippets.NoiseFieldCanvas;
-        NoiseSource.Code = NoiseFieldProgram.Source;
+        NoiseSource.Code = NoiseFieldProgram.Sksl;
 
         #region snippet ShadersLensSetup
         _lens.Set("center", new Point(160, 80));
@@ -74,7 +74,7 @@ public partial class ShadersPage : ShowcasePage
         #endregion
         LensCode.CSharp = $"{Snippets.ShadersLens}\n\n{Snippets.ShadersLensSetup}\n\n{Snippets.ShadersLensFollow}";
         LensCode.Xaml = Snippets.ShadersLensDistort;
-        LensSource.Code = Lens.Source;
+        LensSource.Code = Lens.Sksl;
 
         #region snippet ShadersSwapTransition
         Swap.SourceTransition = new ImageTransition
@@ -86,9 +86,9 @@ public partial class ShadersPage : ShowcasePage
         #endregion
         var transition = Swap.SourceTransition.Effect!.Program;
         SwapCode.Code = $"{Snippets.ShadersSwapTransition}\n\n{Snippets.ShadersSwapSource}";
-        SwapSource.Code = transition.Source;
+        SwapSource.Code = transition.Sksl;
 
-        FallbackNotice.IsVisible = !Array.TrueForAll([Grade, VignetteMask, Swirl, NoiseFieldProgram, Lens, transition], program => program.IsCompiled);
+        FallbackNotice.IsVisible = !Array.TrueForAll([Grade, VignetteMask, Swirl, NoiseFieldProgram, Lens, transition], ShaderSupport.CanDraw);
         SupportCode.Code = Snippets.ShadersSupport;
     }
 

@@ -20,7 +20,6 @@ types:
   - AnimationBuilderExtensions
   - PropertyBuilderExtensions
   - PrestoKeys
-  - ControlScope
   - WhenDetached
 tests:
   - TargetUtilsTests
@@ -32,6 +31,7 @@ tests:
   - AfterArrangeTests
   - ScopePruningTests
   - WhenDetachedTests
+  - HostHookTests
   - StaggerLayoutTests
   - TargetAdapterTests
 upstream:
@@ -56,7 +56,7 @@ depends:
 
 ## Purpose
 
-The everyday C# surface of the bridge: `control.Animate(...)` and the other `AnimateExtensions`, the typed builder methods (`.X(320)`, `.Blur(4)`), which are the documented typed spelling of property keys, `PrestoAvalonia`'s `Get`/`Set`/`Remove` that install the bridge first, `ControlScope` that reverts with a control, `AfterArrange` that runs code once a control has a current size, and `WhenDetached`, which pauses or reverts animations whose controls leave the visual tree. Each entry point installs the bridge (BRIDGE-INIT) and resolves properties through BRIDGE-TARGETS.
+The everyday C# surface of the bridge: `control.Animate(...)` and the other `AnimateExtensions`, the typed builder methods (`.X(320)`, `.Blur(4)`), which are the documented typed spelling of property keys, `PrestoAvalonia`'s `Get`/`Set`/`Remove` that install the bridge first, `CreateScope`, whose scope reverts with a control, `AfterArrange` that runs code once a control has a current size, and `WhenDetached`, which pauses or reverts animations whose controls leave the visual tree. Each entry point installs the bridge (BRIDGE-INIT) and resolves properties through BRIDGE-TARGETS.
 
 ## Requirements
 
@@ -123,9 +123,9 @@ The everyday C# surface of the bridge: `control.Animate(...)` and the other `Ani
 - **BRIDGE-HELPERS-041** — When the `StaggerFrom.Target` visual is not attached under a top level as the stagger measures, the stagger shall throw an `ArgumentException` naming it, even when it is one of the targets. An origin that is not a visual follows CORE-STAGGER-044.
   - Tests: `StaggerLayoutTests.AnOriginOutsideTheVisualTreeThrows`
 
-### ControlScope
+### Control scopes
 
-- **BRIDGE-HELPERS-019** — `PrestoAvalonia.CreateScope(root, parameters)` shall create a scope (CORE-SCOPE) with `Root` set to the control, whose defaults apply to what is created inside it.
+- **BRIDGE-HELPERS-019** — `PrestoAvalonia.CreateScope(root, parameters)` shall return a `Scope` (CORE-SCOPE) with `Root` set to the control, whose defaults apply to what is created inside it.
   - Tests: `ControlScopeTests.AppliesScopedDefaultsToAnimationsCreatedInside`
 - **BRIDGE-HELPERS-020** — When the root raises `DetachedFromVisualTree`, the scope shall revert everything created inside it, including for a root detached before its `Loaded` ran.
   - Tests: `ControlScopeTests.RevertsWhatWasCreatedInsideWhenTheRootIsDetached`, `ControlScopeTests.RevertsARootDetachedBeforeItEverLoads`
@@ -173,26 +173,32 @@ The everyday C# surface of the bridge: `control.Animate(...)` and the other `Ani
   - Tests: `WhenDetachedTests.ASetIsNotTracked`
 - **BRIDGE-HELPERS-039** — Completed zero-duration animations, including repeated `Presto.Set` calls and paused-then-resumed zero-duration animations, shall be skipped or dropped as ended by `DetachTracker` rather than accumulating on a long-lived visual until detach.
   - Tests: `WhenDetachedTests.RepeatedPrestoSetCallsDoNotAccumulateInDetachTracker`
+- **BRIDGE-HELPERS-046** — When a tracked root that was canceled (completed, canceled by hand, or reverted by a detach) is revived by `Restart`, `Reset`, `Seek` or `Resume` (CORE-TIMER-082), it shall follow its visuals again under the mode it was created with, counting those attached at that moment.
+  - Tests: `WhenDetachedTests.ACompletedAnimationRestartedPausesAtTheNextDetach`, `WhenDetachedTests.ACompletedTimelineRestartedPausesAtTheNextDetach`, `WhenDetachedTests.ARevertedAnimationRestartedRevertsAtTheNextDetach`, `HostHookTests.TimerRevivedFiresOnceForARevivedRootAndNotForItsChildren`
+- **BRIDGE-HELPERS-047** — An animation created from a `DetachedFromVisualTree` handler of its visual or of an ancestor, or from a callback the detach runs, shall pause or revert at the visual's next detach.
+  - Tests: `WhenDetachedTests.AnAnimationCreatedInADetachHandlerPausesAtTheNextDetach`, `WhenDetachedTests.AnAnimationCreatedInTheDetachHandlerOfAParentPausesAtTheNextDetach`, `WhenDetachedTests.AnAnimationCreatedAsItsWindowClosesPausesAtTheNextDetach`, `WhenDetachedTests.AnAnimationCreatedFromOnPauseLeavesTheOthersPaused`
+- **BRIDGE-HELPERS-048** — Creating or ending an animation of a visual while its detach or attach is being handled shall not keep the visual's other roots from being paused, reverted or resumed.
+  - Tests: `WhenDetachedTests.AnAnimationCreatedFromOnPauseLeavesTheOthersPaused`
 
 ## Invariants
 
-- Every public entry point here, except `GetAnimations` and `PrestoKeys`, installs the bridge before it resolves anything.
+- Every public entry point here, except `PrestoKeys`, installs the bridge before it resolves anything.
 - A tracked root is paused by the tracker only while none of its visual targets is attached.
 
 ## Edge cases
 
-- `GetAnimations` does not install the bridge; before installation the typed key matches nothing.
-- A `ControlScope` reverts at most once on its own: reattaching the root does not re-arm it, and a root that never attaches never reverts automatically.
+- A scope from `CreateScope` reverts at most once on its own: reattaching the root does not re-arm it, and a root that never attaches never reverts automatically.
 - `AfterArrange` on a control not yet in the visual tree waits for the first sized pass after it attaches; until it attaches, only a revert ends the wait.
 - `PrestoAvalonia.Set` has no builder overload; a builder is applied with `Presto.Set` or with a zero-duration animation.
 - Changing `PrestoAvalonia.WhenDetached` affects only animations created afterwards.
 - A user `Resume` while detached (BRIDGE-HELPERS-028) leaves the root's additive entries parked, so its additive values are not written until the tracker's resume on reattach, or until it completes (CORE-COMPOSITION-043); the target draws nothing meanwhile.
+- A root revived while none of its visuals is attached runs until a later detach, as one created there does (BRIDGE-HELPERS-026), and reattaching resumes nothing.
 - `Stagger` measures a non-visual target as no coordinates, which leaves it to the core's handling.
 - A `StaggerFrom.Target` in another top level, such as a popup with a window of its own, is measured in that one's coordinates.
 
 ## Threading and lifetime
 
-- UI thread only. Detach trackers hang off each visual in an attached value and are dropped once their roots end; the root-to-tracker table is weak.
+- UI thread only. Detach trackers hang off each visual in an attached value and are dropped once their roots end, until a revival brings them back; the root-to-tracker table is weak.
 - Only `Presto.Engine` has the tracker hook; animations on other engines are not tracked.
 
 ## Reduced motion
@@ -210,12 +216,15 @@ The everyday C# surface of the bridge: `control.Animate(...)` and the other `Ani
 
 ## Decisions
 
-- **Animations pause when their controls leave the tree.** An animation or timeline on `Presto.Engine` is `Continue`, `Pause` or `Revert` when every visual it animates has left the visual tree; the bridge default `PrestoAvalonia.WhenDetached` is `Pause`, resuming from the same progress when one returns, and `Revert` is opt-in auto-scoping. Params and builder overrides win and a reduced form keeps the override; only an attached-to-detached transition counts, and a root the user paused stays paused. Earlier, scoping was explicit only (`ControlScope`); replaced because SwiftUI, Compose and Flutter tie an animation to its view's lifetime and users expect the same. Rejected: `Continue` as the default (a loop on a dropped control kept ticking, the engine never idled and its child list kept the control alive); `Revert` as the default (detaches are often brief, such as a reparent, tab switch or recycling, and reverting loses progress irreversibly).
-- **Detach tracking hangs off the control; `TargetOwner` always records.** Trackers live in an attached value on each watched visual with one shared attach/detach handler pair, the root-to-tracker table is weak, and `TargetOwner.Record` runs always, so bridge-made brushes and transforms follow their visual. Reason: a paused animation leaves the engine list, so a static table would leak a control that never returns; recording measured about 90 bytes and 110 ns once per created target, never per frame, so a second, diagnostics-only path was not worth it. A tracker pause also parks the root's additive entries and a tracker resume unparks them first (BRIDGE-HELPERS-038). Reason: the additive lookups hold their targets strongly, so a paused `Composition.Additive` loop kept its control alive; a detached control draws nothing, so parking cannot change what is drawn. A user pause never parks.
+- **Animations pause when their controls leave the tree.** An animation or timeline on `Presto.Engine` is `Continue`, `Pause` or `Revert` when every visual it animates has left the visual tree; the bridge default `PrestoAvalonia.WhenDetached` is `Pause`, resuming from the same progress when one returns, and `Revert` is opt-in auto-scoping. Params and builder overrides win and a reduced form keeps the override; only an attached-to-detached transition counts, and a root the user paused stays paused. Earlier, scoping was explicit only (`CreateScope`); replaced because SwiftUI, Compose and Flutter tie an animation to its view's lifetime and users expect the same. Rejected: `Continue` as the default (a loop on a dropped control kept ticking, the engine never idled and its child list kept the control alive); `Revert` as the default (detaches are often brief, such as a reparent, tab switch or recycling, and reverting loses progress irreversibly).
+- **Detach tracking hangs off the control; `TargetOwner` always records.** Trackers live in an attached value on each watched visual, beside the visual's attached flag, with one shared attach/detach handler pair, the root-to-tracker table is weak, and `TargetOwner.Record` runs always, so bridge-made brushes and transforms follow their visual. Reason: a paused animation leaves the engine list, so a static table would leak a control that never returns; recording measured about 90 bytes and 110 ns once per created target, never per frame, so a second, diagnostics-only path was not worth it. A tracker pause also parks the root's additive entries and a tracker resume unparks them first (BRIDGE-HELPERS-038). Reason: the additive lookups hold their targets strongly, so a paused `Composition.Additive` loop kept its control alive; a detached control draws nothing, so parking cannot change what is drawn. A user pause never parks.
+- **A visual's attached state is kept with its trackers.** The attached value holds the tracker list and one attached flag, which the shared handlers set before they notify, and a new tracker counts that flag. When the flag still says attached but the visual has left the tree, a detach handler that runs before the shared one is creating the tracker, so the detach is applied to the others first and the shared handler's later call does nothing. For a visual's first tracker the flag starts true only when the visual is attached, the root of its presentation source is still its ancestor, and that root is itself attached. Reason: Avalonia raises `DetachedFromVisualTree` while `IsAttachedToVisualTree()` still says true, so a tracker added then counted an attachment whose end it never heard of, and no later detach reached zero. A removal has cut the visual off from the root by then, and a closing window, whose parent chain is intact, has detached the root first. A notification runs over the trackers present when it began, and pruning waits until it ends, since a removal during the walk skipped a tracker. Rejected: a dispatcher post that recounts, which leaves the wrong count for a turn; counting on `Loaded`, which never comes for a control detached before its job runs.
+- **A revived root is tracked again through a core hook.** The bridge points the engine's timer-revived hook (CORE-TIMER-082) at the detach tracker, which finds the root in its weak table and adds itself back to the lists it was pruned from. An ended tracker goes on counting in the lists that still hold it and gives its count up when it is pruned, so a revival never counts a visual twice. Reason: ended trackers must leave the per-visual lists, or repeated animations of a long-lived control pile up (BRIDGE-HELPERS-039); the weak table still knows the root, so only the moment of revival was missing. Rejected: keeping ended trackers in the lists; polling on `Resume`, which every pause and resume would pay for.
 - **Timelines pause as a whole.** A root timeline gathers its children's visuals and pauses once all have detached, resuming when any returns; a child never pauses alone, and a non-visual target makes its root continue for good. Reason: not recorded.
 - **Features that manage their own lifetimes pass `WhenDetached.Continue`.** Presence (ghosts included), Motion and page transitions pass it themselves; Connected and the compositor mirrors animate a plain scratch object, which the tracker never pauses. Reason: those features already decide when their animations end.
-- **`ControlScope` reverts on detach, not `Unloaded`.** `PrestoAvalonia.CreateScope(control)` reverts when the root detaches from the visual tree, with no `AutoRevert` parameter. Reason: `Unloaded` never fires for a root detached before its `Loaded` job runs. Rejected: reverting on `Unloaded`.
-- **AfterArrange waits for a pass after the call, not the control's first one.** It is named `AfterArrange`, not `AfterFirstArrange`, for that reason, and the call invalidates the control's arrange so such a pass comes even when nothing else is pending. Reason: a re-attached control keeps the `Bounds` of its last arrange, and calls come from every `OnAttached`, so only a pass after the call proves the size is current. Rejected: `Loaded`, which fires for a control still sized 0 (a collapsed or hidden page) and never for a root detached before its job ran (see `ControlScope` reverts on detach, not `Unloaded`); running at once when `Bounds` is nonzero, which acts on a stale size.
+- **A scope from `CreateScope` reverts on detach, not `Unloaded`.** `PrestoAvalonia.CreateScope(control)` reverts when the root detaches from the visual tree, with no `AutoRevert` parameter. Reason: `Unloaded` never fires for a root detached before its `Loaded` job runs. Rejected: reverting on `Unloaded`.
+- **`CreateScope` returns `Scope`.** Reason: the internal `ControlScope` only adds an override, so an app has nothing to reach through it.
+- **AfterArrange waits for a pass after the call, not the control's first one.** It is named `AfterArrange`, not `AfterFirstArrange`, for that reason, and the call invalidates the control's arrange so such a pass comes even when nothing else is pending. Reason: a re-attached control keeps the `Bounds` of its last arrange, and calls come from every `OnAttached`, so only a pass after the call proves the size is current. Rejected: `Loaded`, which fires for a control still sized 0 (a collapsed or hidden page) and never for a root detached before its job ran (see A scope from `CreateScope` reverts on detach, not `Unloaded`); running at once when `Bounds` is nonzero, which acts on a stale size.
 - **AfterArrange ends unrun on detach, with or without a scope.** Reason: the action places things for the layout it was asked about, and a page calls it again from its next `OnAttached`, so a wait that survived a detach would run twice on a return. Rejected: keeping the wait across a detach until a later attach's pass.
 - **AfterArrange returns `IRevertible`.** Reason: it is the interface scopes hold, so the handle a caller keeps and the one a scope reverts are the same. Rejected: `IDisposable`, a second way to stop the same wait.
 - **Bridge builder extensions self-initialize.** Every typed builder method and `control.Animate(builder)` calls `PrestoAvalonia.EnsureInitialized()`, as `AvaloniaAnimationParams`' constructor does. Reason: a builder naming a shorthand, or using only core `Property(PropertyKey, …)`, must work on a control without `UsePresto()`. `PrestoKeys` access does not install the bridge: a key is only a name, and the API it is passed to installs it.
@@ -237,7 +246,7 @@ The everyday C# surface of the bridge: `control.Animate(...)` and the other `Ani
 ## Non-goals
 
 - No analyzer for indexer keys.
-- No automatic scoping by `Animate` beyond `WhenDetached` (see `ControlScope` reverts on detach, not `Unloaded`).
+- No automatic scoping by `Animate` beyond `WhenDetached` (see A scope from `CreateScope` reverts on detach, not `Unloaded`).
 
 ## Open items
 

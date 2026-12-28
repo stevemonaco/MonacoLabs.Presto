@@ -156,7 +156,7 @@ public sealed class MorphIconTests : BridgeTestBase
         var path = new Path { Data = own, Fill = Brushes.Black };
         Show(path);
         var check = Geometry.Parse(Tick);
-        var animation = Recipes.MorphIcon(path, check, hold: 1000, fit: false, duration: 200);
+        var animation = Recipes.MorphIcon(path, check, holdDuration: 1000, fit: false, duration: 200);
         Frames.Advance(500, 10);
         Assert.Same(check, path.Data);
         Frames.Advance(600, 10);
@@ -174,9 +174,9 @@ public sealed class MorphIconTests : BridgeTestBase
         var path = new Path { Data = Geometry.Parse(Copy), Fill = Brushes.Black };
         Show(path);
         var check = Geometry.Parse(Tick);
-        Recipes.MorphIcon(path, check, hold: 1000, fit: false, duration: 200);
+        Recipes.MorphIcon(path, check, holdDuration: 1000, fit: false, duration: 200);
         Frames.Advance(1000, 10);
-        Recipes.MorphIcon(path, check, hold: 1000, fit: false, duration: 200);
+        Recipes.MorphIcon(path, check, holdDuration: 1000, fit: false, duration: 200);
         Frames.Advance(900, 10);
         Assert.Same(check, path.Data);
 
@@ -202,6 +202,109 @@ public sealed class MorphIconTests : BridgeTestBase
         RunUntil(() => back.Completed);
 
         Assert.Same(own, path.Data);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(100, false)]
+    [InlineData(300, true)]
+    public void ACanceledMorphLandsOnTheNearerIconAndReleasesThePath(double ms, bool arrives)
+    {
+        var (own, cross, set) = (Geometry.Parse(Menu), Geometry.Parse(Cross), Geometry.Parse(Tick));
+        var path = new Path { Data = own, Stroke = Brushes.Red, StrokeThickness = 2 };
+        Show(path);
+        var animation = Recipes.MorphIcon(path, cross, fit: false, duration: 400, ease: "linear");
+        Frames.Advance(ms, 10);
+        Assert.Same(Brushes.Red, path.Fill);
+
+        animation.Cancel();
+
+        Assert.Same(arrives ? cross : own, path.Data);
+        AssertReleased(path);
+        Assert.Null(path.Fill);
+        Assert.Same(Brushes.Red, path.Stroke);
+        path.Data = set;
+        Assert.Same(set, path.Data);
+        animation.Cancel();
+        Assert.Same(set, path.Data);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(300, false)]
+    [InlineData(300, true)]
+    [InlineData(600, false)]
+    [InlineData(600, true)]
+    public void ARevertedMorphShowsTheFirstIcon(double ms, bool byScope)
+    {
+        var own = Geometry.Parse(Menu);
+        var path = new Path { Data = own, Stroke = Brushes.Red, StrokeThickness = 2 };
+        Show(path);
+        var scope = Presto.CreateScope();
+        var animation = scope.Execute(_ => Recipes.MorphIcon(path, Geometry.Parse(Cross), duration: 400, ease: "linear"));
+        Frames.Advance(ms, 10);
+        Assert.NotSame(own, path.Data);
+
+        if (byScope)
+            scope.Revert();
+        else
+            animation.Revert();
+
+        Assert.Same(own, path.Data);
+        AssertReleased(path);
+        Assert.Null(path.Fill);
+        Assert.Same(Brushes.Red, path.Stroke);
+    }
+
+    [AvaloniaFact]
+    public void AMorphRestartedAsItCompletesLetsGoAgain()
+    {
+        var (own, cross) = (Geometry.Parse(Menu), Geometry.Parse(Cross));
+        var path = new Path { Data = own, Stroke = Brushes.Red, StrokeThickness = 2 };
+        Show(path);
+        var animation = Recipes.MorphIcon(path, cross, fit: false, duration: 400, ease: "linear");
+        var completed = 0;
+        animation.OnComplete += timer =>
+        {
+            if (++completed == 1)
+                timer.Restart();
+        };
+        Frames.Advance(600, 10);
+        Assert.Equal(1, completed);
+        Assert.True(path.IsAnimating(Path.DataProperty));
+
+        Frames.Advance(400, 10);
+
+        Assert.Equal(2, completed);
+        Assert.Same(cross, path.Data);
+        AssertReleased(path);
+    }
+    [AvaloniaFact]
+    public void TurningBackMidMorphStillCarriesOn()
+    {
+        var own = Geometry.Parse(Copy);
+        var path = new Path { Data = own, Fill = Brushes.Black };
+        Show(path);
+        var scope = Presto.CreateScope();
+        var check = Geometry.Parse(Tick);
+        var there = scope.Execute(_ => Recipes.MorphIcon(path, check, fit: false, duration: 400, ease: "linear"));
+        Frames.Advance(300, 10);
+        var back = scope.Execute(_ => Recipes.MorphIcon(path, own, fit: false, duration: 400, ease: "linear"));
+        there.Cancel();
+        Frames.Advance(50, 10);
+        Assert.True(path.IsAnimating(Path.DataProperty));
+        Assert.NotSame(own, path.Data);
+        Assert.NotSame(check, path.Data);
+
+        var again = scope.Execute(_ => Recipes.MorphIcon(path, check, fit: false, duration: 400, ease: "linear"));
+        back.Cancel();
+        Frames.Advance(50, 10);
+        Assert.True(path.IsAnimating(Path.DataProperty));
+        RunUntil(Done(again));
+        Assert.Same(check, path.Data);
+        AssertReleased(path);
+
+        scope.Revert();
+        Assert.Same(own, path.Data);
+        AssertReleased(path);
     }
 
     [AvaloniaTheory]
@@ -233,7 +336,7 @@ public sealed class MorphIconTests : BridgeTestBase
         var path = new Path { Data = own, Fill = Brushes.Black };
         Show(path);
         var check = Geometry.Parse(Tick);
-        var animation = Recipes.MorphIcon(path, check, hold: 500, fit: false);
+        var animation = Recipes.MorphIcon(path, check, holdDuration: 500, fit: false);
         Frames.Advance(20);
         Assert.Same(check, path.Data);
         Frames.Advance(400, 10);
@@ -344,6 +447,9 @@ public sealed class MorphIconTests : BridgeTestBase
         Assert.InRange(Overlap(Ink(Draws.FilledCheck, Brushes.Black, null), Ink(Draws.Check, null, pen)), .97, 1);
         Assert.InRange(Overlap(Ink(Draws.FilledCross, Brushes.Black, null), Ink(Draws.Cross, null, pen)), .97, 1);
     }
+
+    private static void AssertReleased(Path path) =>
+        Assert.All(new AvaloniaProperty[] { Path.DataProperty, Path.FillProperty, Path.StrokeProperty }, property => Assert.False(path.IsAnimating(property)));
 
     private static Func<bool> Done(Animation animation) => () => animation.Completed;
 

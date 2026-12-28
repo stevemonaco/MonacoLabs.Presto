@@ -29,6 +29,20 @@ public sealed class ImageSequenceTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void PlayingRaisesNoAutomationEvent()
+    {
+        var sequence = ShowSequence(Solid());
+
+        AutomationTree.AssertSilent(sequence, () =>
+        {
+            sequence.Play(loop: false);
+            Run(30);
+        });
+
+        Assert.Equal(4, sequence.CurrentFrame);
+    }
+
+    [AvaloniaFact]
     public void CurrentFrameTracksFrameAndFrames()
     {
         var sequence = new ImageSequence { Frame = 3.7 };

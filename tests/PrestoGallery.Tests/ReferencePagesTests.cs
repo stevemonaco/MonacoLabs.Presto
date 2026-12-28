@@ -1855,7 +1855,7 @@ public sealed class ReferencePagesTests
     }
 
     [AvaloniaFact]
-    public void AReplayInsideAStepOfThePageTransitionsGridIsDroppedAndTheNextOneStepsBack()
+    public void AReplayInsideAStepOfThePageTransitionsGridTurnsItBack()
     {
         using var reduced = ReducedMotion.On();
         var page = new PageTransitionsPage();
@@ -1866,11 +1866,11 @@ public sealed class ReferencePagesTests
         SceneHarness.Click(window, Button(page, "Replay"));
         Assert.True(list.IsVisible && detail.IsVisible);
         TestFrames.Tick(40);
-        Assert.True(!list.IsVisible && detail.IsVisible);
+        Assert.True(list.IsVisible && !detail.IsVisible);
 
         SceneHarness.Click(window, Button(page, "Replay"));
         TestFrames.Tick(40);
-        Assert.True(list.IsVisible && !detail.IsVisible);
+        Assert.True(!list.IsVisible && detail.IsVisible);
         SceneHarness.Close(window);
     }
 

@@ -550,6 +550,7 @@ internal sealed class MotionTracker
             Properties = chosen,
             Keyframes = null,
             Delay = Delayed(parameters.Delay, delay),
+            PreserveVelocity = parameters.PreserveVelocity ?? true,
         }, properties, entry);
     }
 
@@ -588,7 +589,7 @@ internal sealed class MotionTracker
             return null;
         var driver = Animate(new AnimationParams
         {
-            Duration = timing.Duration, Delay = Delayed(timing.Delay, delay), Ease = timing.Ease, Properties = values,
+            Duration = timing.Duration, Delay = Delayed(timing.Delay, delay), Ease = timing.Ease, PreserveVelocity = timing.PreserveVelocity ?? true, Properties = values,
         }, properties, entry);
         if (resting != null)
             driver.WhenCompleted(() => Settle(driver, resting));
@@ -657,8 +658,8 @@ internal sealed class MotionTracker
             var rest = Rest(channel);
             if (Equals(Presto.Get(drawn, channel), rest.Raw))
                 continue;
-            // A loop would carry the channel back and forth with it.
-            parameters.Properties[channel] = parameters.Loop is { Value: not 0 } ? TweenValue.FromTo(rest, rest) : rest;
+            // A loop would carry the channel back and forth with it, and a spring would swing it on at its old speed.
+            parameters.Properties[channel] = parameters.Loop is { Value: not 0 } ? new TweenParams { From = rest, To = rest, Ease = Eases.None } : rest;
         }
     }
 

@@ -133,7 +133,7 @@ public sealed class ImmediateRenderTests : EngineTestBase
         var target = new Recorder();
         var animation = Presto.Animate(target, Fade() with { Autoplay = false });
 
-        animation.Seek(50, internalRender: true);
+        animation.SeekTime(50, internalRender: true);
         animation.Seek(-50);
 
         Assert.Equal(0, target.Writes);
@@ -811,6 +811,24 @@ public sealed class ImmediateRenderTests : EngineTestBase
 
         Frames.Advance(130);
         Assert.Equal(70, target.X, 6);
+    }
+
+    [Fact]
+    public void TheFirstStartOverridesALaterAnimationAndARestartDoesNot()
+    {
+        var target = new Recorder();
+        var waiting = Presto.Animate(target, Fade(delay: 200));
+        var later = Presto.Animate(target, new() { ["X"] = 80, Duration = 100, Delay = 1000 });
+        Frames.Advance(100);
+        Assert.False(later.Canceled);
+
+        RunUntil(() => waiting.Completed);
+        Assert.True(later.Canceled);
+
+        var newer = Presto.Animate(target, new() { ["X"] = 80, Duration = 100, Delay = 1000 });
+        waiting.Restart();
+        RunUntil(() => waiting.Completed);
+        Assert.False(newer.Canceled);
     }
 
     [Fact]

@@ -178,6 +178,7 @@ public sealed class ObjectTargetAdapterTests : EngineTestBase
 
         Assert.Contains("trimmed or NativeAOT", thrown.Message);
         Assert.Contains("Presto.RegisterTarget<T>()", thrown.Message);
+        Assert.Contains("UI bridge provides the target's properties, it may not have been initialized", thrown.Message);
     }
 
     [Fact]

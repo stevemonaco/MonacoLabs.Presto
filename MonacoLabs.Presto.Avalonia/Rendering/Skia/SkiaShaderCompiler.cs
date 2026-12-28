@@ -17,8 +17,8 @@ internal static class SkiaShaderCompiler
     {
         try
         {
-            using var effect = SKRuntimeEffect.CreateShader("half4 main(float2 p) { return half4(0); }", out _);
-            return effect is not null;
+            // Without the library, an SKObject that fails to build throws again in its finalizer, which ends the process.
+            return SkiaSharpVersion.CheckNativeLibraryCompatible(throwIfIncompatible: false);
         }
         catch (Exception e) when (e is DllNotFoundException or TypeInitializationException or EntryPointNotFoundException)
         {
@@ -29,27 +29,19 @@ internal static class SkiaShaderCompiler
     /// <summary>Whether the native library loads, so programs compile.</summary>
     public static bool LibraryLoads => !SimulateMissingLibrary && s_libraryLoads.Value;
 
-    /// <summary>Compiles <paramref name="program"/> into the cache, or returns false when the native library cannot load.</summary>
+    /// <summary>Compiles <paramref name="sksl"/>, the text of <paramref name="program"/>, into the cache, or does nothing when the native library cannot load.</summary>
     /// <exception cref="FormatException">Skia rejects the program, or compiles other uniforms or children than its text declares.</exception>
-    public static bool Compile(ShaderProgram program)
+    public static void Compile(ShaderProgram program, string sksl)
     {
-        SKRuntimeEffect? effect;
+        if (!LibraryLoads)
+            return;
         string errors;
-        try
+        var effect = program.Kind switch
         {
-            if (SimulateMissingLibrary)
-                throw new DllNotFoundException();
-            effect = program.Kind switch
-            {
-                ShaderProgramKind.Shader => SKRuntimeEffect.CreateShader(program.Source, out errors),
-                ShaderProgramKind.ColorFilter => SKRuntimeEffect.CreateColorFilter(program.Source, out errors),
-                _ => SKRuntimeEffect.CreateBlender(program.Source, out errors),
-            };
-        }
-        catch (Exception e) when (e is DllNotFoundException or TypeInitializationException or EntryPointNotFoundException)
-        {
-            return false;
-        }
+            ShaderProgramKind.Shader => SKRuntimeEffect.CreateShader(sksl, out errors),
+            ShaderProgramKind.ColorFilter => SKRuntimeEffect.CreateColorFilter(sksl, out errors),
+            _ => SKRuntimeEffect.CreateBlender(sksl, out errors),
+        };
         if (effect is null)
             throw new FormatException($"The SkSL program does not compile: {errors}");
         var declared = program.Uniforms.Select(uniform => uniform.Name);
@@ -64,10 +56,9 @@ internal static class SkiaShaderCompiler
             throw new FormatException($"The SkSL program's child shaders read as {string.Join(", ", program.Children)}, but Skia compiled {string.Join(", ", effect.Children)}.");
         }
         s_effects.Add(program, effect);
-        return true;
     }
 
-    /// <summary>The effect <paramref name="program"/> compiled to, or null when it is uncompiled.</summary>
+    /// <summary>The effect <paramref name="program"/> compiled to, or null when it did not compile.</summary>
     public static SKRuntimeEffect? EffectOf(ShaderProgram program) => s_effects.TryGetValue(program, out var effect) ? effect : null;
 
     /// <summary>Sets every uniform of <paramref name="uniforms"/> from <paramref name="values"/>, laid out as <see cref="ShaderEffect.Snapshot"/> is.</summary>

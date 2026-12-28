@@ -10,7 +10,7 @@ sources:
   - MonacoLabs.Presto.Avalonia/FollowParams.cs
   - MonacoLabs.Presto.Avalonia/Bindings
   - MonacoLabs.Presto.Avalonia/MotionValueSource.cs
-  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.cs
+  - MonacoLabs.Presto.Avalonia/PrestoAvalonia.Values.cs
   - MonacoLabs.Presto.Avalonia/Events/ScrollContainer.cs
   - MonacoLabs.Presto.Avalonia/Events/PointerTracker.cs
 types:
@@ -58,18 +58,18 @@ Makes a bound property ease to each new value instead of jumping to it (≈ Comp
 
 ### Timing resolution
 
-- **BRIDGE-FOLLOW-001** — The follower shall take its timing from exactly one source, in this precedence: `Builder` (its duration and ease only), then `Spring`, then `Bounce` (with `Duration` as perceived duration, default 500 ms × `Globals.TimeScale`), then `Duration`/`Ease`, then `Token` (`Medium` duration and `Ease`), and otherwise `Springs.Gentle`.
+- **BRIDGE-FOLLOW-001** — The follower shall take its timing from exactly one source, in this precedence: `Builder` (its duration and ease only), then `Bounce` (with `Duration` as perceived duration, default 500 ms × `Globals.TimeScale`), then `Duration`/`Ease`, then `Token` (`Medium` duration and `Ease`), and otherwise `Springs.Gentle`.
   - Tests: `FollowerTests.EachTimingSourceResolves`, `FollowerTests.ABounceWithoutADurationLastsHalfASecondInSecondsMode`, `FollowMarkupTests.TheTimingAttributesAreHonored`
-- **BRIDGE-FOLLOW-002** (inherited) — When `Builder` is combined with `Duration`, `Ease`, `Spring` or `Bounce`, when `Spring` is combined with `Bounce`, `Duration` or `Ease`, when `Bounce` is combined with `Ease`, or when a spring `Ease` is combined with `Duration`, the follower shall throw `ArgumentException` at construction.
-  - Tests: `FollowerTests.ConflictingTimingSourcesThrow`
-- **BRIDGE-FOLLOW-003** (inherited) — When `Spring` names no preset and is not `"bounce,duration"` (including a single number, more than two parts, or a preset followed by a duration), the follower shall throw `FormatException` at construction naming the presets and the `"bounce,duration"` form.
-  - Tests: `FollowerTests.ConflictingTimingSourcesThrow`, `FollowerTests.SpringPresetsParseByNameOrBounceAndDuration`
+- **BRIDGE-FOLLOW-002** (inherited) — When `Builder` is combined with `Duration`, `Ease` or `Bounce`, when `Bounce` is combined with `Ease`, or when a spring `Ease` is combined with `Duration`, the follower shall throw `ArgumentException` at construction; when `{presto:Follow}` combines `Spring` with `Builder`, `Bounce`, `Duration` or `Ease`, it shall throw one naming `Spring`.
+  - Tests: `FollowerTests.ConflictingTimingSourcesThrow`, `FollowMarkupTests.SpringBesideAnotherTimingThrowsNamingIt`
+- **BRIDGE-FOLLOW-003** (inherited) — When the `Spring` of `{presto:Follow}` names no preset and is not `"bounce,duration"` (including a single number, more than two parts, or a preset followed by a duration), the extension shall throw `FormatException` naming the presets and the `"bounce,duration"` form.
+  - Tests: `FollowMarkupTests.ASpringThatIsNoSpringThrows`, `FollowerTests.SpringPresetsParseByNameOrBounceAndDuration`
 - **BRIDGE-FOLLOW-004** (inherited) — When a `Builder` or `WhenReduced` builder has a non-numeric `Duration`, the follower shall throw `NotSupportedException`.
   - Tests: `FollowerTests.ABuilderWithANonNumericDurationThrows`
-- **BRIDGE-FOLLOW-059** — When `FollowParams.Spring`, trimmed, names a preset ignoring case (`gentle`, `snappy`, `bouncy`, `stiff`), the follower shall use a new spring of that `Springs` preset (CORE-SPRING).
-  - Tests: `FollowerTests.SpringPresetsParseByNameOrBounceAndDuration`
-- **BRIDGE-FOLLOW-060** — When `FollowParams.Spring` is two comma-separated numbers in the invariant culture, surrounding spaces allowed, the follower shall use `new Spring(bounce: first, duration: second)`.
-  - Tests: `FollowerTests.SpringPresetsParseByNameOrBounceAndDuration`, `FollowerTests.EachTimingSourceResolves`
+- **BRIDGE-FOLLOW-059** — When the `Spring` of `{presto:Follow}`, trimmed, names a preset ignoring case (`gentle`, `snappy`, `bouncy`, `stiff`), the extension shall pass a new spring of that `Springs` preset (CORE-SPRING) as the follower's `Ease`.
+  - Tests: `FollowerTests.SpringPresetsParseByNameOrBounceAndDuration`, `FollowMarkupTests.TheTimingAttributesAreHonored`
+- **BRIDGE-FOLLOW-060** — When the `Spring` of `{presto:Follow}` is two comma-separated numbers in the invariant culture, surrounding spaces allowed, the extension shall pass `new Spring(bounce: first, duration: second)` as the follower's `Ease`.
+  - Tests: `FollowerTests.SpringPresetsParseByNameOrBounceAndDuration`, `FollowMarkupTests.TheTimingAttributesAreHonored`
 - **BRIDGE-FOLLOW-005** — While the resolved ease is a `Spring`, a retarget shall start from the displayed value and keep its current velocity, per channel for multi-channel types.
   - Tests: `FollowerTests.ASpringRetargetKeepsTheVelocityOfADouble`, `FollowerTests.ASpringRetargetKeepsTheVelocityOfEachThicknessChannel`, `FollowBindingTests.AMidFlightRetargetKeepsTheVelocity`, `FollowTests.AMidFlightRetargetKeepsTheVelocity`
 - **BRIDGE-FOLLOW-006** — While the resolved ease is not a spring, a retarget shall restart from the displayed value with the full duration.
@@ -85,8 +85,8 @@ Makes a bound property ease to each new value instead of jumping to it (≈ Comp
   - Tests: `FollowBindingTests.AnimateInitialSnapsWhenThePreBindingValueIsUnset`
 - **BRIDGE-FOLLOW-010** — The follower shall ease `double`, `float`, `int` (shown as whole numbers), `Color`, `IBrush`, `Thickness`, `CornerRadius`, `Point`, `Size`, `Rect`, `Vector`, `RelativePoint` and `BoxShadows`, raising one change per frame and landing exactly on the target.
   - Tests: `FollowerTests.AChangeEasesOneEventPerFrameAndLandsExactly`, `FollowerTests.AColorAndABrushEaseAndLandExactly`, `FollowerTests.EachChannelTypeEasesAndLandsExactly`, `FollowerTests.AnIntEasesThroughWholeNumbers`, `FollowBindingTests.ColorBrushThicknessAndCornerRadiusAnimate`
-- **BRIDGE-FOLLOW-011** — When the old and new values have different channel types, either is of a non-easable type (string, enum, `bool`, `null`, `UnsetValue`, `BindingNotification`), or their codec decompositions differ in kind, channel count or string parts (a solid brush to a gradient), the follower shall show the new value at once.
-  - Tests: `FollowerTests.ValuesThatCannotBeEasedPassThrough`, `FollowBindingTests.ValuesThatCannotBeInterpolatedPassThrough`
+- **BRIDGE-FOLLOW-011** — When the old and new values have different channel types, either is of a non-easable type (string, enum, `bool`, `null`, `UnsetValue`, `BindingNotification`), their codec decompositions differ in kind, channel count or string parts (a solid brush to a gradient), or either has a channel that is not finite, the follower shall show the new value at once.
+  - Tests: `FollowerTests.ValuesThatCannotBeEasedPassThrough`, `FollowerTests.AValueThatIsNotFiniteShowsAtOnceAndTheNextOneEases`, `FollowBindingTests.ValuesThatCannotBeInterpolatedPassThrough`
 - **BRIDGE-FOLLOW-012** — While `PrestoDefaults.ReducedMotion` is set, each value shall snap, unless `WhenReduced` is given, in which case it shall ease with that builder's duration and ease.
   - Tests: `FollowerTests.ReducedMotionSnapsUnlessWhenReducedGivesATiming`, `FollowBindingTests.ReducedMotionSnaps`
 - **BRIDGE-FOLLOW-013** (inherited) — When `ReducedMotion` changes between two values, the follower shall rebuild its animation with the timing for the new state from the displayed value.
@@ -101,7 +101,7 @@ Makes a bound property ease to each new value instead of jumping to it (≈ Comp
 - **BRIDGE-FOLLOW-015** — The wrapped binding shall be bound to a hidden `object`-typed companion attached property (one per animated property) on the target, so `DataContext`, `ElementName`, `RelativeSource`, `TemplatedParent`, `TemplateBinding`, converters and `FallbackValue` resolve as on the property itself.
   - Tests: `FollowBindingPlumbingTests.TheWrappedBindingResolvesOnTheCompanionAsItWouldOnTheProperty`, `FollowBindingTests.ARelativeSourceAncestorResolvesOnTheTarget`, `FollowMarkupTests.ElementNameAndAConverterResolveInTheWrappedBinding`, `FollowMarkupTests.InsideAControlTemplateItFollowsTheTemplatedParent`
 - **BRIDGE-FOLLOW-016** — The output shall be a one-way binding at `LocalValue` priority, overriding lower-priority style values, inside templates as on attributes.
-  - Tests: `FollowBindingTests.AStyleValueAtALowerPriorityIsOverridden`, `FollowBindingPlumbingTests.AReturnedObservableBindingLandsAtLocalValueOverAStyleAndInsideATemplateLikeABareBinding`
+  - Tests: `FollowBindingTests.AStyleValueAtALowerPriorityIsOverridden`, `FollowBindingTests.RebindingAPropertyKeepsTheNewSource`, `FollowBindingPlumbingTests.AReturnedObservableBindingLandsAtLocalValueOverAStyleAndInsideATemplateLikeABareBinding`
 - **BRIDGE-FOLLOW-017** — When the wrapped binding's explicit `Mode` (read from `CompiledBinding`, `ReflectionBinding`, `MultiBinding` or `TemplateBinding`) is `TwoWay` or `OneWayToSource`, `Follow.Bind` and `ProvideValue` shall throw `ArgumentException`; `Default` shall be accepted.
   - Tests: `FollowBindingTests.AWriteBackModeThrows`
 - **BRIDGE-FOLLOW-018** — When `ProvideValue` runs in a style `Setter`, it shall throw `InvalidOperationException` whose message points at `ControlTemplate`/`DataTemplate`.
@@ -205,8 +205,8 @@ Makes a bound property ease to each new value instead of jumping to it (≈ Comp
   - Tests: `MotionValueSourceTests.DraggableValuesFollowADragAndTheReleaseSpring`, `MotionValueSourceTests.ObserverAndDraggableValuesFreezeOnRevert`
 - **BRIDGE-FOLLOW-061** — `PrestoAvalonia.PointerProximityValue` shall start at 0 and hold 1 − clamp(d ÷ `radius`, 0, 1), where d is the distance in DIPs from the pointer to the control's layout bounds (0 inside them), or to their center when `fromCenter` is true, both translated into the tracking surface.
   - Tests: `PointerProximityValueTests.ProximityFallsOffLinearlyFromTheEdgeOrTheCenter`
-- **BRIDGE-FOLLOW-062** — `PrestoAvalonia.PointerOffsetValue` shall start at 0 and hold the pointer's position minus the center of the control's layout bounds along `axis`, in DIPs, translated into the tracking surface.
-  - Tests: `PointerProximityValueTests.OffsetsAreThePointerMinusTheCenterOnEachAxis`
+- **BRIDGE-FOLLOW-062** — `PrestoAvalonia.PointerOffsetValue` shall start at 0 and hold the pointer's position minus the center of the control's layout bounds along `axis`, in DIPs, translated into the tracking surface, also when the surface is beside the control and mirrored or scaled.
+  - Tests: `PointerProximityValueTests.OffsetsAreThePointerMinusTheCenterOnEachAxis`, `PointerProximityValueTests.TheyAreMeasuredFromTheControlAsDrawnOverAMirroredOrScaledSurfaceBesideIt`
 - **BRIDGE-FOLLOW-063** — The tracking surface shall be `over` when given, otherwise the control's `TopLevel`, resolved when the control first attaches if it is not yet in the visual tree.
   - Tests: `PointerProximityValueTests.TheValuesReadZeroOutsideTheirSurface`, `PointerProximityValueTests.AValueMadeBeforeAttachTracksItsTopLevelOnceAttached`
 - **BRIDGE-FOLLOW-064** — A pointer proximity or offset value shall receive pointer moves on its surface through a tunnel handler that also sees handled events, so a child that handles or captures the pointer does not hide it.
@@ -251,6 +251,7 @@ Makes a bound property ease to each new value instead of jumping to it (≈ Comp
 - A `Spring` bounce outside -1..1 or duration outside the spring's range is clamped by `Spring` itself (CORE-SPRING), not rejected.
 - `Follow.X` or `Follow.Y` on an element that a `Parallax.Depth` moves throws (BRIDGE-PARALLAX-022), and `Follow.ScaleX` on a `Scroll.ProgressFor` element (BRIDGE-FOLLOW-081).
 - A gradient-to-solid or stop-count-changing brush change passes through; same-shape gradients ease per stop (MotionObjectValue maps: `MotionValueCodecTests`).
+- A `Follow.Bind` over a `{presto:Follow}` of the same property, inside a template too, replaces it for good, and disposing it uncovers nothing: both are at `LocalValue` (BRIDGE-FOLLOW-016), where Avalonia keeps one binding, as it does for a bare `{Binding}`.
 
 ## Threading and lifetime
 
@@ -280,6 +281,7 @@ Makes a bound property ease to each new value instead of jumping to it (≈ Comp
 
 - **Follow is a binding wrapper written as a markup extension.** `{presto:Follow {Binding X}, …}` wraps an ordinary binding whose value is the target while the property shows the animated value. Reason: it sits where the binding already is, so there is no second attached property to keep in step, and changing which binding is animated is a one-attribute change. Rejected: Avalonia `Transitions` (`TransitionBase.Apply` is internal and the only hook lets Avalonia own duration and progress, ruling out springs, velocity across interruptions and reduced motion); a custom `BindingBase` subclass (`CreateInstance` is internal).
 - **The wrapped binding resolves on a hidden companion property of the target.** One lazily registered `object`-typed attached property per target property; its change is the "value changed" event, and each value is converted to the property type (a value of that type passes through, a number converts with `Convert.ChangeType`, the rest go through `TypeUtilities.TryConvert` under a trimming suppression), a non-convertible one or an overflow becoming `UnsetValue`; a motion value reaches the companion through a path-less `CompiledBinding`, since `Binding` requires dynamic code. Reason: `DataContext`, `ElementName`, `RelativeSource`, `TemplatedParent`, converters and `FallbackValue` resolve exactly as on the real property; conversion is needed because the `object` companion converts nothing (a XAML `FallbackValue` arrives as a string, a recycled row's as `null`).
+- **A follow that meets a value that is not finite shows it at once.** The check covers both ends and every decoded channel. Reason: a spring towards `NaN` never settles, so the engine never idles, and a kept animation would ease every later value from `NaN`. Rejected: easing the finite channels and snapping the others, since a `Point` with one `NaN` has no position to move to.
 - **The output is the follower as a binding at `LocalValue`.** The follower starts at `UnsetValue`. Reason: lower-priority styles are overridden as usual, DevTools shows a binding expression, animations at `Animation` priority layer over it and revert to it, its subscription gives the lifetime signal, and a value-typed store throws on `null`. Rejected: an INPC follower plus `Binding` (192 B per push against 160, and its conversion hid the untyped-companion problem); binding directly from `ProvideValue` (compiled XAML casts a non-binding result inside a template and throws).
 - **The follower runs its own `Animatable`, outside composition.** It never registers the control's property with Presto. Reason: a `control.Animate` of the same property then neither cancels the follow nor is canceled by it, and reverting it uncovers the latest followed value rather than the identity.
 - **Retargets keep velocity, per channel.** A spring retarget starts from the displayed value and keeps each channel's velocity; a duration-based ease restarts from the displayed value with its full duration. Reason: colors, thicknesses and points keep momentum too; the full-duration restart matches Compose.
@@ -288,8 +290,8 @@ Makes a bound property ease to each new value instead of jumping to it (≈ Comp
 - **Follow eases any codec type, with no per-follow color space.** Ints round; colors blend as any color tween does. Reason: there is no per-tween color space.
 - **Follow is one-way only.** An explicit `TwoWay` or `OneWayToSource` throws; `Default` resolves against the one-way companion and is accepted. Reason: writing animated intermediate values back to a view model would be wrong.
 - **Follow is not usable in style setters.** Reason: one setter is shared by every control it matches and, with `BindingBase` sealed off, there is no per-instance hook; templates build their content per instance.
-- **Timing options default to `Springs.Gentle`.** `Duration`/`Ease`, `Spring`, `Bounce`, a `Builder` or a `Token`; with none, the critically damped `Springs.Gentle`. Reason: a spring rather than a `MotionTokens` entry, so retargets keep their velocity.
-- **The spring text grammar belongs to Follow.** A preset name or `"bounce,duration"` is parsed privately by `FollowTiming` for `FollowParams.Spring` (and `{presto:Follow Spring=…}`). Reason: it exists for XAML, and the core keeps no spring string syntax (CORE-SPRING). Rejected: a public `Springs.Parse`, or extending `EaseParser` (no use outside Follow).
+- **Timing options default to `Springs.Gentle`.** `Duration`/`Ease`, `Bounce`, a `Builder` or a `Token`; with none, the critically damped `Springs.Gentle`. Reason: a spring rather than a `MotionTokens` entry, so retargets keep their velocity.
+- **The spring text grammar belongs to `{presto:Follow}`.** `FollowTiming` parses a preset name or `"bounce,duration"` privately, and the extension passes the spring on as `Ease`; `Magnetic.Spring` and `ParallaxScene.Spring` take the same text. `FollowParams` has no `Spring`. Reason: the text exists for XAML, code has `Ease`, which takes a `Spring`, and the core keeps no spring string syntax (CORE-SPRING). Rejected: a public `Springs.Parse`; extending `EaseParser`; a string form in `FollowParams` beside `Ease`, a second way to give one spring that fails only at run time.
 - **One name, `Follow`, and `Follow.Bind` is a static method.** Reason: one name for the whole feature, and XAML resolves `{presto:Follow}` to `FollowExtension` before the `Follow` class; an extension method named `Bind` would lose to `AvaloniaObject.Bind`. Rejected: the earlier `Animated` naming.
 - **Shorthands are followed through attached properties, as a base layer.** `Follow.X`…`Follow.Blur` plus `Follow.Timing`; an animation of the same shorthand overrides the followed value while it holds it, then the latest followed value shows again. Reason: the shorthands are not Avalonia properties, so an extension cannot sit on them; the layering mirrors `Animation` priority over a `LocalValue` binding, and without it reverting an animation reset the shorthand to identity.
 - **The shorthands get attached `WhenReduced` and `AnimateInitial`.** `Follow.WhenReduced` and `Follow.AnimateInitial` sit beside `Follow.Timing` and reach each shorthand follower as the matching `FollowParams`; a first value with `AnimateInitial` eases from what the shorthand shows. Reason: mirrors `FollowExtension`, so both XAML forms take the same options. Rejected: reading the reduced form from the `Timing` builder's own `WhenReduced`, because an `AnimationBuilder` reduced form modifies the main one while `FollowParams.WhenReduced` is a whole timing.

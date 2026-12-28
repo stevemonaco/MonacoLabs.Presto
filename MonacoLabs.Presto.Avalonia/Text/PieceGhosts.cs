@@ -24,7 +24,7 @@ internal static class PieceGhosts
         var mask = TextReveal.GetMask(text);
         if (text is AnimatedText glyphs)
         {
-            return Place([glyphs.Glyphs, glyphs.Words, glyphs.Lines], pieces, mask,
+            return Place(text, [glyphs.Glyphs, glyphs.Words, glyphs.Lines], pieces, mask,
                 piece => (Snapshot(piece, scaling), piece.Slot.Position, piece.LineIndex, piece.IndexInLine, TextSplitter.LineHeightOf(piece)));
         }
 
@@ -34,8 +34,8 @@ internal static class PieceGhosts
         split ??= Split(block, pieces);
         try
         {
-            return Place([split.Chars, split.Words, split.Lines], pieces, mask, piece =>
-                (Presence.Snapshot(piece, scaling), split.SlotOf(piece).Position, TextSplitter.GetLineIndex(piece), piece.GetValue(TextSplitter.IndexInLineProperty), split.LineHeight));
+            return Place(text, [split.Chars, split.Words, split.Lines], pieces, mask, piece =>
+                (Snapshots.Snapshot(piece, scaling), split.SlotOf(piece).Position, TextSplitter.GetLineIndex(piece), piece.GetValue(TextSplitter.IndexInLineProperty), split.LineHeight));
         }
         finally
         {
@@ -45,13 +45,14 @@ internal static class PieceGhosts
     }
 
     private static (Canvas Frame, Image[] Ghosts)? Place<T>(
-        IReadOnlyList<T>[] levels, TextPieces pieces, bool mask, Func<T, (Image Ghost, Point At, int Line, int IndexInLine, double LineHeight)> snapshot)
+        Control text, IReadOnlyList<T>[] levels, TextPieces pieces, bool mask, Func<T, (Image Ghost, Point At, int Line, int IndexInLine, double LineHeight)> snapshot)
     {
         var level = Array.FindIndex(levels, (int)TextPieces.Chars - (int)pieces, list => list.Count > 0 && list.Count <= Max);
         if (level < 0)
             return null;
 
-        var frame = new Canvas();
+        // The slots are left to right, and a right-to-left host mirrors the frame about its own width.
+        var frame = new Canvas { Width = text.Bounds.Width, FlowDirection = FlowDirection.LeftToRight };
         var ghosts = new Image[levels[level].Count];
         for (var i = 0; i < ghosts.Length; i++)
         {
@@ -77,7 +78,7 @@ internal static class PieceGhosts
             using (context.PushTransform(Matrix.CreateTranslation(-piece.Slot.Position)))
                 piece.DrawStill(context);
         });
-        return Presence.ImageOf(snapshot, scaling, piece.Transform);
+        return Snapshots.ImageOf(snapshot, scaling, piece.Transform);
     }
 
     /// <summary>Splits <paramref name="block"/> into lines and <paramref name="pieces"/> outside the current scope, for a caller that reverts it at once.</summary>

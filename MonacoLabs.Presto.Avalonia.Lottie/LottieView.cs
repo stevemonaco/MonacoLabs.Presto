@@ -4,6 +4,7 @@ using Avalonia.Logging;
 using Avalonia.Media;
 using Avalonia.Rendering.Composition;
 using Avalonia.VisualTree;
+using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Platform;
 
@@ -23,11 +24,11 @@ public sealed class LottieView : PrestoImageBase
     /// <summary>Defines the <see cref="Frame"/> property.</summary>
     public static readonly StyledProperty<double> FrameProperty =
         AvaloniaProperty.Register<LottieView, double>(nameof(Frame),
-            coerce: static (o, v) => ((LottieView)o).Composition is { } c ? Math.Clamp(v, c.InPoint, c.OutPoint) : v);
+            coerce: static (o, v) => ((LottieView)o).Composition is { } c ? double.IsNaN(v) ? c.InPoint : Math.Clamp(v, c.InPoint, c.OutPoint) : v);
 
     /// <summary>Defines the <see cref="Progress"/> property.</summary>
     public static readonly StyledProperty<double> ProgressProperty =
-        AvaloniaProperty.Register<LottieView, double>(nameof(Progress), coerce: static (_, v) => Math.Clamp(v, 0, 1));
+        AvaloniaProperty.Register<LottieView, double>(nameof(Progress), coerce: static (_, v) => double.IsNaN(v) ? 0 : Math.Clamp(v, 0, 1));
 
     /// <summary>Defines the <see cref="Playback"/> property.</summary>
     public static readonly StyledProperty<LottiePlayback?> PlaybackProperty =
@@ -109,13 +110,13 @@ public sealed class LottieView : PrestoImageBase
         return PlayRange(Segment(null, reverse), loop, speed);
     }
 
-    /// <summary>Plays the segment of the marker named <paramref name="marker"/>, ignoring case, as <see cref="Play(bool, bool, double)"/> plays the whole composition.</summary>
+    /// <summary>Plays the segment of the marker named <paramref name="segment"/>, ignoring case, as <see cref="Play(bool, bool, double)"/> plays the whole composition.</summary>
     /// <exception cref="ArgumentException">The composition has no such marker.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="speed"/> is not above 0.</exception>
-    public Animation Play(string marker, bool loop = false, bool reverse = false, double speed = 1)
+    public Animation Play(string segment, bool loop = false, bool reverse = false, double speed = 1)
     {
         ThrowIfNotPositive(speed);
-        return PlayRange(Segment(marker, reverse), loop, speed);
+        return PlayRange(Segment(segment, reverse), loop, speed);
     }
 
     /// <summary>Tweens <see cref="Frame"/> linearly from <paramref name="from"/> to <paramref name="to"/>, backwards when <paramref name="to"/> is the lower.</summary>
@@ -157,13 +158,13 @@ public sealed class LottieView : PrestoImageBase
             _pausedHidden = true;
     }
 
-    internal LottieSegment Segment(string? marker, bool reverse)
+    internal LottieSegment Segment(string? segment, bool reverse)
     {
-        var segment = marker is null ? new LottieSegment(null, InPoint, OutPoint)
-            : Composition?.TryGetSegment(marker, out var named) == true ? named
+        var range = segment is null ? new LottieSegment(null, InPoint, OutPoint)
+            : Composition?.TryGetSegment(segment, out var named) == true ? named
             : throw new ArgumentException(
-                $"The Lottie composition has no marker '{marker}'. Markers: {MarkerNames}.", nameof(marker));
-        return reverse ? new(segment.Name, segment.To, segment.From) : segment;
+                $"The Lottie composition has no marker '{segment}'. Markers: {MarkerNames}.", nameof(segment));
+        return reverse ? new(range.Name, range.To, range.From) : range;
     }
 
     internal static void ThrowIfNotPositive(double speed)
@@ -261,7 +262,7 @@ public sealed class LottieView : PrestoImageBase
     private void AttachVisual(CompositionVisual element, LottieComposition composition, AnimationBuilder frames)
     {
         // As a tween on the UI thread would, it replaces any running one, whose next write would otherwise stop it.
-        Presto.Remove(this, property: nameof(Frame));
+        Presto.RemoveRunning(this, nameof(Frame));
         HoldFrame();
         _player ??= new LottiePlayerHandle(composition);
         Handler = new(_player.Retain(), Frame, Presto.Engine.OwnDefaults with { }, CompleteOnRenderThread);
@@ -271,6 +272,7 @@ public sealed class LottieView : PrestoImageBase
         SendScene(_visual, composition);
         SendHidden();
         _visual.SendHandlerMessage(frames);
+        RenderThreadWork.Report(this, RenderThreadWork.Kind.Lottie, nameof(LottieView));
         InvalidateVisual();
     }
 
@@ -283,6 +285,7 @@ public sealed class LottieView : PrestoImageBase
         ElementComposition.SetElementChildVisual(this, null);
         _visual = null;
         Handler = null;
+        RenderThreadWork.Remove(this);
         InvalidateVisual();
         return reached;
     }

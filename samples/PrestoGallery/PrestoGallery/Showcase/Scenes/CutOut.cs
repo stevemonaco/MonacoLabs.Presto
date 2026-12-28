@@ -57,8 +57,11 @@ internal sealed class CutOut : Control
     }
 
     // A run of the outline ends where its direction has turned by more than a curve may without a visible facet.
-    private static IEnumerable<Face> Faces(Geometry cut)
+    internal static IEnumerable<Face> Faces(Geometry cut)
     {
+        // Empty where the renderer cannot read outlines, which GlyphPoints.Sample throws for.
+        if (cut.Bounds.Width == 0)
+            yield break;
         const double step = .5;
         var points = GlyphPoints.Sample(cut, step, GlyphSampling.Edge);
         for (int first = 0, next; first < points.Count; first = next)
@@ -99,5 +102,5 @@ internal sealed class CutOut : Control
     private static Color Shade(Color tone, double share) =>
         Color.FromRgb((byte)(tone.R * share), (byte)(tone.G * share), (byte)(tone.B * share));
 
-    private sealed record Face(Point From, Point To, Vector Normal, ImmutablePen Edge, ImmutableGradientStop[] Fill);
+    internal sealed record Face(Point From, Point To, Vector Normal, ImmutablePen Edge, ImmutableGradientStop[] Fill);
 }

@@ -19,6 +19,8 @@ internal sealed class NeutralRenderBackend(ImmediateDrawingContext? context) : I
 
     public bool Supports(RenderFeature feature) => false;
 
+    public bool Draws(ShaderProgram program) => false;
+
     public IDisposable Compile(FilterChain chain, Rect bounds) => throw new NotSupportedException();
 
     public void PushFilterLayer(Rect bounds, IDisposable filter) => throw new NotSupportedException();

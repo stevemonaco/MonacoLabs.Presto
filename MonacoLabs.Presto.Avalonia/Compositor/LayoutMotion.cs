@@ -33,6 +33,7 @@ internal readonly record struct LayoutMotion(
             p.PlaybackEase != null ? nameof(p.PlaybackEase) :
             p.Composition != null ? nameof(p.Composition) :
             p.ImmediateRender != null ? nameof(p.ImmediateRender) :
+            p.PreserveVelocity != null ? nameof(p.PreserveVelocity) :
             p.Modifier != null ? nameof(p.Modifier) :
             p.Id != null ? nameof(p.Id) :
             p.Priority != new TimerParams().Priority ? nameof(p.Priority) :

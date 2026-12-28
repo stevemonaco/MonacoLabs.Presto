@@ -270,14 +270,11 @@ public sealed class ContentSizeTransition : IRevertible, IReleasable
     {
         if (spring is null || running is null || running._currentTime >= running._updateDuration)
             return null;
-        var velocity = Animatable.Velocity(running, running._ease, running._toNumber - running._fromNumber) * Constants.K * Globals.TimeScale;
+        var velocity = ThrownSpring.SolverVelocity(running);
         if (velocity == 0)
             return null;
-        // A spring's velocity is relative to its distance and has a limit, so a distance near 0 is widened, by hundredths of a pixel, to fit it.
-        var least = Math.Abs(velocity) / Spring.MaxSpringParamValue;
-        if (Math.Abs(inset) < least)
-            inset = Math.CopySign(least, inset);
-        return new Spring(spring.Mass, spring.Stiffness, spring.Damping, -velocity / inset);
+        inset = ThrownSpring.Widen(velocity, inset, 0);
+        return ThrownSpring.Copy(spring, -velocity / inset);
     }
 
     private void Push()

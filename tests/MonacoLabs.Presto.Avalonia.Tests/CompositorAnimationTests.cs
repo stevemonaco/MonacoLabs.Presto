@@ -249,7 +249,7 @@ public sealed class CompositorAnimationTests : CompositorTestBase
     [InlineData("seek inside the delay", 30)]
     [InlineData("seek past it", 50)]
     [InlineData("seek past it and back", 50)]
-    [InlineData("restart", 50)]
+    [InlineData("restart", 30)]
     [InlineData("reverse", 30)]
     public void ControllingAWaitingAnimationWritesOnlyWhatThePlayheadHasReached(string kind, double left)
     {
@@ -417,6 +417,30 @@ public sealed class CompositorAnimationTests : CompositorTestBase
         Assert.False(resumedInTick);
     }
 
+    [AvaloniaTheory]
+    [InlineData("revert")]
+    [InlineData("cancel")]
+    [InlineData("replace")]
+    [InlineData("throw")]
+    public async Task ThenOrCancelCompletesWhateverOnCompleteDoesToTheAnimation(string how)
+    {
+        var bar = ShowBar();
+        CompositorAnimation? animation = null;
+        CompositorAnimation End() => how switch
+        {
+            "revert" => animation!.Revert(),
+            "cancel" => animation!.Cancel(),
+            "replace" => bar.AnimateOnCompositor(new() { ["X"] = 10, Duration = 200 }),
+            _ => throw new InvalidOperationException("callback"),
+        };
+        animation = bar.AnimateOnCompositor(new() { ["X"] = 40, Duration = 200, OnComplete = _ => End() });
+        var task = animation.ThenOrCancel();
+
+        var thrown = Record.Exception(() => Play(400));
+
+        Assert.True(thrown == null || how == "throw", thrown?.ToString());
+        Assert.Same(animation, await task.WaitAsync(TimeSpan.FromSeconds(5)));
+    }
     [AvaloniaTheory]
     [InlineData("cancel")]
     [InlineData("revert")]

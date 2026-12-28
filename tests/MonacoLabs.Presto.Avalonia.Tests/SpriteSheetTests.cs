@@ -31,6 +31,20 @@ public sealed class SpriteSheetTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void PlayingRaisesNoAutomationEvent()
+    {
+        var sheet = ShowSheet(Sheet());
+
+        AutomationTree.AssertSilent(sheet, () =>
+        {
+            sheet.Play(loop: false);
+            Run(30);
+        });
+
+        Assert.Equal(7, sheet.CurrentFrame);
+    }
+
+    [AvaloniaFact]
     public void APartialLastRowHonorsFrameCount()
     {
         var sheet = ShowSheet(Sheet());
@@ -144,10 +158,12 @@ public sealed class SpriteSheetTests : CompositorTestBase
         Assert.Equal(new Rect(0, 0, 40, 40), Extent(shown, Cells[0]));
     }
 
-    [AvaloniaFact]
-    public void DefaultInterpolationKeepsNeighboringCellsOutOfTheFrameEdges()
+    [AvaloniaTheory]
+    [InlineData(10)]
+    [InlineData(1)]
+    public void DefaultInterpolationKeepsNeighboringCellsOutOfTheFrameEdges(int cell)
     {
-        var sheet = ShowSheet(Sheet(), Stretch.Fill, 40, BitmapInterpolationMode.Unspecified);
+        var sheet = ShowSheet(Sheet(cell), Stretch.Fill, 40, BitmapInterpolationMode.Unspecified);
 
         sheet.Frame = 5;
         Tick();

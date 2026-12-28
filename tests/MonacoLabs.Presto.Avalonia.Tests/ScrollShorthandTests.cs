@@ -70,6 +70,25 @@ public sealed class ScrollShorthandTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void AnUnplayedScrollSurvivesAUserScrollDuringAnother()
+    {
+        var (window, scroller, _, _) = ScrollStage.Show(trail: 600);
+        var prepared = Presto.Animate(scroller, new AvaloniaAnimationParams { ["ScrollY"] = 700, Duration = 100, Autoplay = false });
+        // Past the end it would have had, or the next scroll cuts it by composition.
+        Frames.Advance(200, 16);
+        var running = Presto.Animate(scroller, new AvaloniaAnimationParams { ["ScrollY"] = 400, Duration = 400 });
+        Frames.Advance(160, 16);
+
+        window.MouseWheel(Inside, new Vector(0, -1));
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(running.Canceled);
+        prepared.Play();
+        Frames.Advance(200, 16);
+
+        Assert.Equal(700, scroller.Offset.Y);
+    }
+
+    [AvaloniaFact]
     public void AnExtentShrinkMidFlightClampsEveryFrameWithoutCanceling()
     {
         var (_, scroller, _, trail) = ScrollStage.Show(trail: 600);

@@ -93,6 +93,11 @@ depends:
 - **BRIDGE-FRAMES-022** — While `PrestoDefaults.ReducedMotion` is set when the animation is built, `PlayFrames` and `Play` shall set `Frame` to 0 at once, without looping or reversing.
   - Tests: `RecipeTests.ReducedPlayFramesHoldsFrameZero`
 
+### Accessibility
+
+- **BRIDGE-FRAMES-028** — To automation, a sheet and a sequence shall be images only while named, as BRIDGE-IMAGE-087 says, and playing shall raise no event.
+  - Tests: `FilteredImageTests.OnlyANamedOneIsAnImageToAutomation`, `SpriteSheetTests.PlayingRaisesNoAutomationEvent`, `ImageSequenceTests.PlayingRaisesNoAutomationEvent`
+
 ### Defaults
 
 - **BRIDGE-FRAMES-023** (inherited) — When `Columns` and `Rows` are not set, a sheet shall treat its whole `Source` as one cell.

@@ -4,18 +4,20 @@ using MonacoLabs.Presto.Rendering.Skia;
 namespace MonacoLabs.Presto.Shaders;
 
 /// <summary>
-/// An immutable SkSL program, compiled when it is built, on any thread and before Avalonia is set up. A
-/// <see cref="ShaderEffect"/> gives it the uniform values it draws with.
+/// An immutable shader program, whose SkSL text Skia compiles when it is built, on any thread and before Avalonia is set up. A
+/// <see cref="ShaderEffect"/> gives it the uniform values it draws with, and <see cref="ShaderSupport.CanDraw"/> says whether
+/// the platform draws it.
 /// </summary>
 public sealed class ShaderProgram
 {
-    private ShaderProgram(ShaderProgramKind kind, string source)
+    private ShaderProgram(ShaderProgramKind kind, string sksl, Uri? asset = null)
     {
         Kind = kind;
-        Source = source;
-        Uniforms = SkslDeclarations.UniformsOf(source);
-        Children = SkslDeclarations.ChildrenOf(source);
-        IsCompiled = SkiaShaderCompiler.Compile(this);
+        Sksl = sksl;
+        Asset = asset;
+        Uniforms = SkslDeclarations.UniformsOf(sksl);
+        Children = SkslDeclarations.ChildrenOf(sksl);
+        SkiaShaderCompiler.Compile(this, sksl);
     }
 
     /// <summary>A program whose <c>half4 main(float2 p)</c> generates the color at each point.</summary>
@@ -36,23 +38,23 @@ public sealed class ShaderProgram
     {
         using var reader = new StreamReader(AssetLoader.Open(uri));
         var sksl = reader.ReadToEnd();
-        return new(SkslDeclarations.KindOf(sksl), sksl);
+        return new(SkslDeclarations.KindOf(sksl), sksl, uri);
     }
 
     /// <summary>What the program's <c>main</c> computes.</summary>
     public ShaderProgramKind Kind { get; }
 
-    /// <summary>The SkSL text.</summary>
-    public string Source { get; }
+    /// <summary>The SkSL text the program was built from, or null for a program that has none, which nothing can build yet.</summary>
+    public string? Sksl { get; }
 
-    /// <summary>The uniforms the program declares, in declaration order, read from its text whether or not it compiled.</summary>
+    /// <summary>The asset <see cref="Load"/> read, or null for a program built from text.</summary>
+    public Uri? Asset { get; }
+
+    /// <summary>The uniforms the program declares, in declaration order, whether or not the platform draws it.</summary>
     public IReadOnlyList<ShaderUniform> Uniforms { get; }
 
-    /// <summary>Whether the program compiled; false where the native Skia library cannot load, and then it draws nothing.</summary>
-    public bool IsCompiled { get; }
-
-    /// <summary>The <c>uniform shader</c> children the program declares, in declaration order; only a host that knows a name binds it.</summary>
-    internal IReadOnlyList<string> Children { get; }
+    /// <summary>The names of the child images (<c>uniform shader</c>) the program declares, in declaration order; only a host that knows a name binds it.</summary>
+    public IReadOnlyList<string> Children { get; }
 
     /// <summary>Whether this is a shader whose only child is <c>content</c>, the source of the host it runs on.</summary>
     internal bool IsSource => Kind == ShaderProgramKind.Shader && Children is ["content"];

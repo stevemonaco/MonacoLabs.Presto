@@ -8,12 +8,14 @@ sources:
   - MonacoLabs.Presto.Avalonia.Controls/Controls/Pager.cs
   - MonacoLabs.Presto.Avalonia.Controls/Controls/PagerIndicator.cs
   - MonacoLabs.Presto.Avalonia.Controls/Controls/PagerIndicatorMode.cs
+  - MonacoLabs.Presto.Avalonia/Gestures/PressWatcher.cs
 types:
   - Pager
   - PagerIndicator
   - PagerIndicatorMode
 tests:
   - PagerTests
+  - PressWatcherTests
   - CarouselPageTests
 upstream: []
 depends:
@@ -103,8 +105,8 @@ depends:
   - Tests: `PagerTests.AutoplayAdvancesAndHolds`
 - **BRIDGE-PAGER-022** — When the user pages by `GoTo`, a key, an indicator tap, a set `SelectedIndex` or a drag release, the pager shall restart the autoplay interval and reset `AutoplayProgress` to 0.
   - Tests: `PagerTests.PagingByHandRestartsTheAutoplayInterval`
-- **BRIDGE-PAGER-023** — While the pointer is over the pager, while a pointer is pressed on it, while the strip is dragged, or while focus inside it arrived by Tab or directional navigation, autoplay shall pause; it shall resume when none of these holds.
-  - Tests: `PagerTests.AutoplayAdvancesAndHolds`, `PagerTests.AutoplayHoldsWhileATouchRestsOnThePagerBeforeItGrabs`, `CarouselPageTests.AutoplayHoldsWhileThePointerIsOverTheStrip`
+- **BRIDGE-PAGER-023** — While the pointer is over the pager, while a pointer is pressed on it, while the strip is dragged, or while focus inside it arrived by Tab or directional navigation, autoplay shall pause; it shall resume when none of these holds. A press shall stop holding autoplay when it is released, when the pointer is captured outside the pager, or when the platform cancels it.
+  - Tests: `PagerTests.AutoplayAdvancesAndHolds`, `PagerTests.AutoplayHoldsWhileATouchRestsOnThePagerBeforeItGrabs`, `PagerTests.ACanceledPressStopsHoldingAutoplay`, `PagerTests.AScrollThatStartsOnAButtonInASlideStopsHoldingAutoplay`, `PressWatcherTests.EndsOnceOnAReleaseOrALostCapture`, `CarouselPageTests.AutoplayHoldsWhileThePointerIsOverTheStrip`
 - **BRIDGE-PAGER-024** — Focus that arrives by pointer or programmatically shall not hold autoplay.
   - Tests: `PagerTests.FocusByPointerOrCodeDoesNotHoldAutoplay`
 
@@ -131,6 +133,21 @@ depends:
 - **BRIDGE-PAGER-034** (inherited) — When tapped with no pager or a pager with no slides, the indicator shall do nothing.
   - Tests: `PagerTests.TappingAnIndicatorWithNoPagerOrNoSlidesDoesNothing`
 
+### Accessibility
+
+- **BRIDGE-PAGER-056** — The pager shall be a `Pane` to automation, a settable range from 1 to the slide count whose value is `SelectedIndex + 1`.
+  - Tests: `PagerTests.ToAutomationItIsAPaneWithASettableRangeOverItsSlides`
+- **BRIDGE-PAGER-057** — When the range is set, the pager shall `GoTo` the slide nearest the value, so a value outside the range is clamped, or wraps while looping; while the pager is disabled, it shall throw `ElementNotEnabledException`.
+  - Tests: `PagerTests.SettingTheRangeGoesToTheNearestSlide`, `PagerTests.SettingTheRangeOfADisabledPagerThrows`
+- **BRIDGE-PAGER-058** — When `SelectedIndex` changes, the pager shall report the range's value to automation once, and when the number of slides changes, its maximum; it shall report nothing as the strip moves.
+  - Tests: `PagerTests.AutomationHearsOfASlideOnceAsItIsSelectedAndNotAsTheStripMoves`
+- **BRIDGE-PAGER-059** — While the pager has no slides, it shall offer automation no range and report no changes to one.
+  - Tests: `PagerTests.ToAutomationAnEmptyPagerHasNoRange`
+- **BRIDGE-PAGER-060** — Of the slides, only the one at `SelectedIndex` shall be in the automation tree, from the moment it is selected and only while it is visible.
+  - Tests: `PagerTests.OnlyTheSelectedSlideIsInTheAutomationTree`
+- **BRIDGE-PAGER-061** — Neither the indicator nor its dots or bar shall be control elements to automation.
+  - Tests: `PagerTests.NeitherTheIndicatorNorItsDotsAreControlElements`
+
 ### Reduced motion
 
 - **BRIDGE-PAGER-035** — While `ReducedMotion` is set, read at each travel, a `GoTo` or `SelectedIndex` change shall set the strip on its slide at once.
@@ -144,8 +161,8 @@ depends:
 
 ### Lifetime
 
-- **BRIDGE-PAGER-039** (inherited) — When the pager is detached, it shall pause its travel, cancel autoplay and revert its draggable.
-  - Tests: `PagerTests.DetachingPausesTheTravelCancelsAutoplayAndRevertsTheDraggable`
+- **BRIDGE-PAGER-039** (inherited) — When the pager is detached, it shall pause its travel, cancel autoplay, revert its draggable and end a drag in progress, so a pager attached again autoplays and settles its next drag.
+  - Tests: `PagerTests.DetachingPausesTheTravelCancelsAutoplayAndRevertsTheDraggable`, `PagerTests.APagerDetachedMidDragAutoplaysAndSettlesOnceAttachedAgain`
 
 ### Defaults
 
@@ -184,6 +201,7 @@ depends:
 - A drag ending while a travel animation is paused leaves that animation paused; the next travel replaces it.
 - Escape mid-swipe springs the strip back to the slide it was grabbed on, through the draggable's default (BRIDGE-DRAGGABLE-066).
 - In a vertically scrolling page, a touch or pen across the strip scrolls the page, one along it moves the strip from where it passes 10 DIPs, and one on a strip still coasting catches it at once (BRIDGE-DRAGGABLE-094 to 098).
+- Tab still reaches a control on a slide that is not selected, which the automation tree leaves out, and does not page to it.
 
 ## Threading and lifetime
 
@@ -210,8 +228,11 @@ depends:
 - **`Position` is set from the strip's render.** Reason: `OffsetOf` then moves parallax layers in the same frame as the strip. Rejected: following `XValue.Changed`.
 - **`SelectedIndex` is coerced on the property.** It wraps or clamps like `GoTo`, is re-coerced when `Slides` or `Loop` change, and passes through while there are no slides. Reason: bindings, the indicator dots and anything watching the property read it, so it must read in range. Rejected: normalizing only at travel, which leaves the index and dots wrong while the view is right.
 - **A release turns on a flick or a quarter drag.** A release at 0.3 DIP/ms or more along the axis turns at least one slide that way; otherwise a drag of 25% of the width turns to the next slide that way; otherwise the projection snaps. It is the release inertia's `ModifyTarget`, so the strip still coasts there. The speed is `Velocity` along the whole drag's angle, signed by the strip's own recent motion. Reason: a projection alone needed a drag past half the width or a long throw, so a short quick swipe on a phone snapped back; the last move's angle let a jiggle at lift-off shrink the throw, and the strip's own motion keeps a flick back against the drag going the way it was flicked. Rejected: the whole drag's side, which turns a drag-then-flick-back the wrong way.
-- **Autoplay holds on press, not on the grab.** The hold starts at the press and ends at the release, or when another gesture takes a contested touch (BRIDGE-PAGER-054). Reason: a touch inside a scrolling page grabs only after 10 DIPs, so autoplay could page under a resting finger.
+- **Autoplay holds on press, not on the grab.** The hold starts at the press and ends at the release or as the pager loses the pointer, both heard through a `PressWatcher` (BRIDGE-SCROLLOBSERVER, "A press watcher reports how the press ended"). Reason: a touch inside a scrolling page grabs only after 10 DIPs, so autoplay could page under a resting finger; and no release comes for a canceled touch or one a scroll recognizer took, nor does a later one end the hold, as each touch is a new pointer. Avalonia raises the loss on the pager only when the capture goes to nothing or to an element outside it, so a slider or button inside a slide keeps the hold, and so does the pager's own drag. Rejected: ending the hold in the draggable's `OnRelease`, which misses a press on a button, where the draggable never joins.
 - **Autoplay holds for keyboard focus within, not any focus.** It also holds while the pointer is over the pager, while a pointer is pressed on it and while it is dragged, and restarts when the user pages. Reason: a click focuses the pager, so pausing on any focus would stop autoplay for good after the first drag.
+- **The position is a range, not text.** See ARCHITECTURE §4.
+- **An empty pager has no range.** Reason: a range from 1 to 0 is invalid. Rejected: a range from 1 to 1, which claims a slide that is not there.
+- **Off-screen slides are left out by the strip's peer.** They stay `IsVisible` and focusable. Reason: hiding them would change what a drag reveals and the tab order.
 
 ## Non-goals
 

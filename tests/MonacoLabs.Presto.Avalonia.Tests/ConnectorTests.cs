@@ -5,7 +5,6 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
-using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Controls;
 
 namespace MonacoLabs.Presto.Tests;
@@ -452,6 +451,21 @@ public sealed class ConnectorTests : CompositorTestBase
         FlushAndCollect(_window);
 
         Assert.False(end.IsAlive);
+    }
+
+    [AvaloniaFact]
+    public void ItIsNoAutomationElementAtRestOrWithLightRunning()
+    {
+        var peer = AutomationTree.Peer(_connector);
+        Assert.False(peer.IsControlElement());
+
+        _connector.Flow = ConnectorFlow.Pulses;
+        _connector.Pulse();
+        Run(10);
+
+        Assert.NotEmpty(_connector.LightPoints);
+        Assert.False(peer.IsControlElement());
+        Assert.Empty(peer.GetChildren());
     }
 
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_geometry")]

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Rendering.Composition;
@@ -202,7 +203,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
     public CompositorAnimation Seek(double time, bool muteCallbacks = false) => Move(model => model.Seek(time, muteCallbacks));
 
     /// <inheritdoc cref="Timer.Restart"/>
-    public CompositorAnimation Restart() => Seek(0, muteCallbacks: true).Resume();
+    public CompositorAnimation Restart() => Move(Rewind).Resume();
 
     /// <summary>Seeks every target to its end, firing <see cref="CompositorAnimationParams.OnComplete"/> and resolving <see cref="Then"/> (upstream <c>waapi.complete</c>).</summary>
     public CompositorAnimation Complete() => Move(static model => model.Seek(model.Duration));
@@ -333,9 +334,19 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
     internal void WhenEnded(Action ended)
     {
         if (Completed)
+        {
             ended();
-        else
-            _onEnd = ended;
+            return;
+        }
+        Debug.Assert(_onEnd == null || _onEnd == ended, "An animation keeps one end callback, and this one would replace another that has yet to run.");
+        _onEnd = ended;
+    }
+
+    /// <inheritdoc cref="Timer.ForgetEnd"/>
+    internal void ForgetEnd(Action ended)
+    {
+        if (_onEnd == ended)
+            _onEnd = null;
     }
 
     /// <summary>Whether it still moves <paramref name="property"/> of <paramref name="visual"/>, on either thread, which nothing has taken over.</summary>
@@ -386,6 +397,14 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         return parsed;
     }
 
+    // Turned here because Reset would turn it by a seek, which fires callbacks.
+    private static void Rewind(Timer model)
+    {
+        if (model._reversed && !model._reverse)
+            model._reversed = false;
+        model.Reset();
+    }
+
     internal CompositorAnimation Move(Action<Timer> move)
     {
         _moving = true;
@@ -418,11 +437,16 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
         }
         if (!Completed)
             return;
-        _onComplete?.Invoke(mirror);
-        if (_orCancel is { } orCancel)
+        // Taken first: the animation has completed, so a callback that ends or replaces it cancels no wait.
+        var orCancel = _orCancel;
+        _orCancel = null;
+        try
         {
-            _orCancel = null;
-            orCancel.SetResult(this);
+            _onComplete?.Invoke(mirror);
+        }
+        finally
+        {
+            orCancel?.SetResult(this);
         }
         var completion = _completion;
         var onResolve = _onResolve;
@@ -605,11 +629,13 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             });
             OnUIThread = true;
             // Nothing else tells that a UI-thread animation has replaced every tween.
-            mirror.WhenEnded(() =>
-            {
-                if (!owner.Running)
-                    owner.Interrupt();
-            });
+            mirror.WhenEnded(InterruptIfStopped);
+        }
+
+        private void InterruptIfStopped()
+        {
+            if (!owner.Running)
+                owner.Interrupt();
         }
 
         public void MoveToCompositor()
@@ -698,6 +724,7 @@ public sealed class CompositorAnimation : IRevertible, IReleasable, ICompositorT
             mirror.Pause();
             move(mirror);
             _moved = true;
+            playing &= !mirror.Completed;
             Recompile(playing);
             if (playing)
                 mirror.Resume();

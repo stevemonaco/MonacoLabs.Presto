@@ -10,6 +10,7 @@ types:
   - MotionTokens
 tests:
   - RecipeTests
+  - MotionStateTokensTests
   - FollowerTests
   - ScrollToTests
   - ProgressRingTests
@@ -32,10 +33,10 @@ depends:
 
 - **BRIDGE-TOKENS-001** — `MotionTokens` shall be an immutable record, so `with` derives a variant without changing the original and two tokens with equal members compare equal.
   - Tests: `RecipeTests.SwappingTheTokensRestylesLaterCallsButNotBuildersAlreadyMade`, `BuilderRecipePagesTests.MotionTokensPlaysEachColumnUnderItsOwnPresetAndRestoresTheTokensOnDetach`
-- **BRIDGE-TOKENS-002** — When `ColorSpace` and `Hue` are not given, they shall default to `ColorSpace.Oklab` and `HueInterpolation.Shorter`.
-  - Tests: `RecipeTests.TokensWithoutAColorSpaceOrHueMixInOklabTheShorterWay`
-- **BRIDGE-TOKENS-013** — `MotionTokens` shall carry `PageDuration` and `PageEase`, which take part in equality and `with`; a token set that sets neither shall have `Standard`'s.
-  - Tests: `RecipeTests.ATokenSetThatSetsNoPageTokensHasStandards`
+- **BRIDGE-TOKENS-002** — A member that is not set shall have `Standard`'s value, so `new MotionTokens()` equals `Standard`; `ColorSpace` and `Hue` are then `ColorSpace.Oklab` and `HueInterpolation.Shorter`.
+  - Tests: `MotionStateTokensTests.NewMotionTokensAreTheStandardOnes`
+- **BRIDGE-TOKENS-013** — `MotionTokens` shall carry `PageDuration` and `PageEase`, which take part in equality and `with`.
+  - Tests: `RecipeTests.EachPresetCarriesItsPageTokens`
 
 ### Presets
 
@@ -96,8 +97,9 @@ depends:
 
 - **Motion tokens live in the library.** The public `MotionTokens` record, moved from the sample, has `Standard`, `Expressive` and `Reduced` presets, and `Recipes.Tokens` supplies every recipe's default duration, ease, distance, scale, blur radius and stagger step; named arguments override one call. Reason: replacing `Recipes.Tokens` restyles the whole app.
 - **The eases are named `Ease` and `EmphasizedEase`.** Reason: `Standard` is already a preset name.
-- **`ColorSpace` and `Hue` are trailing optional parameters.** They default to `Oklab` and `Shorter`, and `Recipes.Recolor`, a one-shot Tints recipe, mixes in them from each element's current color; reduced motion keeps it. Reason: trailing optional parameters keep the presets source-compatible; no existing recipe had a color state with a known `from` (Glow starts from current, FlashTint snaps, particle palettes are fixed), so a new recipe was needed, and a color change is not motion.
-- **Pages have their own tokens.** `PageDuration` and `PageEase` are members of `MotionTokens`, set by each preset and defaulting to `Standard`'s in a token set that does not set them; they are init-only properties beside the positional parameters. Reason: a page crosses the whole surface, so the duration and overshoot that suit a button do not suit it (under `Expressive` a full-width slide lasted 900 ms on `OutBack(2.2)` and overshot its host), and members outside the constructor leave the shipped constructor and `Deconstruct` as they were. Rejected: scaling `Medium` by a constant (a design system could not tune pages); fixed values inside each recipe (the tokens would stop restyling pages at all).
+- **The members are `init` properties that default to `Standard`'s.** An app writes `MotionTokens.Standard with { … }` or `new() { … }`. Reason: tokens will grow, and a member added to a positional record changes its constructor and `Deconstruct`, which breaks. `Standard`'s `OutBack()` is one shared instance, since records compare an ease by reference and each call makes a new one. Rejected: positional parameters, with later members as `init` properties beside them, which split one list of tokens in two.
+- **`ColorSpace` and `Hue` are tokens.** They default to `Oklab` and `Shorter`, and `Recipes.Recolor`, a one-shot Tints recipe, mixes in them from each element's current color; reduced motion keeps it. Reason: no existing recipe had a color state with a known `from` (Glow starts from current, FlashTint snaps, particle palettes are fixed), so a new recipe was needed, and a color change is not motion.
+- **Pages have their own tokens.** `PageDuration` and `PageEase` are members of `MotionTokens`, set by each preset. Reason: a page crosses the whole surface, so the duration and overshoot that suit a button do not suit it (under `Expressive` a full-width slide lasted 900 ms on `OutBack(2.2)` and overshot its host). Rejected: scaling `Medium` by a constant (a design system could not tune pages); fixed values inside each recipe (the tokens would stop restyling pages at all).
 - **A preset's page ease never overshoots.** `Standard` is 350 ms on `Eases.OutQuart`, `Expressive` 500 ms on `Eases.OutQuint`, `Reduced` 150 ms on `Eases.None`. Reason: an overshoot on full-size travel uncovers the backdrop at the trailing edge. A token set or a call may still pass a spring. The Desktop checks kept `Standard`'s and `Expressive`'s values as proposed, at full speed and at 0.1×: forward and back, every recipe's arriving page slowed into place without passing its rest or uncovering the host at its trailing edge.
 - **Recipes are factories that read the tokens at call time.** See BRIDGE-RECIPES.
 - **The default scroll motion grows with the viewports traveled.** See BRIDGE-SCROLL.

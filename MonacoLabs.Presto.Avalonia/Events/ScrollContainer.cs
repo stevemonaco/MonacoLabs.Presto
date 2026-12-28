@@ -3,8 +3,10 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using MonacoLabs.Presto.Core;
 using MonacoLabs.Presto.Diagnostics;
+using MonacoLabs.Presto.Gestures;
 
 namespace MonacoLabs.Presto.Events;
 
@@ -24,7 +26,6 @@ public sealed class ScrollContainer
     private const double DataFrameRate = 30;
     private const double ResizeDuration = 250;
     private const double WakeDuration = 500;
-    private const RoutingStrategies PointerRoutes = RoutingStrategies.Tunnel | RoutingStrategies.Bubble;
 
     internal static readonly ConditionalWeakTable<ScrollViewer, ScrollContainer> Containers = new();
 
@@ -33,10 +34,10 @@ public sealed class ScrollContainer
     private readonly List<Scroll.SpeedLayer> _speedLayers = [];
     private readonly List<Parallax.Host> _scenes = [];
     private readonly List<ScrollCue> _cues = [];
-    private readonly HashSet<IPointer> _pressedPointers = [];
+    private readonly Dictionary<IPointer, PressWatcher> _presses = [];
+    private readonly Dictionary<int, Interactive> _heldGestures = [];
     private readonly Timer _scrollTicker;
     private readonly Timer _dataTimer;
-    private TopLevel? _pointerRoot;
     private double _prevScrollX;
     private double _prevScrollY;
 
@@ -44,44 +45,57 @@ public sealed class ScrollContainer
     {
         Scroller = scroller;
         using var origin = PrestoDiagnostics.Origin("ScrollObserver");
-        _dataTimer = Presto.CreateTimer(new TimerParams
+        // Every user of the scroller shares them, so the first one's scope and defaults must not reach them.
+        var engine = Engine.Current;
+        var scope = engine.CurrentScope;
+        var defaults = engine.Defaults;
+        engine.CurrentScope = null;
+        engine.Defaults = new PrestoDefaults();
+        try
         {
-            Autoplay = false,
-            FrameRate = DataFrameRate,
-            OnUpdate = UpdateScrollData,
-        });
-        _scrollTicker = Presto.CreateTimer(new TimerParams
-        {
-            Autoplay = false,
-            OnUpdate = _ => ForEach(_observers, static observer => observer.HandleScroll(), BackwardX || BackwardY),
-        });
-        ResizeTicker = Presto.CreateTimer(new TimerParams
-        {
-            Autoplay = false,
-            Duration = ResizeDuration * Globals.TimeScale,
-            OnComplete = _ => Refresh(),
-        });
-        WakeTicker = Presto.CreateTimer(new TimerParams
-        {
-            Autoplay = false,
-            Duration = WakeDuration * Globals.TimeScale,
-            OnBegin = _ =>
+            _dataTimer = Presto.CreateTimer(new TimerParams
             {
-                _scrollTicker.Resume();
-                _dataTimer.Resume();
-            },
-            OnComplete = _ =>
+                Autoplay = false,
+                FrameRate = DataFrameRate,
+                OnUpdate = UpdateScrollData,
+            });
+            _scrollTicker = Presto.CreateTimer(new TimerParams
             {
-                _scrollTicker.Pause();
-                _dataTimer.Pause();
-            },
-        });
+                Autoplay = false,
+                OnUpdate = _ => ForEach(_observers, static observer => observer.HandleScroll(), BackwardX || BackwardY),
+            });
+            ResizeTicker = Presto.CreateTimer(new TimerParams
+            {
+                Autoplay = false,
+                Duration = ResizeDuration * Globals.TimeScale,
+                OnComplete = _ => Refresh(),
+            });
+            WakeTicker = Presto.CreateTimer(new TimerParams
+            {
+                Autoplay = false,
+                Duration = WakeDuration * Globals.TimeScale,
+                OnBegin = _ =>
+                {
+                    _scrollTicker.Resume();
+                    _dataTimer.Resume();
+                },
+                OnComplete = _ =>
+                {
+                    _scrollTicker.Pause();
+                    _dataTimer.Pause();
+                },
+            });
+        }
+        finally
+        {
+            engine.CurrentScope = scope;
+            engine.Defaults = defaults;
+        }
 
         UpdateScrollCoords();
         scroller.PropertyChanged += HandlePropertyChanged;
-        scroller.AddHandler(InputElement.PointerPressedEvent, HandlePointerPressed, PointerRoutes, handledEventsToo: true);
-        scroller.AddHandler(InputElement.PointerReleasedEvent, HandlePointerReleased, PointerRoutes, handledEventsToo: true);
-        scroller.AddHandler(InputElement.PointerCaptureLostEvent, HandlePointerCaptureLost, PointerRoutes, handledEventsToo: true);
+        scroller.AddHandler(InputElement.PointerPressedEvent, HandlePointerPressed, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
+        scroller.AddHandler(InputElement.ScrollGestureEvent, HandleScrollGesture, handledEventsToo: true);
     }
 
     /// <summary>The scroller this state is sampled from.</summary>
@@ -102,8 +116,8 @@ public sealed class ScrollContainer
     /// <inheritdoc cref="BackwardX"/>
     public bool BackwardY { get; private set; }
 
-    /// <summary>Whether a pointer is pressed on the scroller, its scrollbars included.</summary>
-    internal bool PointerDown => _pressedPointers.Count > 0;
+    /// <summary>Whether a pointer is pressed on the scroller, its scrollbars included, until it lifts, even when a touch or pen scroll takes it over.</summary>
+    internal bool PointerDown => _presses.Count > 0 || _heldGestures.Count > 0;
 
     /// <summary>Debounces the observer refresh after the scroller's viewport or content size changes.</summary>
     internal Timer ResizeTicker { get; }
@@ -151,10 +165,10 @@ public sealed class ScrollContainer
 
     internal enum ScrollMeasure { Offset, Progress, Remaining }
 
-    internal static MotionValue AddValue(ScrollViewer scroller, ScrollAxis axis, ScrollMeasure measure)
+    internal static MotionValue AddValue(ScrollViewer scroller, Orientation axis, ScrollMeasure measure)
     {
         var container = Get(scroller);
-        var horizontal = axis == ScrollAxis.Horizontal;
+        var horizontal = axis == Orientation.Horizontal;
         var value = new MotionValue(Engine.Current, [], container.Read(horizontal, measure));
         container._values.Add((value, horizontal, measure));
         return value;
@@ -200,10 +214,13 @@ public sealed class ScrollContainer
             return;
         Scroller.PropertyChanged -= HandlePropertyChanged;
         Scroller.RemoveHandler(InputElement.PointerPressedEvent, HandlePointerPressed);
-        Scroller.RemoveHandler(InputElement.PointerReleasedEvent, HandlePointerReleased);
-        Scroller.RemoveHandler(InputElement.PointerCaptureLostEvent, HandlePointerCaptureLost);
-        UnwatchPointerRoot();
-        _pressedPointers.Clear();
+        Scroller.RemoveHandler(InputElement.ScrollGestureEvent, HandleScrollGesture);
+        foreach (var press in _presses.Values)
+            press.Stop();
+        _presses.Clear();
+        foreach (var target in _heldGestures.Values)
+            UnwatchGesture(target);
+        _heldGestures.Clear();
         _scrollTicker.Cancel();
         _dataTimer.Cancel();
         ResizeTicker.Cancel();
@@ -273,38 +290,48 @@ public sealed class ScrollContainer
 
     private void HandlePointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!_pressedPointers.Add(e.Pointer))
+        var pointer = e.Pointer;
+        if (_presses.ContainsKey(pointer))
             return;
-        if (_pressedPointers.Count == 1)
-            WatchPointerRoot();
+        _presses.Add(pointer, new PressWatcher(Scroller, pointer, _ =>
+        {
+            _presses.Remove(pointer);
+            WaitOnceReleased();
+        }));
     }
 
-    private void HandlePointerReleased(object? sender, PointerReleasedEventArgs e) => ReleasePointer(e.Pointer);
-
-    private void HandlePointerCaptureLost(object? sender, PointerCaptureLostEventArgs e) => ReleasePointer(e.Pointer);
-
-    private void ReleasePointer(IPointer pointer)
+    private void HandleScrollGesture(object? sender, ScrollGestureEventArgs e)
     {
-        if (!_pressedPointers.Remove(pointer) || _pressedPointers.Count > 0)
+        // Inertia raises the event too, once the finger has lifted.
+        if (_presses.Count == 0 || e.Source is not Interactive target || !_heldGestures.TryAdd(e.Id, target))
             return;
-        UnwatchPointerRoot();
-        WaitToSnap();
+        // Not on the scroller: a nested scroller that leaves the tree mid-scroll ends its gesture where nothing bubbles here.
+        target.AddHandler(InputElement.ScrollGestureInertiaStartingEvent, HandleScrollInertiaStarting, handledEventsToo: true);
+        target.AddHandler(InputElement.ScrollGestureEndedEvent, HandleScrollGestureEnded, handledEventsToo: true);
     }
 
-    private void WatchPointerRoot()
+    private void HandleScrollInertiaStarting(object? sender, ScrollGestureInertiaStartingEventArgs e) => ReleaseGesture(e.Id);
+
+    private void HandleScrollGestureEnded(object? sender, ScrollGestureEndedEventArgs e) => ReleaseGesture(e.Id);
+
+    private void ReleaseGesture(int id)
     {
-        if (_pointerRoot != null || TopLevel.GetTopLevel(Scroller) is not { } root)
+        if (!_heldGestures.Remove(id, out var target))
             return;
-        _pointerRoot = root;
-        root.AddHandler(InputElement.PointerReleasedEvent, HandlePointerReleased, PointerRoutes, handledEventsToo: true);
+        UnwatchGesture(target);
+        WaitOnceReleased();
     }
 
-    private void UnwatchPointerRoot()
+    private void UnwatchGesture(Interactive target)
     {
-        if (_pointerRoot is not { } root)
-            return;
-        _pointerRoot = null;
-        root.RemoveHandler(InputElement.PointerReleasedEvent, HandlePointerReleased);
+        target.RemoveHandler(InputElement.ScrollGestureInertiaStartingEvent, HandleScrollInertiaStarting);
+        target.RemoveHandler(InputElement.ScrollGestureEndedEvent, HandleScrollGestureEnded);
+    }
+
+    private void WaitOnceReleased()
+    {
+        if (!PointerDown)
+            WaitToSnap();
     }
 
     internal void WaitToSnap() => ForEach(_observers, static observer => observer.WaitToSnap());

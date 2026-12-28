@@ -57,7 +57,7 @@ internal static class BlockGlyphs
     }
 
     /// <summary>Leaves the block as plain <paramref name="text"/>, any binding on its <c>Text</c> intact.</summary>
-    internal static void Restore(TextBlock block, string text)
+    internal static void Restore(TextBlock block, string? text)
     {
         block.Inlines = null;
         block.SetCurrentValue(TextBlock.TextProperty, text);

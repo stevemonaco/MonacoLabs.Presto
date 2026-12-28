@@ -104,7 +104,7 @@ public partial class ImageEffectsPage : ShowcasePage
         foreach (var slider in new[] { DurationSlider, AngleSlider, PeakSlider })
             slider.ValueChanged += (_, _) => TransitionChanged();
         PrintTransition();
-        SlideshowSource.Code = RadialWipe.Source;
+        SlideshowSource.Code = RadialWipe.Sksl;
         Graded.ShaderEffect = _grade;
         _grade.Changed += grade => GradeSlider.Value = grade["amount"];
     }

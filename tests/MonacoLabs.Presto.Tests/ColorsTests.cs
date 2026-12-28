@@ -121,6 +121,7 @@ public sealed class ColorsTests : EngineTestBase
     [InlineData("rgba(10.5, 20, 30, 50%)", 10.5, 20, 30, .5)]
     [InlineData("rgba(10,20,30,8.87e-5)", 10, 20, 30, 8.87e-5)]
     [InlineData("rgba(10,20,30,-4.2e-7)", 10, 20, 30, -4.2e-7)]
+    [InlineData("rgba(-10,20,-3.5,1)", -10, 20, -3.5, 1)]
     public void ParsesDecimalAndPercentageRgbChannels(string s, double r, double g, double b, double a) =>
         Assert.Equal(new PrestoColor(r, g, b, a), PrestoColor.Parse(s));
 
@@ -134,6 +135,19 @@ public sealed class ColorsTests : EngineTestBase
         Presto.Animate(target, new() { ["Fill"] = "rgba(10,20,30,1)", Duration = 100, Autoplay = false }).Seek(100);
 
         Assert.Equal("rgba(10,20,30,1)", target["Fill"]);
+    }
+
+    [Fact]
+    public void AColorAnAdditiveSumTookBelowBlackCanBeAnimatedFrom()
+    {
+        var target = new Dictionary<string, object?> { ["Fill"] = "rgba(100,100,100,1)" };
+        var shade = Presto.Animate(target, new() { ["Fill"] = new PrestoColor(-150, 0, 0, 0), Duration = 100, Composition = Composition.Offset, Autoplay = false });
+        shade.Complete();
+        Assert.Equal("rgba(-50,100,100,1)", target["Fill"]);
+
+        Presto.Animate(target, new() { ["Fill"] = "rgba(0,0,0,1)", Duration = 100, Autoplay = false }).Seek(100);
+
+        Assert.Equal("rgba(0,0,0,1)", target["Fill"]);
     }
 
     [Fact]

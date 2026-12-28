@@ -20,6 +20,8 @@ public sealed class FollowMarkupTests : BridgeTestBase
         return (view, model);
     }
 
+    private static object ProvideWidth(FollowExtension extension) => extension.ProvideValue(new ProvidedTarget(new Border(), Layoutable.WidthProperty));
+
     private static Border Rendered(Control host) => host.GetVisualDescendants().OfType<Border>().Single(border => border.Height == 20);
 
     [AvaloniaFact]
@@ -39,6 +41,7 @@ public sealed class FollowMarkupTests : BridgeTestBase
 
     [AvaloniaTheory]
     [InlineData("Sprung")]
+    [InlineData("Numbered")]
     [InlineData("Timed")]
     [InlineData("Built")]
     [InlineData("Tokened")]
@@ -46,7 +49,8 @@ public sealed class FollowMarkupTests : BridgeTestBase
     {
         FollowParams options = name switch
         {
-            "Sprung" => new() { Spring = "Snappy" },
+            "Sprung" => new() { Ease = Springs.Snappy },
+            "Numbered" => new() { Ease = new Spring(bounce: .2, duration: 400) },
             "Timed" => new() { Duration = 300, Ease = "inQuad" },
             "Built" => new() { Duration = 300, Ease = "linear" },
             _ => new() { Token = MotionTokens.Expressive },
@@ -65,6 +69,25 @@ public sealed class FollowMarkupTests : BridgeTestBase
         Assert.Equal(reference.Width, border.Width);
         Assert.NotEqual(view.FindControl<Border>("Default")!.Width, border.Width);
     }
+
+    [AvaloniaFact]
+    public void SpringBesideAnotherTimingThrowsNamingIt()
+    {
+        FollowExtension[] conflicts =
+        [
+            new(new Binding()) { Spring = "Gentle", Builder = Presto.Build() },
+            new(new Binding()) { Spring = "Gentle", Bounce = .2 },
+            new(new Binding()) { Spring = "Gentle", Duration = 100 },
+            new(new Binding()) { Spring = "Gentle", Ease = "linear" },
+        ];
+
+        foreach (var extension in conflicts)
+            Assert.Contains("Spring", Assert.Throws<ArgumentException>(() => ProvideWidth(extension)).Message);
+    }
+
+    [AvaloniaFact]
+    public void ASpringThatIsNoSpringThrows() =>
+        Assert.Throws<FormatException>(() => ProvideWidth(new FollowExtension(new Binding()) { Spring = "Wobbly" }));
 
     [AvaloniaFact]
     public void InsideAControlTemplateItFollowsTheTemplatedParent()

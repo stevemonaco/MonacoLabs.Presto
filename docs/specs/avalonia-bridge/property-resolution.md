@@ -13,7 +13,6 @@ sources:
   - MonacoLabs.Presto.Avalonia/AvaloniaAnimationParams.cs
   - MonacoLabs.Presto.Avalonia/AvaloniaAnimatableParams.cs
 types:
-  - AvaloniaObjectTargetAdapter
   - AvaloniaAnimationParams
   - AvaloniaAnimatableParams
 tests:
@@ -68,7 +67,7 @@ depends:
 - **BRIDGE-TARGETS-006** — When no property matches, `Resolve` shall throw `ArgumentException` naming the target type and the property, from the `Animate`/`Set` call that resolved it.
   - Tests: `TargetAdapterTests.AnUnknownPropertyNameThrows`
 - **BRIDGE-TARGETS-007** — The bridge shall key a typed `AvaloniaProperty` as `"{OwnerType.Name}.{Name}"` everywhere it accepts one: both params indexers, `PropertyBuilderExtensions.Property`, the typed `Animatable` extensions, the `PrestoAvalonia` `Get`/`Remove`/`GetAnimations` overloads and `PrestoKeys.Of`.
-  - Tests: `TargetAdapterTests.TypedAndNamedPropertiesMixInOneInitializer`, `TargetAdapterTests.GetAnimationsFiltersByAvaloniaProperty`, `PrestoKeysTests.OfReturnsTheEncodedName`
+  - Tests: `PropertyNamingTests.AStaggerReadsItsOrderFromATypedProperty`, `TargetAdapterTests.TypedAndNamedPropertiesMixInOneInitializer`, `TargetAdapterTests.GetAnimationsFiltersByAvaloniaProperty`, `PrestoKeysTests.OfReturnsTheEncodedName`
 - **BRIDGE-TARGETS-008** — `Canonicalize` shall map every spelling of one registered property (plain, qualified, typed) to that encoded key, so tweens declared with different spellings on one target replace, compose with and remove each other as one property.
   - Tests: `PropertyNamingTests.ATypedPropertyOverridesATweenDeclaredByName`, `PropertyNamingTests.ANamedPropertyOverridesATweenDeclaredByHandle`, `PropertyNamingTests.RemoveByNameCancelsATweenDeclaredByHandle`, `PropertyNamingTests.RemoveByHandleCancelsATweenDeclaredByName`
 - **BRIDGE-TARGETS-009** — `Canonicalize` shall return a shorthand name unchanged.

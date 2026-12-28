@@ -9,7 +9,7 @@ using MonacoLabs.Presto.Values;
 namespace MonacoLabs.Presto.Compositor;
 
 /// <summary>
-/// The transform, opacity, scrim and brushes a compiled animation's mirror writes to instead of the control (COMPOSITOR-PLAN §4.3 step 1),
+/// The transform, opacity, scrim and brushes a compiled animation's mirror writes to instead of the control,
 /// seeded from where the control stands so a relative or inherited value starts where the UI thread would have started it.
 /// </summary>
 internal sealed class CompositorScratch : IMemberTarget
@@ -168,6 +168,12 @@ internal sealed class CompositorScratch : IMemberTarget
 
     internal static CompositorScratch? Held(Visual visual, CompositorTrackKind kind, AvaloniaProperty? brush = null) =>
         (CompositorRegistry.Holder(visual, kind, brush) as CompositorAnimation)?.ScratchOf(visual);
+
+    /// <summary>The tween that is moving <paramref name="property"/> in the mirror of the compositor animation driving it on <paramref name="visual"/>, or null when none is.</summary>
+    internal static Tween? Moving(Visual visual, CompositorProperty property) =>
+        Held(visual, property.Kind, property.Brush) is { } scratch
+            ? Composer.MovingSibling(Composer.GetTweenSiblings(scratch, property.Channel, Engine.Current))
+            : null;
 
     /// <summary>
     /// One brush property's mirror: the tween whose numbers it last rendered, encoded by the brush codec only when

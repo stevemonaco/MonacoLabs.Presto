@@ -17,6 +17,7 @@ sources:
   - MonacoLabs.Presto.Avalonia.DevTools/TickableList.cs
   - MonacoLabs.Presto.Avalonia.DevTools/TickableRow.cs
   - MonacoLabs.Presto.Avalonia.DevTools/TickableState.cs
+  - MonacoLabs.Presto.Avalonia.DevTools/RenderThreadList.cs
   - MonacoLabs.Presto.Avalonia.DevTools/RootInspector.cs
   - MonacoLabs.Presto.Avalonia.DevTools/ScrubTrack.cs
   - MonacoLabs.Presto.Avalonia.DevTools/TweenTable.cs
@@ -42,13 +43,14 @@ depends:
   - CORE-TIMELINE
   - CORE-EASES
   - BRIDGE-HELPERS
+  - BRIDGE-SCENES
 ---
 
 # Presto DevTools overlay
 
 ## Purpose
 
-An in-app inspector for what `Presto.Engine` runs, in its own package so a release app does not carry it. It docks a panel into a window's overlay layer, or on the desktop shows it in a window of its own, with a transport bar (freeze, step, time dilation, Avalonia's diagnostic overlays, frame stats), a tree of live and recently ended roots, an inspector with scrubbing and playback controls for the selected root, a tween table, target outlines and pick mode, and a springs page. It reads everything through the core's diagnostics registry and introspection surface (CORE-DIAGNOSTICS) and the engine's time base (CORE-ENGINE).
+An in-app inspector for what `Presto.Engine` runs, in its own package so a release app does not carry it. It docks a panel into a window's overlay layer, or on the desktop shows it in a window of its own, with a transport bar (freeze, step, time dilation, Avalonia's diagnostic overlays, frame stats), a tree of live and recently ended roots, an inspector with scrubbing and playback controls for the selected root, a tween table, target outlines and pick mode, and a springs page. Under the tree, a line counts the compositor scenes and render-thread Lottie views the window has on engines of their own, which DevTools names but does not control. It reads everything else through the core's diagnostics registry and introspection surface (CORE-DIAGNOSTICS) and the engine's time base (CORE-ENGINE), and that work from the bridge's internal list (BRIDGE-SCENES).
 
 ## Requirements
 
@@ -83,6 +85,8 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
   - Tests: `DevToolsShellTests.TheSwitchButtonMovesThePanelBetweenTheWindowsAndKeepsTheEngineState`
 - **DEVTOOLS-OVERLAY-068** — Closing the DevTools window shall close DevTools as `Close` does, and closing the inspected window shall close its DevTools window.
   - Tests: `DevToolsShellTests.ClosingEitherWindowClosesDevTools`
+- **DEVTOOLS-OVERLAY-078** — `Open`, `Close`, `Toggle` and the attached gesture on a `PopupRoot` shall act on the top level that owns the popup, through any popups between them.
+  - Tests: `DevToolsShellTests.TheGestureInsideAPopupTogglesTheOwningWindow`
 
 ### Panel
 
@@ -94,8 +98,8 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
   - Tests: `DevToolsShellTests.TheCloseButtonClosesTheOverlay`
 - **DEVTOOLS-OVERLAY-013** — The overlay shall refresh once per frame from `TopLevel.RequestAnimationFrame` and run no Presto animations, so it stays responsive while the engine is frozen and never lists itself.
   - Tests: `DevToolsShellTests.TheOverlayRespondsToInputWhileFrozen`
-- **DEVTOOLS-OVERLAY-063** — While what a part shows is unchanged since its last refresh, as when the engine is frozen or idle, the overlay shall not repaint the scrub track or the target outlines or rebuild a row's value, iteration or time text, and the scrub track shall reuse each label's text until its root or foreground changes; a step, seek, scrub, selection change, moved target or a tween's from, current or to value changed in place shall show on the next refresh.
-  - Tests: `DevToolsInspectorTests.FrozenDevToolsSkipsRedundantVisualInvalidations`, `DevToolsInspectorTests.TheTrackReusesItsLabelTextUntilTheForegroundChanges`, `DevToolsHighlightTests.AnAnimatableRetargetedWhileFrozenShowsItsNewTarget`
+- **DEVTOOLS-OVERLAY-063** — While what a part shows is unchanged since its last refresh, as when the engine is frozen or idle, the overlay shall not repaint the scrub track or the target outlines or rebuild a row's value, iteration or time text, or the render-thread line or its entries, and the scrub track shall reuse each label's text until its root or foreground changes; a step, seek, scrub, selection change, moved target or a tween's from, current or to value changed in place shall show on the next refresh.
+  - Tests: `DevToolsInspectorTests.FrozenDevToolsSkipsRedundantVisualInvalidations`, `DevToolsInspectorTests.TheTrackReusesItsLabelTextUntilTheForegroundChanges`, `DevToolsHighlightTests.AnAnimatableRetargetedWhileFrozenShowsItsNewTarget`, `DevToolsListTests.AnUnchangedRenderThreadLineIsNotRebuilt`
 - **DEVTOOLS-OVERLAY-014** (inherited) — The overlay shall use a light and a dark palette for its background, border, text and buttons, following the theme variant.
   - Tests: `DevToolsShellTests.ThePaletteFollowsTheThemeVariant`
 
@@ -130,8 +134,8 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 
 ### Tickable list
 
-- **DEVTOOLS-OVERLAY-074** — While the list is empty it shall say whether nothing is animating or the filters hide what is.
-  - Tests: `DevToolsListTests.AnEmptyListSaysWhetherNothingRunsOrTheFiltersHideIt`
+- **DEVTOOLS-OVERLAY-074** — While the list is empty it shall say that nothing is animating, or, when the inspected top level has render-thread work, that nothing is animating on the UI thread, or that the filters hide what is.
+  - Tests: `DevToolsListTests.AnEmptyListSaysWhetherNothingRunsOrTheFiltersHideIt`, `DevToolsListTests.AnEmptyListSaysThatOnlyTheUIThreadIsIdleWhileThereIsRenderThreadWork`
 - **DEVTOOLS-OVERLAY-070** — The search box, state filter and filter toggles shall be one height, 24 DIP, whatever theme the app uses.
   - Tests: `DevToolsShellTests.TheFilterBoxesShareOneHeight`
 - **DEVTOOLS-OVERLAY-071** — An endlessly looping root's progress bar shall show the progress of its current iteration.
@@ -152,8 +156,8 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
   - Tests: `DevToolsListTests.ATimelineExpandsToItsChildrenAndTheirTweens`
 - **DEVTOOLS-OVERLAY-028** — Displayed values shall round any number with four or more decimals to at most three.
   - Tests: `DevToolsInspectorTests.DisplayedValuesKeepAtMostThreeDecimals`
-- **DEVTOOLS-OVERLAY-029** — The list shall keep one row object per timer or tween across refreshes, updated in place, and keep the selection while its row is still listed.
-  - Tests: `DevToolsListTests.RefreshReusesRowObjects`
+- **DEVTOOLS-OVERLAY-029** — The list shall keep one row object per timer or tween across refreshes, updated in place, and keep the selection until another row is selected or it is cleared, even when a filter hides its row or the row's root is no longer among the recently ended.
+  - Tests: `DevToolsListTests.RefreshReusesRowObjects`, `DevToolsListTests.TheSelectedRootStaysInspectedAfterItLeavesTheList`
 - **DEVTOOLS-OVERLAY-030** — While "Hide internal" is checked (the default), roots with an `Origin` shall be hidden.
   - Tests: `DevToolsListTests.BridgeOriginsAreHiddenUntilTheFilterIsOff`
 - **DEVTOOLS-OVERLAY-031** — The state filter shall show only roots in the chosen state; "All states" shows every state.
@@ -165,10 +169,23 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 - **DEVTOOLS-OVERLAY-057** — A root shall show detached only while its pause came from its control leaving the tree, returning to running on reattach; a root the user paused before its control was removed shall stay paused.
   - Tests: `DevToolsListTests.ALoopOnARemovedControlShowsDetachedUntilItIsReattached`, `DevToolsListTests.AUserPausedRowStaysPausedWhenItsControlIsRemoved`
 
+### Render-thread work
+
+- **DEVTOOLS-OVERLAY-079** — While the inspected top level has work on the bridge's list of render-thread work (BRIDGE-SCENES, Listing render-thread work), a line under the tickable list shall count its scenes, those of `ShaderCanvas`es included, and its Lottie views, leaving out a kind with none, and say that freeze and speed do not affect them; without such work it shall be hidden. The filters and Pick shall not change it.
+  - Tests: `DevToolsListTests.TheRenderThreadLineCountsTheScenesAndLottieViewsAndHidesWithoutAny`, `DevToolsListTests.AnEmptyListSaysThatOnlyTheUIThreadIsIdleWhileThereIsRenderThreadWork`
+- **DEVTOOLS-OVERLAY-080** — Clicking the line shall open and close a read-only list, closed at first, with one entry per scene or view: the scene's type name or `LottieView`, and its host summarized as a target is (DEVTOOLS-OVERLAY-023).
+  - Tests: `DevToolsListTests.TheRenderThreadLineOpensAListNamingEachEntryAndItsHost`
+- **DEVTOOLS-OVERLAY-081** — Only the work of the inspected top level, and of the popups it owns, shall be counted and listed.
+  - Tests: `DevToolsListTests.OnlyRenderThreadWorkOfTheInspectedWindowAndItsPopupsIsListed`
+- **DEVTOOLS-OVERLAY-082** — While the pointer is over an entry, its host shall be outlined as a hovered row's targets are (DEVTOOLS-OVERLAY-049), until the pointer or the entry leaves; a host in a native popup shall get no outline.
+  - Tests: `DevToolsHighlightTests.HoveringARenderThreadEntryOutlinesItsHostUntilThePointerOrTheEntryLeaves`, `DevToolsListTests.OnlyRenderThreadWorkOfTheInspectedWindowAndItsPopupsIsListed`
+- **DEVTOOLS-OVERLAY-083** — The line shall wrap where the panel is too narrow for it, and the opened list shall be at most 80 DIP tall and scroll.
+  - Tests: `DevToolsShellTests.ANarrowOverlayKeepsTheRenderThreadLineInsideTheLayer`
+
 ### Inspector
 
-- **DEVTOOLS-OVERLAY-034** — The inspector shall act on the root of the selection: selecting a timeline child or a tween selects its root for the controls and highlights the child's or tween's span on the root's track; the inspector is hidden with no selection.
-  - Tests: `DevToolsInspectorTests.SelectingATimelineChildSeeksOnlyTheRoot`
+- **DEVTOOLS-OVERLAY-034** — The inspector shall act on the root of the selection: selecting a timeline child or a tween selects its root for the controls and highlights the child's or tween's span on the root's track; the inspector is hidden with no selection and holds no timer then.
+  - Tests: `DevToolsInspectorTests.SelectingATimelineChildSeeksOnlyTheRoot`, `DevToolsInspectorTests.ClearingTheSelectionLetsGoOfTheRoot`, `DevToolsInspectorTests.SelectingARevivedRootAgainAfterClearingShowsItWholeAndStillRevived`
 - **DEVTOOLS-OVERLAY-035** (inherited) — The inspector shall show the root's name as its row does and `current / duration ms`, or for an infinitely looping root the time in its iteration, the iteration's duration and `loop n`.
   - Tests: `DevToolsInspectorTests.TheHeaderShowsTheRootsNameAndTimeAndAnEndlessLoopsTimeInItsIteration`
 - **DEVTOOLS-OVERLAY-036** — Play, Pause, Reverse and Restart shall call the root's method of that name.
@@ -195,7 +212,7 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 - **DEVTOOLS-OVERLAY-042** — The track shall span the root's delay through its duration, or only the current iteration for an infinitely looping root, and draw the delay, each iteration and loop delay, a timeline's child spans as a Gantt, each named by its given id or its target and properties, and its labels, the selection's span and the playhead.
   - Tests: `DevToolsInspectorTests.TheTrackSpansTheDelayThroughTheDuration`, `DevToolsInspectorTests.TheTrackOfAnEndlessLoopSpansOnlyTheCurrentIteration`, `DevToolsInspectorTests.TheTrackDrawsTheDelayIterationsGanttSelectionAndPlayhead`, `DevToolsInspectorTests.EachBarOfATimelinesTrackIsLabeledWithItsTargetAndPropertiesOrItsId`
 - **DEVTOOLS-OVERLAY-043** — Drag-scrubbing the track and hover outlines shall work by hand on the Desktop head.
-  - Tests: manual — drag the scrub track and hover list rows in `samples/PrestoGallery/PrestoGallery.Desktop`; DevTools input cannot send drags or hover.
+  - Tests: manual — drag the scrub track, and hover list rows and the entries of the opened render-thread line, in `samples/PrestoGallery/PrestoGallery.Desktop`; DevTools input cannot send drags or hover.
 
 ### Reviving ended roots
 
@@ -217,9 +234,9 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 
 ### Target highlighting and pick
 
-- **DEVTOOLS-OVERLAY-049** — The overlay shall outline, in top-level coordinates, the transformed bounds of each visual the hovered row and the selected row animate (a timer's: those of all its tweens), each visual once, the hovered ones first.
+- **DEVTOOLS-OVERLAY-049** — The overlay shall outline, in top-level coordinates, the transformed bounds of each visual the hovered row and the selected row animate (a timer's: those of all its tweens), and the host of the hovered render-thread entry (DEVTOOLS-OVERLAY-082), each visual once, the hovered ones first.
   - Tests: `DevToolsHighlightTests.TheOutlineMatchesTheTargetsTransformedBoundsInTopLevelCoordinates`
-- **DEVTOOLS-OVERLAY-050** — The highlighter shall sit in the top level's `AdornerLayer` only while there is an outline, and leave it when the pointer leaves the rows, the panel collapses or the overlay closes.
+- **DEVTOOLS-OVERLAY-050** — The highlighter shall sit in the top level's `AdornerLayer` only while there is an outline, and leave it when the pointer leaves the rows and entries, the panel collapses or the overlay closes.
   - Tests: `DevToolsHighlightTests.HoveringARowAddsTheAdornerAndLeavingRemovesIt`
 - **DEVTOOLS-OVERLAY-051** — Targets that do not resolve to a visual shall get no outline.
   - Tests: `DevToolsHighlightTests.TargetsThatDoNotResolveToAVisualGetNoOutline`
@@ -241,22 +258,23 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 
 ## Invariants
 
-- The overlay only reads `Presto.Engine` and calls public timer and engine methods; it never touches another engine.
+- The overlay only reads `Presto.Engine` and calls public timer and engine methods; it never touches another engine, those of the render-thread work it lists included.
 - After the last overlay closes, the engine is thawed, undilated and has diagnostics back as they were before the first opened, and `CaptureCreationTrace` and every root speed set from an inspector are back to their earlier values, whatever the overlay did while open.
 - Every refresh rebuilds the visible rows from the registry and drops rows not seen in it.
 
 ## Edge cases
 
 - Diagnostics discover only what is in the engine list when enabled: unless the app enabled them earlier, as `UsePrestoDevTools` does, a paused or unplayed root created before the overlay opened appears only once it plays, and an `Animatable` never.
-- Compositor-played transitions appear as rows that go from pending to canceled and ignore freeze and dilation; render-thread Lottie playback and compositor scenes are not listed (see Non-Presto motion is out of scope).
+- Compositor-played transitions appear as rows that go from pending to canceled and ignore freeze and dilation; render-thread Lottie playback and compositor scenes ignore both too, and are only named under the list (DEVTOOLS-OVERLAY-079).
 - A root with an `Origin` that the app also wants to inspect needs "Hide internal" unchecked.
 - Reviving lasts for the root last revived: selecting another root and back keeps it revived, but resets the conflict warning.
+- Where popups are drawn in the overlay layer (Browser, mobile), the gesture pressed inside a `Flyout` or `ContextMenu` does nothing, since the event ends at the popup.
 - In a trimmed or AOT app a frame without method metadata is skipped, so the created at line may be missing (DEVTOOLS-OVERLAY-039).
 - A from or to changed in place with time standing still (`Refresh`, or `Animatable.Set` twice while frozen) shows on the next refresh, since a tween's text is keyed on its values and not on time (DEVTOOLS-OVERLAY-063).
 
 ## Threading and lifetime
 
-- UI thread only, on the overlay's own animation frames. Open overlays and attached gestures are kept per `TopLevel` in weak tables; one static count across top levels decides when diagnostics turn off.
+- UI thread only, on the overlay's own animation frames. Open overlays and attached gestures are kept per `TopLevel` in weak tables; the hosts of render-thread work are held weakly; one static count across top levels decides when diagnostics turn off.
 - Closing does not restore a root it paused, seeked or reverted. The speeds to restore are held weakly per root, so changing a speed does not keep the root alive.
 
 ## Reduced motion
@@ -265,7 +283,7 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 
 ## Allocation
 
-- Not on the Presto tick path: the overlay polls after the engine's frame. Rows are reused, and a refresh formats strings and takes snapshots only for rows whose observed values changed, among the tween table's rows in view, the expanded tween rows and the springs; an unchanged row formats nothing, the scrub track and the target outlines repaint only when what they draw changed, and the track's label text is cached per label (DEVTOOLS-OVERLAY-063). Target summaries and property lists are recomputed only when a timer's shape changes.
+- Not on the Presto tick path: the overlay polls after the engine's frame. Rows are reused, and a refresh formats strings and takes snapshots only for rows whose observed values changed, among the tween table's rows in view, the expanded tween rows and the springs; an unchanged row formats nothing, the render-thread line is rebuilt only when the inspected top level's entries change, the scrub track and the target outlines repaint only when what they draw changed, and the track's label text is cached per label (DEVTOOLS-OVERLAY-063). Target summaries and property lists are recomputed only when a timer's shape changes.
 
 ## Provenance
 
@@ -280,7 +298,7 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 - **Slow motion is dilation; `Speed` is read-only; controls act on roots.** The transport's presets set time dilation and show engine `Speed` read-only; the inspector's controls always act on the root, so a timeline child is selectable and highlighted on its parent's track but never seeked on its own; scrubbing pauses and seeks the root and restores the previous play state on release. Reason: an app-set rate must not be mistaken for the inspector's, and the timing model does not cleanly support seeking a timeline child on its own.
 - **An ended root needs an explicit revive; revert is not one click away.** A recently ended root can be scrubbed only after Revive, which first warns when it would override a live tween; revert sits behind a confirmation. Reason: `Seek` on an ended timer revives it, re-composing its tweens and possibly overriding a newer animation, and reverting is destructive to app state.
 - **Targets map back to visuals through `TargetOwner`.** Bridge-made brushes and composer-owned transforms map to their visual, split-text pieces resolve to themselves, and anything else (plain objects, view models) gets no outline, only a type name; pick mode searches the registry. Reason: highlighting and pick mode need a visual, and the registry includes paused and pending animations, unlike `Presto.GetAnimations`.
-- **Non-Presto motion is out of scope.** Avalonia `Transitions` and `Animation`s are not made to obey freeze or dilation; `FramePlayer` and `LottieView.Play`/`PlaySegment` tween on the main engine and obey both, while a render-thread `LottieView.Playback` does not. Reason: not recorded.
+- **Non-Presto motion is out of scope.** Avalonia `Transitions` and `Animation`s are not made to obey freeze or dilation; `FramePlayer` and `LottieView.Play`/`PlaySegment` tween on the main engine and obey both, while a render-thread `LottieView.Playback` does not (see Freezing scenes stays out). Reason: not recorded.
 - **Closing restores the settings the overlay changed, not the edits made with it.** The last close sets `CaptureCreationTrace` back to its value at the first open, and each close sets the root speeds its inspector changed back to their first values; pauses, seeks and reverts stay. Reason: a trace or speed setting left behind is invisible once the overlay is gone and keeps the app slower or costlier than before, while a seek or revert is a visible, deliberate edit of app state.
 - **`PrestoDevTools` hooks overlay detach to guarantee `Close(top)`.** `DevToolsOverlay` stores its close callback and invokes it from `OnDetachedFromVisualTree` after unhooking its layer and hiding the highlighter. Reason: a `Window` closing, a single-view `TopLevel` unloading, or manual overlay removal previously bypassed `PrestoDevTools.Close`, leaking the open count and leaving diagnostics enabled or the engine frozen/dilated; because `Close` removes the `TopLevel` from the open table before removing the overlay from the layer, the detach callback is idempotent for explicit closes. A close that starts from the detach restores everything at once but posts the removal of the overlay from its layer to the dispatcher, since removing a visual from inside its own detach runs that detach a second time.
 - **The tween table snapshots only the rows in view.** Reason: `GetFrom`, `GetCurrent` and `GetTo` allocate and a timeline can have hundreds of tweens; the list snapshots only the tween rows of expanded timers, and the table, which has no expansion, limits itself to what can be seen.
@@ -295,12 +313,16 @@ An in-app inspector for what `Presto.Engine` runs, in its own package so a relea
 - **A narrow bar flows onto more lines.** The transport bar lays its controls out in lines, wrapping where the width runs out, and under 600 DIP abbreviates the counters; the inspector takes at most half the panel there instead of 560 DIP. Reason: on a phone the one-line bar ran past the window and the inspector left no room for the list.
 - **The bar shows no frame time.** It counts what ran in the last frame and leaves timing to `FrameStats.UpdateDuration`. Reason: the figure and its sparkline changed on every frame while anything ran, showed mostly noise, and covered only Presto's own update, not layout or rendering, so they rarely explained a stutter. Rejected: a warning shown only after a slow frame, which needs a threshold and state of its own for the same partial measure.
 - **Avalonia's overlays are switched from the bar.** The switch reads and writes the inspected top level's `RendererDiagnostics.DebugOverlays` and keeps no state of its own but the last set shown, so it agrees with Avalonia's DevTools and an app's own switches. Reason: they show whether a stutter comes from layout, rendering or repainting too much, which Presto's own counters cannot. A docked panel's repaints count in them, which the tooltip says. Rejected: the gallery's union of dirty rects, which Avalonia reads only as a window is created.
+- **A popup stands for the top level that owns it.** `InspectedBy` follows `PopupRoot.ParentTopLevel` up, through nested popups, before it looks up the open panel. Reason: a `PopupRoot` has no overlay layer, so DevTools can never be shown in one, but its key handler still marks the gesture handled; a `Flyout` or `ContextMenu` popup is not in the window's visual tree, so the key event ends at the popup and never reaches the window's own handler. A `ComboBox`'s popup is in its template, so there the window sees the key first. Rejected: not attaching to `PopupRoot`, which would no longer swallow the keystroke but would still do nothing in a flyout.
+- **The selected root outlives its row.** The list drops an ended root once 32 others have ended after it, but the inspector keeps showing it until another row is selected, the selection is cleared or DevTools closes. Reason: in a busy app 32 animations end within a second or two, and losing the root being read would make ended roots useless. The cost is one root and its targets held while DevTools is open; closing DevTools releases the whole panel. Rejected: dropping the selection with the row.
+- **Entries say what is attached, not what is moving.** A scene is listed while its canvas is attached, and a Lottie view while its render-thread playback runs, which the UI thread knows. Reason: whether a scene's engine is awake is known only on the render thread, and an idle scene is worth seeing too. Rejected: reading each engine's statistics across threads. Why the hosts report themselves is in BRIDGE-SCENES (The hosts report themselves; the panel does not search the visual tree).
+- **Freezing scenes stays out.** Freeze, step and dilation act on `Presto.Engine` alone, and the render-thread line says so. Reason: a scene's engine belongs to the render thread and is reached only through messages, a freeze across threads would not stop both at the same instant, and scenes that follow the pointer would stop answering. Rejected: sending freeze and speed to each scene as messages, for those reasons.
 - **Each engine owns its time base, and dilation is separate from `Speed`.** See CORE-ENGINE.
 - **Animations pause when their controls leave the tree.** See BRIDGE-HELPERS.
 
 ## Non-goals
 
-- Inspecting or controlling render-thread engines and compositor scenes.
+- Controlling render-thread engines and compositor scenes (see Freezing scenes stays out).
 - Avalonia `Transitions`/`Animation`s, which do not obey freeze or dilation (see Non-Presto motion is out of scope).
 - Plugging into the `avdt` tool.
 - Break on event, loop a range, copy as code and frame history, left for a later version.

@@ -77,11 +77,20 @@ internal static class DevToolsUi
         return Flat(button, tip ?? name);
     }
 
-    /// <summary>A disclosure arrow, which points down while checked and only brightens under the pointer.</summary>
-    internal static ToggleButton Expander()
+    /// <summary>A disclosure arrow, which points down while checked and only brightens under the pointer, alone or before a <paramref name="title"/> that is part of the button.</summary>
+    internal static ToggleButton Expander(Control? title = null)
     {
         var glyph = Glyph(ExpandIcon, 8);
-        var expander = new ToggleButton { Theme = s_expander, Width = 18, Height = 16, Padding = default, Content = glyph };
+        glyph.Margin = new Thickness(5, 0);
+        var expander = new ToggleButton
+        {
+            Theme = s_expander,
+            Padding = default,
+            Height = double.NaN,
+            MinHeight = 16,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Content = title == null ? glyph : new DockPanel { Children = { glyph, title } },
+        };
         expander.IsCheckedChanged += (_, _) => glyph.RenderTransform = expander.IsChecked == true ? new RotateTransform(90) : null;
         AutomationProperties.SetName(expander, "Expand");
         return expander;

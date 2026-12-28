@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -308,9 +309,8 @@ public abstract class PrestoImageBase : Control
     private protected void DrawImage(DrawingContext context, IImage image, Rect sourceRect, Stretch stretch, StretchDirection direction,
         in ImageEffect effect, Raster? owner = null)
     {
-        if (Bounds.Width <= 0 || Bounds.Height <= 0)
+        if (Placement(image, sourceRect, stretch, direction) is not var (destination, source, scale))
             return;
-        var (destination, source, scale) = Placement(image, sourceRect, stretch, direction);
         var (bitmap, pixels) = InBitmapPixels(image, source, scale);
         if (bitmap is not null)
         {
@@ -333,12 +333,13 @@ public abstract class PrestoImageBase : Control
     /// <summary>
     /// <paramref name="sourceRect"/> of <paramref name="image"/> placed by <paramref name="stretch"/>, rasterized when it is not a bitmap, as
     /// the child <paramref name="name"/> of a program, drawn through <paramref name="effect"/>; with the raster or <paramref name="owner"/>
-    /// retained for the draw. The bounds must not be empty.
+    /// retained for the draw; null when the image or the bounds are empty.
     /// </summary>
-    private protected (SourceChild Child, IDisposable? Owner) ChildOf(string name, IImage image, Rect sourceRect, Stretch stretch,
+    private protected (SourceChild Child, IDisposable? Owner)? ChildOf(string name, IImage image, Rect sourceRect, Stretch stretch,
         StretchDirection direction, in ImageEffect effect, Raster? owner = null)
     {
-        var (destination, source, scale) = Placement(image, sourceRect, stretch, direction);
+        if (Placement(image, sourceRect, stretch, direction) is not var (destination, source, scale))
+            return null;
         var (bitmap, pixels) = InBitmapPixels(image, source, scale);
         if (bitmap is null)
         {
@@ -348,15 +349,27 @@ public abstract class PrestoImageBase : Control
         return (new SourceChild(name, Hold(bitmap), pixels, destination, effect.ToFilterChain()), owner?.Retain());
     }
 
-    private (Rect Destination, Rect Source, Vector Scale) Placement(IImage image, Rect sourceRect, Stretch stretch, StretchDirection direction)
+    private (Rect Destination, Rect Source, Vector Scale)? Placement(IImage image, Rect sourceRect, Stretch stretch, StretchDirection direction)
     {
         var (placed, scale) = Place(sourceRect.Size, stretch, direction);
         var destination = placed.Intersect(new Rect(Bounds.Size));
+        if (destination.Width <= 0 || destination.Height <= 0)
+            return null;
         var source = sourceRect.CenterRect(new Rect(destination.Size / scale));
         // Filtered scaling samples up to half a source pixel past the rect, which would pull in a neighboring sheet cell.
         if (scale != new Vector(1, 1) && sourceRect != new Rect(image.Size))
-            source = source.Intersect(sourceRect.Deflate(0.5));
+            source = source.Intersect(Inset(sourceRect));
         return (destination, source, scale);
+    }
+
+    // Half a pixel off each side, or less so that a thin part keeps 1/256 of a pixel. That sliver starts at the part's middle, since a
+    // CPU raster mixes in a sixteenth of the pixel before for a sample just short of a pixel's center.
+    private static Rect Inset(Rect part)
+    {
+        return part.Deflate(new Thickness(Near(part.Width), Near(part.Height), Far(part.Width), Far(part.Height)));
+
+        static double Near(double length) => Math.Min(length / 2, 0.5);
+        static double Far(double length) => Math.Clamp(length / 2 - 1.0 / 256, 0, 0.5);
     }
 
     private SourceImage? SourceFor(Bitmap bitmap, in ImageEffect effect) => effect.Shader?.Value.IsSource == true ? Hold(bitmap) : null;
@@ -387,7 +400,7 @@ public abstract class PrestoImageBase : Control
             case CroppedBitmap { Source: Bitmap bitmap } cropped:
                 var crop = cropped.SourceRect is { Width: 0, Height: 0 } ? new Rect(bitmap.PixelSize.ToSize(1)) : cropped.SourceRect.ToRect(1);
                 var inBitmap = InPixels(bitmap, source).Translate(crop.Position);
-                return (bitmap, scale != new Vector(1, 1) ? inBitmap.Intersect(crop.Deflate(0.5)) : inBitmap);
+                return (bitmap, scale != new Vector(1, 1) ? inBitmap.Intersect(Inset(crop)) : inBitmap);
             default:
                 return default;
         }
@@ -558,4 +571,16 @@ public abstract class PrestoImageBase : Control
 
     private Size LayoutSize(Size available, StretchDirection direction) =>
         MeasuredImage is { } image ? Stretch.CalculateSize(available, SourceRect(image).Size, direction) : default;
+
+    /// <inheritdoc/>
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    private sealed class Peer(PrestoImageBase owner) : ControlAutomationPeer(owner)
+    {
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Image;
+
+        protected override bool IsControlElementCore() => !string.IsNullOrWhiteSpace(GetName());
+
+        protected override bool IsContentElementCore() => IsControlElementCore();
+    }
 }

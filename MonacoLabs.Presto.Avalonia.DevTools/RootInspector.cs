@@ -19,7 +19,7 @@ internal sealed class RootInspector : DockPanel
     private readonly TextBlock _time = new() { FontSize = 12, MinWidth = 130, VerticalAlignment = VerticalAlignment.Center };
     private readonly ConditionalWeakTable<Timer, StrongBox<double>> _speeds = new();
     private (double Time, double Duration, double Count) _shownTime;
-    private Timer? _revived;
+    private WeakReference? _revived;
     private Timer? _scrubbedRoot;
     private bool _warned;
     private bool _resumeAfterScrub;
@@ -101,7 +101,7 @@ internal sealed class RootInspector : DockPanel
 
     internal TextBlock Warning { get; } = new() { FontSize = 12, Foreground = Brushes.OrangeRed, IsVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0) };
 
-    private bool Blocked => Root is { } root && (root.Completed || root.Canceled) && root != _revived;
+    private bool Blocked => Root is { } root && (root.Completed || root.Canceled) && root != _revived?.Target;
 
     internal static Timer RootOf(Timer timer)
     {
@@ -122,7 +122,14 @@ internal sealed class RootInspector : DockPanel
             Warning.IsVisible = false;
             Revive.Content = "Revive";
             if (root != null)
+            {
                 Speed.Text = root.Speed.ToString(CultureInfo.InvariantCulture);
+            }
+            else
+            {
+                Track.Clear();
+                Tweens.Clear();
+            }
             CreatedAt.Text = root?.CreationTrace is { } trace ? AppFrame(trace) : null;
             CreatedAt.IsVisible = CreatedAt.Text != null;
             ToolTip.SetTip(CreatedAt, root?.CreationTrace?.ToString());
@@ -187,7 +194,7 @@ internal sealed class RootInspector : DockPanel
             Revive.Content = "Revive anyway";
             return;
         }
-        _revived = root;
+        _revived = new WeakReference(root);
         Warning.IsVisible = false;
     }
 

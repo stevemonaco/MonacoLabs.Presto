@@ -145,6 +145,9 @@ public sealed class TextPiece : Control
         set => SetValue(TextDecorationsProperty, value);
     }
 
+    /// <summary>Text is not mirrored by a right-to-left <see cref="Visual.FlowDirection"/>, which its layout follows instead.</summary>
+    protected override bool BypassFlowDirectionPolicies => true;
+
     /// <summary>The shaped line the piece draws.</summary>
     internal TextLayout TextLayout => _layout ??= Shape();
 

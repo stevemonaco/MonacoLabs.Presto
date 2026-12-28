@@ -49,8 +49,8 @@ Deforms the outline pieces of a `TextBlock` split with `SplitTextParams.Outlines
   - Tests: `TextWarpTests.SeveralShorthandsMovingInOneFrameWriteOnce`
 - **BRIDGE-WARP-006** — When `Warp` is 0, the pieces shall show their own outlines, the same geometry instances the split gave them.
   - Tests: `TextWarpTests.AtIdentityThePiecesKeepTheirOwnOutlines`, `TextWarpTests.ReturningToZeroOrRevertingGivesTheOutlinesBack`
-- **BRIDGE-WARP-007** — When the last warp shorthand of a block is reverted, the pieces shall get back their own outlines and the bridge shall forget the block's warp state, Jelly's included.
-  - Tests: `TextWarpTests.ReturningToZeroOrRevertingGivesTheOutlinesBack`
+- **BRIDGE-WARP-007** — When the last warp shorthand of a block is reverted, the pieces shall get back their own outlines and the bridge shall forget the block's warp state, Jelly's included, and remove its effect from the splitter.
+  - Tests: `TextWarpTests.ReturningToZeroOrRevertingGivesTheOutlinesBack`, `TextWarpTests.ARevertedWarpLeavesNoEffectOnTheSplitter`
 - **BRIDGE-WARP-008** — When the block is re-split, the bridge shall drop Jelly's state and warp the new pieces with the current shorthands; when the split is reverted, it shall write nothing.
   - Tests: `TextWarpTests.AReSplitWarpsTheNewPieces`
 - **BRIDGE-WARP-009** — Every kind but `Jelly` shall be a function of the shorthands, the block's size and its font size only, so seeking or reversing a warp tween back to a time writes the points that time wrote before.
@@ -80,6 +80,8 @@ With `a` the `Warp` amount, `R` the `WarpRadius`, `o` the `WarpOrigin`, `W` × `
   - Tests: `TextWarpTests.JellySurvivesALargeTimeJumpWithoutHanging`
 - **BRIDGE-WARP-020** — When `WarpRadius` is less than or equal to 0 (or non-finite), `Wave`, `Twist`, `Bulge`, and `Jelly` shall act as a no-op without producing `NaN` or infinite geometry coordinates.
   - Tests: `TextWarpTests.ZeroWarpRadiusProducesFiniteGeometry`
+- **BRIDGE-WARP-021** — When a piece's outline is replaced while `Jelly` moves, each contour shall keep its offsets and velocities by the fraction of its points; when the number of contours changed, the piece shall start at rest.
+  - Tests: `TextWarpTests.JellySurvivesAFontVariationThatAddsOutlinePoints`, `TextWarpTests.JellyKeepsItsWobbleWhenTheOutlineChanges`, `TextWarpTests.JellyRestsAPieceWhoseNumberOfContoursChanged`
 
 ### Reduced motion
 
@@ -101,7 +103,7 @@ With `a` the `Warp` amount, `R` the `WarpRadius`, `o` the `WarpOrigin`, `W` × `
 ## Threading and lifetime
 
 - UI thread only. The composer lives in a `ConditionalWeakTable` keyed by the block and is removed when its last shorthand is reverted. Jelly's springs step on an engine timer that pauses when they settle and is reverted with the composer.
-- Each splitter the composer meets gets one effect asking for a write after every re-split; it does nothing once the composer is gone.
+- Each splitter the composer meets gets one effect asking for a write after every re-split, removed once the composer is gone or meets another splitter.
 
 ## Reduced motion
 
@@ -109,7 +111,7 @@ With `a` the `Warp` amount, `R` the `WarpRadius`, `o` the `WarpOrigin`, `W` × `
 
 ## Allocation
 
-- A warp frame allocates each warped piece's new `StreamGeometry` (with its context and Skia path) and the `Data` change it raises, nothing else: about 710 bytes per character on Avalonia 12.1.4 (`BridgeAllocationTests.ATextWarpFrameAllocatesOnlyItsGeometries`). Jelly's spring buffers are allocated when the composer takes up a split's pieces.
+- A warp frame allocates each warped piece's new `StreamGeometry` (with its context and Skia path) and the `Data` change it raises, nothing else: about 710 bytes per character on Avalonia 12.1.4 (`BridgeAllocationTests.ATextWarpFrameAllocatesOnlyItsGeometries`). Jelly's spring buffers are allocated when the composer takes up a split's pieces, and again in a frame in which a piece's outline was replaced.
 
 ## Provenance
 
@@ -125,6 +127,7 @@ With `a` the `Warp` amount, `R` the `WarpRadius`, `o` the `WarpOrigin`, `W` × `
 - **A warp writes once per frame, at the frame's end.** Each shorthand only records its value, and a motion-value sink writes the geometry after every timer has ticked, as `TextPath` places its characters. Reason: four shorthands moving in one frame cost one geometry per piece, not four.
 - **Reduced motion holds the identities.** Under `ReducedMotion` the shorthands stay at their identities and the text stays straight. Reason: warps are large, continuous motions, which is what reduced motion opts out of.
 - **Jelly clamps each tick's elapsed time to 100 ms.** `WarpComposer.Step` caps the elapsed delta per frame to 100 ms (at most 25 substeps of 4 ms per coordinate), matching `ParticleFormation.Step`. Reason: after a suspend, stall, or debugger pause, skipping ahead visually keeps the UI thread responsive instead of freezing it with millions of substeps. Rejected: switching `Jelly` to a closed-form analytical spring solver.
+- **Jelly offsets follow the outline.** When a piece's contours are replaced, as by an animated `FontVariations`, each contour takes its offsets and velocities from the same fraction of the way along the old one. Reason: flattening adds and drops points as an outline grows, so an animated weight changes the count all the time, and resetting would freeze the wobble. Rejected: only resizing the buffers, which avoids the crash and moves the wrong points.
 
 ## Non-goals
 
