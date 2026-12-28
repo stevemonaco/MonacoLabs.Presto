@@ -85,7 +85,9 @@ public static class Pane
             var whole = run.Completed ? !collapse : end >= state.MinWidth;
             // Handed back as a local value, so the animation's hold no longer masks a splitter's writes.
             column.Width = new GridLength(end);
-            run.Revert();
+            // Not a revert of the run, which would cancel its waits and leave it uncompleted.
+            var tween = run._headTween!;
+            tween.Accessor.Revert(tween.Target, null);
             if (!whole)
             {
                 Clip(end);

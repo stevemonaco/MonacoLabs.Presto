@@ -212,6 +212,29 @@ public sealed class CollapsiblePaneTests : CompositorTestBase
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ACompletedRunCompletesItsWaits(bool reduced)
+    {
+        Presto.Defaults.ReducedMotion = reduced;
+        var (column, content) = Stage();
+
+        foreach (var width in (double[])[0, 120])
+        {
+            var run = Pane.Toggle(column, content);
+            var (then, orCancel) = (run.Then(), run.ThenOrCancel());
+            Run(60);
+
+            Assert.Equal(width, column.ActualWidth);
+            Assert.Same(run, await orCancel.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.Same(run, await then.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.True(run.Completed);
+            Assert.Same(run, await run.ThenOrCancel().WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.Same(run, await run.Then().WaitAsync(TimeSpan.FromSeconds(5)));
+        }
+    }
+
     [AvaloniaFact]
     public void ARunReplacedByAnotherLeavesTheColumnToIt()
     {
