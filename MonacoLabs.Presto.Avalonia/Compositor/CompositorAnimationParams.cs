@@ -44,6 +44,10 @@ public sealed record CompositorAnimationParams
     /// <remarks>False throws <see cref="NotSupportedException"/> with a delay on a brush property or a <see cref="Text.GlyphPiece"/>, and with a property that has a delay of its own.</remarks>
     public bool? ImmediateRender { get; init; }
 
+    /// <inheritdoc cref="AnimationParams.PreserveVelocity"/>
+    /// <remarks>The speed is that of the compositor animation it takes the property over from. Only controls keep it; a <see cref="Text.GlyphPiece"/> starts from rest.</remarks>
+    public bool? PreserveVelocity { get; init; }
+
     /// <inheritdoc cref="TimerParams.Loop"/>
     public LoopCount? Loop { get; init; }
 

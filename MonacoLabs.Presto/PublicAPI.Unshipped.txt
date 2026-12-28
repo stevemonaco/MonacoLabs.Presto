@@ -1,1 +1,8 @@
 #nullable enable
+MonacoLabs.Presto.AnimationBuilder.PreserveVelocity(bool preserveVelocity = true) -> MonacoLabs.Presto.AnimationBuilder!
+MonacoLabs.Presto.AnimationParams.PreserveVelocity.get -> bool?
+MonacoLabs.Presto.AnimationParams.PreserveVelocity.init -> void
+MonacoLabs.Presto.DefaultsParams.PreserveVelocity.get -> bool?
+MonacoLabs.Presto.DefaultsParams.PreserveVelocity.init -> void
+MonacoLabs.Presto.PrestoDefaults.PreserveVelocity.get -> bool
+MonacoLabs.Presto.PrestoDefaults.PreserveVelocity.set -> void

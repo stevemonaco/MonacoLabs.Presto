@@ -13,6 +13,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - The `presto:` XAML prefix reaches the bridge's types in `MonacoLabs.Presto.Shaders`, as in `{x:Static presto:ShaderTileMode.Decal}`.
 - `ShaderSupport.CanDraw(program)`, which says whether the platform's renderer draws a shader program. It is false before Avalonia is set up.
 - `ShaderProgram.Children`, the names of the child images a program declares, and `ShaderProgram.Asset`, the `Uri` that `Load` read, or null for a program built from text.
+- `PreserveVelocity` on `AnimationParams`, `CompositorAnimationParams`, the builder and `Presto.Defaults`: a spring that replaces a running animation of the same property starts at the speed the property has instead of from rest, on either thread. It is off by default.
 
 ### Changed
 
@@ -21,6 +22,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - **Breaking:** `ShaderProgram.Source` is `ShaderProgram.Sksl`, a `string?`, and `ShaderProgram.IsCompiled` is gone: ask `ShaderSupport.CanDraw(program)` instead. A renderer that does not run SkSL can then be added without another break.
 - **Behavior change:** a `ShaderEffect`, and `ShaderCanvas.Follow`, throw `ArgumentException` for a uniform the program does not declare, or a value of the wrong size, where the native Skia library cannot load too. The value was stored silently there.
 - **Behavior change:** a new animation of a property also takes it from a delayed one that has not started, so a tooltip shown with a `Delay` and hidden before it ends stays hidden. A delayed animation with nothing else to animate is canceled, which raises `OnPause` and not `OnComplete`. Code that creates the later step of a sequence first, as two `Animate` calls on one property, loses that step: put the steps in a `Timeline`, or set `ImmediateRender = false` on the waiting one.
+- **Behavior change:** a `Motion` state with a spring ease keeps the property's speed when it interrupts another state or animation, and so does a springy return to rest, where each stopped first and started again. `.PreserveVelocity(false)` on the state's builder, or on its `Leave`, restores that.
 - The `Modifier` of an `Additive` or `Offset` animation acts on what the animation adds, not on the sum: `Math.Round` on an `Offset` rounds its amount and leaves a fractional property fractional.
 - A `ShaderAnimation` is reverted with the scope it was created in, where it went on running after the scope was reverted.
 - Code after an `await` on a `ShaderAnimation` or a `ParticleEffect` no longer runs inside the code that completed it, such as a `Cancel` of the effect. It resumes in a later dispatcher job when awaited on the UI thread, as with every other handle.

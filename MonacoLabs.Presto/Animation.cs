@@ -57,7 +57,8 @@ public sealed class Animation : Timer
         if (animSpring != null)
         {
             // Lets the spring's onComplete callback reach the animation it settles.
-            animSpring.Parent = this;
+            if (parameters.TakesOver == null)
+                animSpring.Parent = this;
             tEasing = animSpring.Ease;
             tDuration = animSpring.SettlingDuration;
         }
@@ -69,6 +70,10 @@ public sealed class Animation : Timer
 
         var tDelay = parameters.Delay ?? animDefaults.Delay;
         var tModifier = parameters.Modifier ?? animDefaults.Modifier;
+        var joinsLater = parameters.CreatedDetached || (_deferred && parent == null);
+        // One that joins its siblings later takes over when its duration is long fixed, and one played reversed starts at its end.
+        var preservesVelocity = (parameters.PreserveVelocity ?? animDefaults.PreserveVelocity) &&
+            parent == null && !joinsLater && !fastSet && !reduceAll && !_reversed && playbackEase == null;
         // A large target count defaults to no composition, which skips the sibling bookkeeping entirely.
         var tComposition = parameters.Composition ?? (fastSet || Targets.Count >= Constants.K ? Composition.Overlap : animDefaults.Composition);
         var absoluteOffsetTime = _offset + (parent?._offset ?? 0);
@@ -190,8 +195,21 @@ public sealed class Animation : Timer
 
                     var prevSibling = prevTween;
 
+                    Ease[]? tweenChannelEases = null;
+                    Ease? tweenRestEase = null;
+                    var spring = keySpring ?? (key?.Ease == null ? animSpring : null);
+                    // Only sampled, which must not complete the caller's spring.
+                    if (parameters.TakesOver != null && spring != null)
+                        tweenEase = spring.PureEase;
+                    var takesOver = preservesVelocity && spring != null && prevTween == null && tweenComposition == Composition.Replace &&
+                        tweenDelay == 0 && tweenDuration > 0 && physics == null && codec is not DiscreteCodec;
+                    var moving = !takesOver ? null
+                        : parameters.TakesOver is { } running ? running.GetValueOrDefault(propertyName)
+                        : Composer.MovingSibling(siblings!);
+                    // Before the composition below, which resets the tween it takes over.
+                    var velocities = moving == null ? null : ThrownSpring.ScreenVelocities(moving);
+
                     // The previous keyframe of a property that joins its siblings later is not among them yet.
-                    var joinsLater = parameters.CreatedDetached || (_deferred && parent == null);
                     if (tweenComposition != Composition.Overlap && !(joinsLater && prevTween != null))
                     {
                         prevSibling = Composer.PreviousSibling(siblings!, absoluteStartTime, joinsLater ? null : this) ?? prevTween;
@@ -217,6 +235,17 @@ public sealed class Animation : Timer
                             frames = [frame, new TweenParams { To = then.To, Duration = then.Duration, Ease = then.Ease }];
                     }
 
+                    if (velocities != null)
+                    {
+                        // A keyframe's share of the animation's spring, or a duration of its own, plays the spring faster or slower than it settles.
+                        var pace = spring!.SettlingDuration / tweenDuration;
+                        if (ThrownSpring.TakeOver(moving!, velocities, _speed * pace, ScratchFrom, ScratchTo, spring) is { } thrown)
+                        {
+                            (tweenEase, tweenChannelEases, tweenRestEase) = (thrown.Ease, thrown.ChannelEases, thrown.RestEase);
+                            tweenDuration = thrown.SettlingDuration / pace;
+                        }
+                    }
+
                     // Rounding minimizes the floating point errors of working in seconds.
                     var tweenUpdateDuration = Helpers.Round(tweenDuration > 0 ? tweenDuration : Constants.MinValue, 12);
                     lastTweenChangeEndTime = Helpers.Round(tweenStartTime + tweenUpdateDuration, 12);
@@ -226,6 +255,8 @@ public sealed class Animation : Timer
                         _toFunc = toFunc,
                         _fromFunc = fromFunc,
                         _ease = tweenEase,
+                        _channelEases = tweenChannelEases,
+                        _restEase = tweenRestEase,
                         _fromNumbers = Helpers.CloneNumbers(ScratchFrom.Numbers),
                         _toNumbers = Helpers.CloneNumbers(ScratchTo.Numbers),
                         _strings = ScratchTo.Strings is { } strings ? (string[])strings.Clone() : [],
@@ -418,7 +449,7 @@ public sealed class Animation : Timer
         return false;
     }
 
-    private static bool IsPlaying(Timer timer)
+    internal static bool IsPlaying(Timer timer)
     {
         if (timer._canceled || timer.Completed)
             return false;
@@ -515,6 +546,9 @@ public sealed class Animation : Timer
             tween._strings = ScratchTo.Strings is { } strings ? (string[])strings.Clone() : [];
             tween._valueType = ScratchTo.Kind;
             tween._unit = ScratchTo.Unit;
+            // A thrown spring's velocity is relative to the old distance, and a channel that stood still has an ease that never moves it.
+            tween._ease = tween._restEase ?? tween._ease;
+            tween._channelEases = null;
             if (tween._numbers.Length != tween._toNumbers.Length)
                 tween._numbers = Helpers.CloneNumbers(ScratchFrom.Numbers);
             // The scramble that follows starts from, and may settle on, the text this one now ends with.

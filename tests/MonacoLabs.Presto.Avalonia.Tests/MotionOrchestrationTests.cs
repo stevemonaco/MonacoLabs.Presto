@@ -178,6 +178,32 @@ public sealed class MotionOrchestrationTests : CompositorTestBase
 
     [AvaloniaTheory]
     [MemberData(nameof(Threads))]
+    public void AParentsSpringThatKeptItsSpeedEndsWhenItSettles(AnimationThread source, AnimationThread followers)
+    {
+        var spring = Eases.Spring(stiffness: 120, damping: 12);
+        var child = Child();
+        var parent = new StackPanel { Children = { child } };
+        Motion.SetStates(parent,
+        [
+            new MotionState { When = "Away", Motion = Presto.Build().Duration(1000).Ease(Eases.None).X(1000) },
+            new MotionState { When = "Open", Motion = Presto.Build().Ease(spring).X(10) },
+        ]);
+        Motion.SetOrder(parent, MotionOrder.BeforeChildren);
+        Show(parent, source, followers);
+        Motion.SetState(parent, "Away");
+        Play(100);
+
+        _start = Frames.Now;
+        Motion.SetState(parent, "Open");
+        var settles = source == AnimationThread.UIThread ? Assert.Single(Presto.GetAnimations(parent)).Duration : Assert.Single(Holders(parent)).End;
+        Play(settles + 50, 5);
+
+        Assert.True(Math.Abs(settles - spring.SettlingDuration) > 50, $"settles in {settles} ms, as from rest");
+        AssertBegins(child, settles);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Threads))]
     public void AfterChildrenStartsTheParentWhenTheLastChildEnds(AnimationThread source, AnimationThread followers)
     {
         var (a, b) = (Child(), Child());

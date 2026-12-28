@@ -508,6 +508,19 @@ EaseParser.Parse("wiggle(6, anticipate)");
 An `Ease` is just `double → double`, and anywhere one is accepted a string works too (`Ease = "inOutQuint"`). Avalonia's
 own `Easing` types convert both ways through `PrestoEasing`.
 
+A spring that takes a property over from a running animation starts from rest, which stops the property for a moment.
+With `PreserveVelocity` it starts at the speed the property has, whatever ease the old animation used, and lasts as long
+as that takes to settle:
+
+```csharp
+card.Animate(b => b.X(200).Ease(Eases.OutQuart).Duration(600));
+card.Animate(b => b.X(0).Ease(Eases.Spring(stiffness: 120, damping: 12)).PreserveVelocity());   // mid-flight: swings on, then turns back
+```
+
+It is off by default; `Presto.Defaults.PreserveVelocity = true` turns it on for every animation. A spring still starts from
+rest with a delay, in a timeline, after its first keyframe, or when it does not compose by `Replace`.
+[State motion](#state-motion) has it on.
+
 The GSAP-style eases have no anime.js counterpart. `FromPath` takes M/L/H/V/C path data, normalized to run from (0, 0)
 to (1, 1), and y may overshoot in between. `Wiggle` is 0 at both ends, so the to-value is the swing amplitude and the
 property comes back to its start. `Rough` and a `WiggleType.Random` wiggle use `Random.Shared` unless given a `Random`.
@@ -534,7 +547,7 @@ typed.Set(X, point.X).Set(Y, point.Y);
 
 With a spring ease, `PreserveVelocity = true` keeps a property's momentum across retargets: each new spring starts
 with the velocity the value already has instead of from rest, so a flicked follower swings through the turn. This is
-not in anime.js, so it is opt-in:
+not in anime.js, so it is opt-in. A plain animation has the same setting, see [Eases](#eases):
 
 ```csharp
 var dot = Dot.CreateAnimatable(new() { ["X"] = new(), Ease = new Spring(stiffness: 90, damping: 9), PreserveVelocity = true });
@@ -1434,6 +1447,8 @@ It is a reduced model, not a second `Animate`. The animation is compiled up fron
 - **What it animates:** `X`, `Y`, `Rotate`, `Scale`, `ScaleX`, `ScaleY`, `Opacity`, [`Scrim`](#effects) and brush properties
   of a control, and every member of an [`AnimatedText`](#animatedtext)'s pieces. Anything else throws: it is an
   `AvaloniaProperty` write, which stops with the UI thread.
+- **`PreserveVelocity`** takes the speed from the compositor animation it interrupts, not from one on the UI thread, and
+  `AnimatedText` pieces always start from rest.
 - **What it leaves out:** per-frame callbacks, `Additive` composition and timelines.
 - **Playback control** (`Pause`, `Resume`, `Play`, `Reverse`, `Alternate`, `Seek`, `Restart`, `Complete`, `Progress`,
   `Speed`) stops what is running and starts a freshly compiled animation from where the UI-side model stands, so the two
@@ -2168,7 +2183,9 @@ there throws. State values are absolute: a relative `"+=4"` or a `From` without 
 
 Each transition plays one animation per state that gains or loses properties, with replace composition, so it takes
 them over from where they stand: a hover during a `Presence.Enter` goes straight to the lift, and the entrance keeps
-the rest. States that already hold when the element attaches are applied instantly, so a recycled row or a view shown
+the rest. A state with a spring ease keeps the speed of what it interrupts, so a hover that turns into a press swings on
+instead of stopping first; `.PreserveVelocity(false)` on its builder, and on its `Leave` if it has one, starts it from rest.
+States that already hold when the element attaches are applied instantly, so a recycled row or a view shown
 again arrives in its state instead of replaying it; detaching cancels and reverts every state animation. A
 `MotionState` is immutable, so one `MotionStates` list can be shared through a style while each element keeps its own
 runtime state. Nothing runs in design mode.

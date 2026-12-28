@@ -402,6 +402,20 @@ public sealed class GlyphThreadTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void PiecesPlayASpringThatWouldKeepItsSpeedFromRest()
+    {
+        var glyphs = ShowGlyphs().Glyphs;
+        var spring = new Spring(stiffness: 120, damping: 12);
+        PrestoAvalonia.Animate(glyphs, Mix("X:40"), AnimationThread.Compositor);
+        Run(8);
+
+        var next = PrestoAvalonia.Animate(glyphs, new AnimationParams { ["X"] = 0, Ease = spring, PreserveVelocity = true }, AnimationThread.PreferCompositor);
+
+        Assert.True(next.OnCompositor);
+        Assert.Equal(spring.SettlingDuration, next.Compositor!.Clock!.Duration);
+    }
+
+    [AvaloniaFact]
     public void TheThreadIsChosenAsForVisuals()
     {
         var text = ShowGlyphs("FFF");

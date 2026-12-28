@@ -436,7 +436,7 @@ public sealed class MorphSurface : ContentControl
         using var origin = PrestoDiagnostics.Origin("MorphSurface");
         var animation = Presto.Animate(target, parameters with { Duration = motion.Duration, Delay = running is null ? motion.Delay : 0, Ease = motion.Ease });
         for (var next = animation._headTween; next is not null && running is not null; (next, running) = (next._next, running._next))
-            Animatable.Carry(running, next, spring!);
+            ThrownSpring.Carry(running, next, spring!);
         return animation;
     }
 

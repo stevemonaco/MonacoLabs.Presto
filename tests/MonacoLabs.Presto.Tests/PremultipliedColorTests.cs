@@ -196,7 +196,7 @@ public sealed class PremultipliedColorTests : EngineTestBase
         next._currentTime = 0;
         next._updateDuration = spring.SettlingDuration;
 
-        Animatable.Carry(running, next, spring);
+        ThrownSpring.Carry(running, next, spring);
 
         var (before, after) = (Displayed(running).Velocities, Displayed(next).Velocities);
         Assert.Equal(before[0], after[0], Math.Abs(before[0]) * .02);

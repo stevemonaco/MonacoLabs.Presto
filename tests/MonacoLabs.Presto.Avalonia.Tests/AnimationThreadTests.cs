@@ -13,6 +13,7 @@ public sealed class AnimationThreadTests : CompositorTestBase
     {
         "fits" => Presto.Build().X(20).Opacity(0.5).Duration(100).Ease("linear"),
         "x" => Presto.Build().X(20).Duration(100).Ease("linear"),
+        "keeps speed" => Presto.Build().X(20).Ease(new Spring()).PreserveVelocity(),
         "property" => Presto.Build().X(20).Property("Width", 60).Duration(100).Ease("linear"),
         "setting" => Presto.Build().X(20).Opacity(0.5).Duration(100).Ease("linear").OnUpdate(_ => { }),
         "keyframes" => Presto.Build().Keyframes(k => k.Frame(f => f.X(10))).Duration(100),
@@ -392,6 +393,7 @@ public sealed class AnimationThreadTests : CompositorTestBase
 
     [AvaloniaTheory]
     [InlineData("fits", null)]
+    [InlineData("keeps speed", null)]
     [InlineData("property", "Width")]
     [InlineData("setting", "OnUpdate")]
     [InlineData("keyframes", "Keyframes")]

@@ -23,6 +23,8 @@ public sealed class Tween
     internal Ease _ease = Eases.None;
     // Set only while channels carry their own momentum, each from its own velocity.
     internal Ease[]? _channelEases;
+    // Set only on a tween that kept the speed of the one it replaced: what it eases with once a refresh gives it other ends.
+    internal Ease? _restEase;
     // Unused arrays share Array.Empty; color and complex tweens get fresh ones because rendering mutates _numbers in place.
     internal double[] _fromNumbers = [];
     internal double[] _toNumbers = [];

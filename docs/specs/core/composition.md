@@ -11,6 +11,7 @@ sources:
   - MonacoLabs.Presto/Core/TweenList.cs
   - MonacoLabs.Presto/Core/TweenSiblings.cs
   - MonacoLabs.Presto/Core/TweenLink.cs
+  - MonacoLabs.Presto/Core/ThrownSpring.cs
   - MonacoLabs.Presto/Core/Renderer.cs
   - MonacoLabs.Presto/Animation.cs
   - MonacoLabs.Presto/Timer.cs
@@ -27,6 +28,7 @@ tests:
   - AllocationTests
   - ImmediateRenderTests
   - PremultipliedColorTests
+  - SpringMomentumTests
 upstream:
   - src/animation/composition.js
   - src/animation/additive.js
@@ -37,6 +39,7 @@ depends:
   - CORE-TIMER
   - CORE-ENGINE
   - CORE-TARGETS
+  - CORE-SPRING
 ---
 
 # Composition and additive animation
@@ -93,6 +96,25 @@ Composition decides what happens when a new tween animates a target property tha
   - Tests: `ImmediateRenderTests.AnEarlierAnimationKeepsPlayingUntilTheTweenStartsAndIsThenCanceled`, `ImmediateRenderTests.AnEarlierAnimationWithAnotherPropertyGivesUpOnlyTheSharedOneAndByDefaultAtCreation`, `ImmediateRenderTests.ALoopingAnimationKeepsLoopingUntilTheTweenStarts`, `ImmediateRenderTests.RestartingHoldsOffTheTakeoverUntilTheDelayEndsAgain`, `ImmediateRenderTests.ANewerAnimationDoesNotOverrideAWaitingOne`
 - **CORE-COMPOSITION-047** — When a `Replace` animation with a delay is created while `ImmediateRender` is true, it shall truncate an earlier animation of the property at once, canceling a fully overlapped one, and the property shall hold its value through the delay.
   - Tests: `ImmediateRenderTests.ByDefaultAnEarlierAnimationIsCanceledWhenTheDelayedOneIsCreated`, `ImmediateRenderTests.AnEarlierAnimationWithAnotherPropertyGivesUpOnlyTheSharedOneAndByDefaultAtCreation`
+
+### Momentum
+
+- **CORE-COMPOSITION-062** — While `PreserveVelocity` is on (CORE-ANIMATION-080), a tween eased by a `Spring`, its own or its animation's, shall start at the speed its property has on screen when it composes by `Replace`, has no delay, is its property's first keyframe in a root animation, and takes over a tween that is moving: one whose animation has begun, has not ended and is not paused, nor is its root timeline, and whose playhead is inside that tween. The ease of the tween taken over shall not matter.
+  - Tests: `SpringMomentumTests.ASpringStartsAtTheSpeedOfTheSpringItReplaces`, `SpringMomentumTests.ATweenThatIsNotASpringHandsItsSpeedOver`, `SpringMomentumTests.ATweensOwnSpringKeepsTheSpeed`, `SpringMomentumTests.ATimelinesChildHandsOverItsSpeedAtTheRateOfTheTimeline`
+- **CORE-COMPOSITION-063** — A tween that fails any condition of CORE-COMPOSITION-062 shall start from rest, with the ease and duration it has while `PreserveVelocity` is off, and so shall one of an animation that is reversed, has a `PlaybackEase` or has `ImmediateRender` false.
+  - Tests: `SpringMomentumTests.ADelayedSpringStartsFromRest`, `SpringMomentumTests.ASpringStartsFromRestWhenTheOldTweenDoesNotMove`, `SpringMomentumTests.OnlyAReplaceKeepsTheSpeed`, `SpringMomentumTests.ALaterKeyframeStartsWhereTheThrownSpringEndsAndFromRest`, `SpringMomentumTests.ATimelinesChildStartsFromRest`, `SpringMomentumTests.WithoutImmediateRenderASpringStartsFromRest`, `SpringMomentumTests.WithAPlaybackEaseOrReversedASpringStartsFromRest`, `SpringMomentumTests.AnEaseThatIsNotASpringIsLeftAlone`
+- **CORE-COMPOSITION-064** — The speed shall be that of the value as written: with the `Modifier` of the tween taken over, and with the direction, playback rate and `PlaybackEase` of its animation and of the timeline around it. The new animation's own playback rate shall not change it, and a speed in another unit shall be converted as the from value is (CORE-ANIMATION-025).
+  - Tests: `SpringMomentumTests.AnAnimationPlayingBackwardsHandsOverItsSpeedOnScreen`, `SpringMomentumTests.AnOddAlternatingIterationHandsOverItsBackwardSpeed`, `SpringMomentumTests.AnAnimationWithKeyframesHandsOverTheSpeedOfTheOneItPlays`, `SpringMomentumTests.ThePlaybackEaseOfTheOldAnimationCounts`, `SpringMomentumTests.TheModifierOfTheOldTweenCounts`, `SpringMomentumTests.AModifierThatRoundsHandsOverAboutTheUnroundedSpeed`, `SpringMomentumTests.TheNewAnimationsOwnRateDoesNotChangeTheSpeedOnScreen`, `SpringMomentumTests.ASpeedInAnotherUnitIsConvertedAsTheValueIs`, `SpringMomentumTests.SpeedIsKeptInSeconds`
+- **CORE-COMPOSITION-065** — Each channel of a color or complex value shall keep its own speed.
+  - Tests: `SpringMomentumTests.EachChannelOfAComplexValueKeepsItsSpeed`, `SpringMomentumTests.EachChannelOfAColorKeepsItsSpeed`, `SpringMomentumTests.AColorFadingToNothingStillLandsOnItsEnd`
+- **CORE-COMPOSITION-066** — When the value or a channel is too near its end for the spring to reach the speed, its start shall be moved away from the end by a ten-thousandth of the speed per second, so a retarget to the current value still moves.
+  - Tests: `SpringMomentumTests.ARetargetToTheCurrentValueStillMoves`, `SpringMomentumTests.AChannelAlreadyAtItsEndStillMoves`
+- **CORE-COMPOSITION-067** — A tween that keeps its speed shall last as long as the thrown spring settles, the longest channel's one, and the animation's duration, `Then` and later keyframes shall follow from it. Where the tween would play its spring faster or slower than it settles (its share of an animation's spring split between keyframes, or a `Duration` of its own), the thrown spring shall play at the same pace.
+  - Tests: `SpringMomentumTests.TheDurationIsThatOfTheThrownSpringAndThenCompletesWithIt`, `SpringMomentumTests.ALaterKeyframeStartsWhereTheThrownSpringEndsAndFromRest`, `SpringMomentumTests.AKeyframesShareOfTheAnimationsSpringKeepsTheSpeed`
+- **CORE-COMPOSITION-068** — Neither a thrown spring nor reading the speed of the tween it takes over shall raise a spring's `OnComplete`.
+  - Tests: `SpringMomentumTests.TheOriginalSpringsOnCompleteIsNotRaisedByTheCopy`, `SpringMomentumTests.ASpringThatIsTakenOverDoesNotRaiseItsOnCompleteWhenItsSpeedIsRead`
+- **CORE-COMPOSITION-069** — When a host names the moving tween each property takes over, for a target that has no siblings of its own, the speed shall come from that tween whether or not its animation is paused, and the animation shall neither complete the caller's springs nor become their `Parent`.
+  - Tests: `SpringMomentumTests.AnAnimationOfAnotherTargetTakesOverTheTweenItIsGiven`, `SpringMomentumTests.AnAnimationThatIsGivenTheTweensItTakesOverLeavesTheCallersSpringAlone`
 
 ### Lifecycle of siblings
 
@@ -222,6 +244,11 @@ Composition decides what happens when a new tween animates a target property tha
 - A timer completing while parked unparks the whole entry of each of its targets (CORE-COMPOSITION-043), so the remaining tweens of another paused root on that target are rendered and held strongly again until that root's next park.
 - `Math.Round` as the `Modifier` of an `Offset` rounds the amount, so a fractional base stays fractional, and a clamp on an `Additive` tween clamps its remaining delta, not the property (CORE-COMPOSITION-060).
 - Deltas that take a color channel below 0 are written that way, so a string property can hold a negative `rgba` channel, which the parser reads back (CORE-COLORS-003).
+- A replay (`Restart`, a loop iteration, a seek to 0) of a tween that kept its speed plays the thrown spring again, as ends and durations are resolved once (`SpringMomentumTests.ARestartReplaysTheThrownSpring`). A `Refresh` that gives it new ends drops the thrown springs and plays the spring from rest over the thrown one's duration (`SpringMomentumTests.ARefreshDropsTheThrownChannelsAndLandsOnTheNewEnd`, `SpringMomentumTests.ARefreshToAFarEndStartsFromRest`).
+- An animation replaced in the frame it was created in has not begun, so the next one starts from rest even when the first had kept a speed.
+- No speed is kept from an `Overlap` tween, which is in no sibling list, from an `Additive` or `Offset` group, or between values of different kinds or channel counts.
+- An animation played slower than a hundredth of its spring's pace starts from rest, since the start would have to move further than the value does in a frame (`SpringMomentumTests.ANewAnimationAlmostStoppedStartsFromRestWithoutAJump`).
+- The red, green and blue of a color that fades to a zero alpha keep no speed: the premultiplied blend holds them still (CORE-COLORS).
 - A tween revived after its group's base changed shape passes its ends, and the amount it left, through the codec in the shape it last had (CORE-COMPOSITION-056, -058).
 
 ## Threading and lifetime
@@ -239,6 +266,7 @@ Composition decides what happens when a new tween animates a target property tha
 - Composing an additive color or complex tween allocates its lookup tween's sum buffer, and an `Offset` tween that creates its group also allocates what reading and decomposing the property's value costs. An `Offset` color or complex tween leaving its group copies its amount's channels.
 - Reshaping allocates only when a tween composes: the reshaped or fitted channels and, when the codec changes the base's shape, a new base, sum buffer and channels for every live sibling. Ticking a reshaped group allocates nothing (CORE-COMPOSITION-044).
 - Registering the first tween on a target property allocates its sibling list.
+- Keeping a speed allocates when the animation is created: the speeds, a thrown spring and an ease per channel. Reading it needs no history, and a tick of the thrown spring allocates nothing (`AllocationTests.ASpringThatKeptTheSpeedItTookOverTicksWithoutAllocating`).
 
 ## Provenance
 
@@ -258,6 +286,7 @@ Composition decides what happens when a new tween animates a target property tha
 - `Offset` has no upstream counterpart; upstream's additive mode (`blend`, here `Additive`) only blends toward a value, and the nearest relative is WAAPI's `composite: 'add'` (see "A delta is a composition mode, `Offset`").
 - Additive color tweens keep straight alpha while other color tweens are premultiplied; the premultiplied-alpha decision exempts `Additive` without a recorded reason (see CORE-COLORS, "Colors interpolate with premultiplied alpha").
 - The lookup tween drops the first tween's ease and modifier, where upstream's clone applies both to the sum again (see "The lookup tween has no ease, channel eases or modifier").
+- Keeping the speed of a replaced tween has no upstream counterpart; upstream's springs always start from rest (see "The speed comes from the old tween, not from measuring the value").
 - An additive color channel keeps the sign of its delta, which upstream's squares lose (see "Color deltas blend on signed squares").
 
 ## Decisions
@@ -291,6 +320,11 @@ Composition decides what happens when a new tween animates a target property tha
 - **Unset composition replaces.** With no `Composition` set anywhere, a tween composes with `Replace` (CORE-COMPOSITION-034). Reason: a new animation of a property then takes it over from the running one, so the latest call wins without the caller canceling anything; `Overlap` and `Additive` are opt-ins for effects that want both.
 - **A new root animation overrides every later sibling.** A tween of a root animation overrides the siblings starting after it even when none starts before or with it (CORE-COMPOSITION-061). Reason: "Unset composition replaces" says the latest call wins, and later siblings were already overridden when one happened to start before the new tween; without one, a delayed animation fired later from the from value it read at creation, jumping there first (a tooltip shown with a delay and hidden before it ended still showed). Code that creates the later step of a sequence first, as two `Animate` calls on one property, loses that step; a timeline expresses such a sequence in any order, so its children keep the narrower rule (CORE-COMPOSITION-003). A revived animation overrides none, as the later ones may be newer than it. Rejected: overriding in timelines too; leaving it to the caller to cancel the delayed animation.
 - **An animation emptied by an override is canceled.** When a root animation overrides every tween another one has left, that one is canceled, which fires `OnPause` and never `OnComplete` (CORE-COMPOSITION-061). Reason: otherwise a tooltip that never showed still reports that it completed.
+- **The speed comes from the old tween, not from measuring the value.** The ease of the tween that is moving the property is differentiated at its playhead, before the takeover resets that tween, and scaled by its modifier and by the rate and direction it plays at (CORE-COMPOSITION-064). That tween is found by its animation's playhead, not its absolute times, which a seek, a loop, a reversal and a playback rate all part from it. A modifier is measured over a frame each way, because one that rounds is flat or endlessly steep at a point. Reason: it is exact, needs no history, and costs a property that nothing interrupts nothing. Rejected: a `VelocityTracker` per property.
+- **The spring is copied and thrown, per channel.** Each number or channel gets a copy of the spring with the initial velocity that gives its speed, a color's red, green and blue in the squared space they blend in, and all copies of a tween are sampled over the longest one's span (CORE-COMPOSITION-065, -067). Reason: colors, points and thicknesses then keep momentum too, and the caller's spring, which other animations may share, is left as it was. Accepted: the copies do not raise the spring's `OnComplete`, as in CORE-ANIMATABLE. Rejected: one velocity for all channels, which cannot turn a point that moves another way than its new end lies.
+- **A distance near zero is widened to fit the speed.** Reason: a spring's velocity is relative to its distance and limited, so a retarget to where the value stands would otherwise stop dead; the start moves by a ten-thousandth of the speed per second, a tenth of a pixel at 1000 pixels a second. An animation so slow that the start would have to jump visibly starts from rest instead. Rejected: starting from rest at any short distance.
+- **Timeline children are left out.** They hand their speed over but never keep one. Reason: their durations are fixed when the timeline is built, before anything is interrupted. Rejected: throwing them at their start, which would move every child after them.
+- **What cannot start at the speed starts from rest.** An animation with `ImmediateRender` false takes over on its first frame, when its duration is already fixed; one with a `PlaybackEase` eases its playhead away from the start, so no spring velocity gives the value a speed there; a reversed one starts at its spring's end (CORE-COMPOSITION-063). Reason: a rest start is what each had before, and it stays predictable. Rejected: throwing a waiting animation at creation, at a speed that is out of date when it starts; throwing it at its start over the duration it already has, which cuts the spring off before it settles.
 
 ## Non-goals
 

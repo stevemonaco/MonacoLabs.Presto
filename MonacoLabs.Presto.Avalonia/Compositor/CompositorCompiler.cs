@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
@@ -29,7 +30,7 @@ internal static class CompositorCompiler
 
     /// <summary>
     /// Compiles every visual of <paramref name="targets"/> in order, leaving the place of any other target empty. When nothing but the delay varies per target, targets
-    /// seeded alike share one set of sampled tracks, each with its own delay, unless they animate a brush.
+    /// seeded alike share one set of sampled tracks, each with its own delay, unless they animate a brush or keep the speed of what they take over.
     /// </summary>
     /// <exception cref="NotSupportedException">A property has no composition counterpart, or a brush cannot be decoded.</exception>
     public static (Animation Mirror, CompiledTrack[] Tracks)[] Compile(IReadOnlyList<object> targets, CompositorAnimationParams parameters)
@@ -60,7 +61,15 @@ internal static class CompositorCompiler
     {
         var visual = (Visual)targets[index];
         var defaults = Engine.Current.Defaults;
-        var mirrorParams = MirrorParams(index, targets, parameters) with { OnBegin = parameters.OnBegin, HostLifetime = parameters.HostLifetime };
+        // The mirror renders at once without a delay, whatever ImmediateRender says, so the core would not see that it is false.
+        var keepsSpeed = (parameters.PreserveVelocity ?? defaults.PreserveVelocity) && (parameters.ImmediateRender ?? defaults.ImmediateRender);
+        var takesOver = new Dictionary<string, Tween>();
+        var mirrorParams = MirrorParams(index, targets, parameters) with
+        {
+            OnBegin = parameters.OnBegin,
+            HostLifetime = parameters.HostLifetime,
+            TakesOver = takesOver,
+        };
 
         var scratch = CompositorScratch.Seed(visual);
         var channels = new List<TrackAddress>();
@@ -70,6 +79,8 @@ internal static class CompositorCompiler
             var property = CompositorProperty.Parse(name, visual);
             var to = Resolve(value, visual, index, targets);
             mirrorParams.Properties[property.Channel] = to;
+            if (keepsSpeed && CompositorScratch.Moving(visual, property) is { } tween)
+                takesOver[property.Channel] = tween;
             if (property.Brush is { } brush)
             {
                 var slot = scratch.AddBrush(visual, brush);
@@ -90,7 +101,8 @@ internal static class CompositorCompiler
         var wait = Hold(mirror);
         foreach (var slot in brushes)
             AddBrushChannels(channels, mirror, slot);
-        if (cache == null || brushes.Count > 0 || !IsUniform(parameters))
+        // Targets that start alike may still move at different speeds.
+        if (cache == null || brushes.Count > 0 || takesOver.Count > 0 || !IsUniform(parameters))
             return Sampled(Build(mirror, Reading(scratch), channels));
         var key = new TrackKey(
             builder,
@@ -194,11 +206,10 @@ internal static class CompositorCompiler
         var target = targets[index];
         if (CannotWait(parameters.ImmediateRender, parameters.Delay, parameters.Properties, target is GlyphPiece))
             throw new NotSupportedException($"{nameof(parameters.ImmediateRender)} has no counterpart on the compositor.");
-        var resolved = Pure(parameters.Ease ?? defaults.Ease, target, index, targets.Count, out var spring);
         return new AnimationParams
         {
-            Ease = resolved,
-            Duration = spring != null ? (TweenValue)spring.SettlingDuration : Resolve(parameters.Duration ?? defaults.Duration, target, index, targets),
+            Ease = ResolveEase(parameters.Ease ?? defaults.Ease, target, index, targets.Count),
+            Duration = Resolve(parameters.Duration ?? defaults.Duration, target, index, targets),
             Delay = Resolve(parameters.Delay ?? defaults.Delay, target, index, targets),
             Loop = parameters.Loop,
             LoopDelay = parameters.LoopDelay,
@@ -209,6 +220,9 @@ internal static class CompositorCompiler
             // Without a delay there is nothing to hold back, and a brush could not be.
             ImmediateRender = !IsDelayed(parameters.Delay) || (parameters.ImmediateRender ?? defaults.ImmediateRender),
             ResolvesAtCreation = true,
+            PreserveVelocity = true,
+            // Set even when empty, so that the core only samples the caller's springs.
+            TakesOver = ReadOnlyDictionary<string, Tween>.Empty,
             IsReducedMotion = parameters.IsReducedMotion,
         };
     }
@@ -575,6 +589,7 @@ internal static class CompositorCompiler
             && only._startTime == 0
             && only._changeDuration == mirror.IterationDuration
             && only._textModifier == null
+            && only._channelEases == null
             && ReferenceEquals(only._modifier, s_noModifier)
             && mirror._ease == null
             && RunsFromStartToEnd(only._ease)
@@ -675,23 +690,25 @@ internal static class CompositorCompiler
             case TweenValue[] frames:
                 return Array.ConvertAll(frames, frame => Resolve(frame, target, index, targets));
             case TweenParams key:
-                Spring? keySpring = null;
-                EaseValue? keyEase = null;
-                if (key.Ease is { } declared)
-                    keyEase = (EaseValue)Pure(declared, target, index, targets.Count, out keySpring);
                 return new TweenParams
                 {
                     From = Resolve(key.From, target, index, targets),
                     To = Resolve(key.To, target, index, targets),
-                    Duration = keySpring != null ? (TweenValue)keySpring.SettlingDuration : Resolve(key.Duration, target, index, targets),
+                    Duration = Resolve(key.Duration, target, index, targets),
                     Delay = Resolve(key.Delay, target, index, targets),
-                    Ease = keyEase,
+                    Ease = key.Ease is { } ease ? (EaseValue?)ResolveEase(ease, target, index, targets.Count) : null,
                     Modifier = key.Modifier,
                     TextModifier = key.TextModifier,
                 };
             default:
                 return value;
         }
+    }
+
+    private static EaseValue ResolveEase(EaseValue value, object target, int index, int total)
+    {
+        var ease = value.Resolve(target, index, total, out var spring);
+        return spring != null ? (EaseValue)spring : ease;
     }
 
     /// <summary>

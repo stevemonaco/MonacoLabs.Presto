@@ -9,6 +9,7 @@ sources:
   - MonacoLabs.Presto/AnimatableParams.cs
   - MonacoLabs.Presto/AnimatableProperty.cs
   - MonacoLabs.Presto/Core/Composer.cs
+  - MonacoLabs.Presto/Core/ThrownSpring.cs
   - MonacoLabs.Presto/Presto.cs
 types:
   - Animatable

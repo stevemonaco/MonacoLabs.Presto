@@ -14,10 +14,6 @@ namespace MonacoLabs.Presto;
 public sealed class Animatable : IRevertible, IReleasable
 {
     private readonly List<object> _targets = [];
-    private const double VelocityStep = 1e-4;
-    // A frame, in seconds. A root is infinitely steep at 0, so a delta counts as at least what it would grow to in this time.
-    private const double RootSpan = .016;
-
     private readonly Dictionary<string, Animation> _animations = [];
     private readonly Dictionary<string, MotionValue> _values = [];
     // The properties that keep their momentum, each with the spring it was declared with, if any.
@@ -25,7 +21,6 @@ public sealed class Animatable : IRevertible, IReleasable
     // The eases and duration a flung property returns to on its next Set.
     private readonly Dictionary<string, (List<Ease> Eases, double Duration)> _flung = [];
     private static readonly Inertia DefaultInertia = new();
-    private static readonly Ease AtRest = static _ => 0;
     private readonly Animation _callbacks;
     private readonly PrestoDefaults _defaults;
     private bool _released;
@@ -202,7 +197,7 @@ public sealed class Animatable : IRevertible, IReleasable
         for (var tween = animation._headTween; tween != null; tween = tween._next)
         {
             var from = Current(tween);
-            var plan = InertiaSolver.Resolve(from, velocity ?? (animation.Paused ? 0 : Velocity(tween, tween._ease, tween._toNumber - tween._fromNumber)), settings);
+            var plan = InertiaSolver.Resolve(from, velocity ?? (animation.Paused ? 0 : ThrownSpring.Velocity(tween)), settings);
             var (ease, length) = (plan.Ease, plan.Duration);
             // Released on a bound moving outward: out to the peak and back, as one tween from the bound to the peak.
             if (plan.Then is { } back)
@@ -309,9 +304,7 @@ public sealed class Animatable : IRevertible, IReleasable
         {
             var from = Current(tween);
             var distance = to - from;
-            // The solver's velocity is progress per solver second, which is its unit of time scaled back to the engine's.
-            var velocity = animation.Paused || distance == 0 ? 0 : Velocity(tween, tween._ease, tween._toNumber - tween._fromNumber) * Constants.K * Globals.TimeScale / distance;
-            var thrown = new Spring(spring.Mass, spring.Stiffness, spring.Damping, velocity);
+            var thrown = ThrownSpring.Copy(spring, animation.Paused || distance == 0 ? 0 : ThrownSpring.SolverVelocity(tween) / distance);
             springs.Add(thrown);
             span = Math.Max(span, thrown.SolverDuration);
             settling = Math.Max(settling, thrown.SettlingDuration);
@@ -324,122 +317,51 @@ public sealed class Animatable : IRevertible, IReleasable
         var index = 0;
         for (var tween = animation._headTween; tween != null; tween = tween._next)
         {
-            var thrown = springs[index++];
-            tween._ease = t => t >= 1 ? 1 : thrown.Solve(t * span);
+            tween._ease = ThrownSpring.Over(springs[index++], span);
             tween._channelEases = null;
         }
         return Replay(animation, duration ?? settling);
     }
 
-    /// <summary>
-    /// The channel form of <see cref="CarryMomentum"/>: each channel of each tween gets its own thrown spring. Color RGB
-    /// channels carry their velocity in the squared space the renderer blends them in; a channel that does not move stays at rest.
-    /// </summary>
     private Animatable CarryChannelMomentum(Animation animation, Spring spring, IReadOnlyList<double> to, double? duration)
     {
+        var springs = new List<Spring?[]>();
         var span = 0d;
         var settling = 0d;
         for (var tween = animation._headTween; tween != null; tween = tween._next)
         {
             var isAdditive = tween._composition == Composition.Additive;
             var from = CurrentChannels(tween);
-            var eases = new Ease[from.Length];
             var ends = new double[from.Length];
-            for (var i = 0; i < eases.Length; i++)
+            for (var i = 0; i < ends.Length; i++)
                 ends[i] = i < to.Count ? to[i] : from[i];
             // What an additive tween eases is its distance from the new ends, down to 0.
             var (start, end) = isAdditive ? (from.Zip(ends, static (a, b) => a - b).ToArray(), new double[from.Length]) : (from, ends);
-            for (var i = 0; i < eases.Length; i++)
+            var thrown = ThrownSpring.ThrowChannels(tween, start, end, spring, atRest: animation.Paused);
+            springs.Add(thrown);
+            foreach (var channel in thrown)
             {
-                var thrown = ThrowChannel(tween, i, start, end, spring, atRest: animation.Paused);
-                if (thrown != null)
-                {
-                    span = Math.Max(span, thrown.SolverDuration);
-                    settling = Math.Max(settling, thrown.SettlingDuration);
-                }
-                eases[i] = thrown == null ? AtRest : t => t >= 1 ? 1 : thrown.Solve(t * span);
+                span = Math.Max(span, channel?.SolverDuration ?? 0);
+                settling = Math.Max(settling, channel?.SettlingDuration ?? 0);
             }
             Composer.TakeOut(tween);
             from.CopyTo(tween._fromNumbers, 0);
             ends.CopyTo(tween._toNumbers, 0);
             tween._currentTime = 0;
+        }
+
+        var index = 0;
+        for (var tween = animation._headTween; tween != null; tween = tween._next)
+        {
             // The tween's own ease only decides when the renderer rounds, and is what a later Set without an ease plays.
-            tween._ease = t => t >= 1 ? 1 : spring.Solve(t * span);
-            tween._channelEases = eases;
+            tween._ease = ThrownSpring.Over(spring, span);
+            tween._channelEases = Array.ConvertAll(springs[index++], thrown => ThrownSpring.Over(thrown, span));
         }
         return Replay(animation, duration ?? (settling > 0 ? settling : spring.SettlingDuration));
     }
 
-    /// <summary>
-    /// Has <paramref name="next"/>, which starts where <paramref name="running"/> stood when it was canceled and eases with
-    /// <paramref name="spring"/>, keep the speed of each channel. One of another shape starts from rest.
-    /// </summary>
-    internal static void Carry(Tween running, Tween next, Spring spring)
-    {
-        if (next._valueType != running._valueType || next._numbers.Length != running._numbers.Length)
-            return;
-        var eases = new Ease[next._numbers.Length];
-        var from = ModifiedChannels(running);
-        for (var i = 0; i < eases.Length; i++)
-        {
-            var thrown = ThrowChannel(running, i, from, next._toNumbers, spring, atRest: false);
-            // Over the spring's own span, so the channel stays in step with whatever else eases with it.
-            eases[i] = thrown == null ? AtRest : t => t >= 1 ? 1 : thrown.Solve(t * spring.SolverDuration);
-        }
-        next._channelEases = eases;
-    }
-
     private static double[] CurrentChannels(Tween tween) =>
-        tween._composition == Composition.Additive ? Composer.Standing(tween).Numbers ?? [] : ModifiedChannels(tween);
-
-    private static double[] ModifiedChannels(Tween tween) => Array.ConvertAll(tween._numbers, n => tween._modifier(n));
-
-    private static Spring? ThrowChannel(Tween tween, int i, double[] from, double[] to, Spring spring, bool atRest)
-    {
-        var isColor = tween._valueType == ValueKind.Color;
-        var squared = isColor && i < 3;
-        var additive = tween._composition == Composition.Additive;
-        var distance = squared ? SquaredTravel(from[i], to[i], from[3], to[3], additive ? 0 : from[3], from[i]) : to[i] - from[i];
-        if (distance == 0)
-            return null;
-        if (atRest)
-            return new Spring(spring.Mass, spring.Stiffness, spring.Damping);
-        var (oldFromAlpha, oldToAlpha) = isColor ? (tween._fromNumbers[3], tween._toNumbers[3]) : (0, 0);
-        var ease = tween._channelEases?[i] ?? tween._ease;
-        var (oldFrom, oldTo) = (tween._fromNumbers[i], tween._toNumbers[i]);
-        var oldAlpha = !squared || additive ? 0 : Helpers.Lerp(oldFromAlpha, oldToAlpha, Pure(ease)(tween._currentTime / tween._updateDuration));
-        var current = tween._modifier(tween._numbers[i]);
-        var traveled = squared ? SquaredTravel(oldFrom, oldTo, oldFromAlpha, oldToAlpha, oldAlpha, current) : oldTo - oldFrom;
-        var velocity = Velocity(tween, ease, traveled) * Constants.K * Globals.TimeScale;
-        // A square changes in proportion to its root, and a retarget starts an additive channel from another delta than it stood at.
-        if (squared && velocity != 0 && from[i] != current)
-            velocity *= Math.Abs(from[i]) / Math.Max(Math.Abs(current), Math.Sqrt(Math.Abs(velocity) * RootSpan));
-        return new Spring(spring.Mass, spring.Stiffness, spring.Damping, velocity / distance);
-    }
-
-    /// <summary>How fast a value eased by <paramref name="ease"/> over <paramref name="distance"/> is changing at <paramref name="tween"/>'s current time, in units per engine-time unit.</summary>
-    internal static double Velocity(Tween tween, Ease ease, double distance)
-    {
-        ease = Pure(ease);
-        var duration = tween._updateDuration;
-        var progress = tween._currentTime / duration;
-        var before = Math.Max(0, progress - VelocityStep);
-        var after = Math.Min(1, progress + VelocityStep);
-        return (ease(after) - ease(before)) / ((after - before) * duration) * distance;
-    }
-
-    /// <summary>
-    /// How far a color channel's square moves per unit of progress at <paramref name="current"/>, where the channel's alpha is
-    /// <paramref name="alpha"/>: the slope of the renderer's premultiplied blend, or its straight one when the alphas match or
-    /// <paramref name="alpha"/> leaves nothing to divide by.
-    /// </summary>
-    private static double SquaredTravel(double from, double to, double fromAlpha, double toAlpha, double alpha, double current) =>
-        fromAlpha == toAlpha || alpha <= 0
-            ? to * Math.Abs(to) - from * Math.Abs(from)
-            : (toAlpha * to * to - fromAlpha * from * from - current * current * (toAlpha - fromAlpha)) / alpha;
-
-    // A spring's own ease raises its OnComplete when sampled past its duration; its pure twin does not.
-    private static Ease Pure(Ease ease) => ease.Target is Spring spring && ease == spring.Ease ? spring.PureEase : ease;
+        tween._composition == Composition.Additive ? Composer.Standing(tween).Numbers ?? [] : ThrownSpring.Channels(tween);
 
     private static bool IsDiscrete(object? targets, string property) =>
         TargetParser.Parse(targets) is [var first, ..] && Presto.ResolveAccessor(first, Presto.Canonicalize(first, property)).Codec is DiscreteCodec;

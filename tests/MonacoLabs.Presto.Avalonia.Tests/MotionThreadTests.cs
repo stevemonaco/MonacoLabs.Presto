@@ -16,6 +16,8 @@ public sealed class MotionThreadTests : CompositorTestBase
 
     private static AnimationBuilder Linear() => Presto.Build().Duration(160).Ease(Eases.None);
 
+    private static AnimationBuilder Springy() => Presto.Build().Ease(Eases.Spring(stiffness: 120, damping: 12));
+
     private static MotionState State(string when, AnimationBuilder motion, AnimationBuilder? leave = null) => new() { When = when, Motion = motion, Leave = leave };
 
     private static Border Bar(AnimationThread thread, params MotionState[] states)
@@ -434,6 +436,90 @@ public sealed class MotionThreadTests : CompositorTestBase
         Run(15);
         AssertNothingLeft(bar);
         Assert.Equal(AtRest, Box(bar));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread, "opted out")]
+    [InlineData(AnimationThread.UIThread, "leave opted out")]
+    [InlineData(AnimationThread.UIThread, "delayed")]
+    [InlineData(AnimationThread.UIThread, "leave delayed")]
+    [InlineData(AnimationThread.UIThread, "two changes in one frame")]
+    [InlineData(AnimationThread.UIThread, "thread change")]
+    [InlineData(AnimationThread.Compositor, "opted out")]
+    [InlineData(AnimationThread.Compositor, "leave opted out")]
+    [InlineData(AnimationThread.Compositor, "delayed")]
+    [InlineData(AnimationThread.Compositor, "leave delayed")]
+    [InlineData(AnimationThread.Compositor, "two changes in one frame")]
+    [InlineData(AnimationThread.Compositor, "thread change")]
+    public void ASpringyStateStartsFromRestWhen(AnimationThread thread, string kind)
+    {
+        var hot = Springy().X(0);
+        var leave = Springy();
+        _ = kind switch
+        {
+            "opted out" => hot.PreserveVelocity(false),
+            "leave opted out" => leave.PreserveVelocity(false),
+            "delayed" => hot.Delay(100),
+            "leave delayed" => leave.Delay(100),
+            _ => hot,
+        };
+        MotionState[] states = [State(".on", Springy().X(100), leave), State(".mid", Springy().X(50)), State(".hot", hot)];
+        var bar = Bar(thread, states);
+        bar.Classes.Add("on");
+        Play(100);
+        var stood = XOf(bar);
+
+        if (kind == "two changes in one frame")
+            bar.Classes.Add("mid");
+        if (kind == "thread change")
+        {
+            PrestoAvalonia.SetThread(bar, thread == AnimationThread.UIThread ? AnimationThread.Compositor : AnimationThread.UIThread);
+            Motion.SetStates(bar, [.. states]);
+        }
+        if (kind.StartsWith("leave"))
+            bar.Classes.Remove("on");
+        else
+            bar.Classes.Add("hot");
+
+        for (var i = 0; i < 20; i++)
+        {
+            Play(10);
+            Assert.InRange(XOf(bar), 0, stood);
+        }
+        Assert.InRange(XOf(bar), 0, stood - 5);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.Compositor)]
+    public void AReducedFormThatIsNotASpringPlaysAsItWould(AnimationThread thread)
+    {
+        Presto.Defaults.ReducedMotion = true;
+        var bar = Bar(thread, State(".on", Linear().X(100)), State(".hot", Springy().X(0).WhenReduced(reduced => reduced.X(0).Duration(160).Ease(Eases.None))));
+        bar.Classes.Add("on");
+        Play(80);
+        var stood = XOf(bar);
+
+        bar.Classes.Add("hot");
+        Play(80);
+        Assert.InRange(XOf(bar), stood * .4, stood * .52);
+        Play(90);
+        Assert.Equal(0, XOf(bar));
+    }
+
+    [AvaloniaFact]
+    public void ALoopingSpringyStateStillsTheChannelItTakesAlong()
+    {
+        var bar = Bar(AnimationThread.Compositor, State(".on", Springy().Y(-16).Loop().Alternate()));
+        _ = bar.AnimateOnCompositor(new() { ["X"] = TweenValue.FromTo(32, 0), Duration = 320, Ease = Eases.None });
+        Run(10);
+
+        bar.Classes.Add("on");
+        for (var i = 0; i < 20; i++)
+        {
+            Run(1);
+            Assert.Equal(0, XOf(bar));
+        }
     }
 
     [AvaloniaFact]

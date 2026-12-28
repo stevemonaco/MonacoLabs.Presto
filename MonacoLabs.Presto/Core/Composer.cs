@@ -64,6 +64,21 @@ internal static class Composer
         return previous;
     }
 
+    /// <summary>
+    /// The sibling that is moving the property now, or null. Judged by the playheads, since a seek, a loop, a direction and a rate all part
+    /// them from the absolute times <see cref="PreviousSibling"/> compares.
+    /// </summary>
+    public static Tween? MovingSibling(TweenSiblings siblings)
+    {
+        for (var sibling = siblings._tail; sibling != null; sibling = sibling._prevRep)
+        {
+            var time = sibling.Parent._iterationTime - sibling._startTime;
+            if (!sibling._isOverridden && sibling.Parent.Began && Animation.IsPlaying(sibling.Parent) && time >= 0 && time < sibling._changeDuration)
+                return sibling;
+        }
+        return null;
+    }
+
     private static void TakeOver(Tween? sibling, Timer root)
     {
         HashSet<Timer>? overridden = null;

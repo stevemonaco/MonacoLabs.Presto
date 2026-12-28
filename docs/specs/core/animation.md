@@ -38,6 +38,8 @@ tests:
   - PropertyNamingTests
   - ImmediateRenderTests
   - AllocationTests
+  - SpringMomentumTests
+  - AnimationBuilderTests
 upstream:
   - src/animation/animation.js
   - tests/suites/animations.test.js
@@ -85,10 +87,14 @@ An `Animation` is a timer (CORE-TIMER) that resolves its parameters into one `Tw
 
 ### Settings resolution
 
-- **CORE-ANIMATION-009** — When a setting (`Duration`, `Delay`, `Ease`, `PlaybackEase`, `Modifier`, `Composition`, `OnRender`, timer settings) is null, the animation shall take it from its parent timeline's defaults, or else from its owner engine's `Defaults`.
+- **CORE-ANIMATION-009** — When a setting (`Duration`, `Delay`, `Ease`, `PlaybackEase`, `Modifier`, `Composition`, `PreserveVelocity`, `OnRender`, timer settings) is null, the animation shall take it from its parent timeline's defaults, or else from its owner engine's `Defaults`.
   - Tests: `TimelinesTests.DefaultParametersAreInheritedByChildren`
 - **CORE-ANIMATION-068** — `ImmediateRender` shall be the first value set among: the animation's own, the parent timeline's `TimelineParams.ImmediateRender`, the timeline's `Defaults`, the owner engine's `Defaults` (a scope's while it executes).
   - Tests: `ImmediateRenderTests.TheValueComesFromTheParamsThenTheTimelineThenItsDefaultsThenTheEngines`, `ImmediateRenderTests.AScopesDefaultsApplyToWhatItCreates`
+- **CORE-ANIMATION-080** — `PreserveVelocity` shall decide whether a spring that takes over a moving property keeps its speed (CORE-COMPOSITION-062), and shall be off when neither the animation nor its defaults set it; a reduced form that sets it shall override it.
+  - Tests: `SpringMomentumTests.TheSettingComesFromTheCallThenTheDefaults`, `SpringMomentumTests.AReducedFormCanTurnItOff`, `AnimationBuilderTests.EveryTimerSettingAndCallbackMatchesTheIndexer`
+- **CORE-ANIMATION-081** — `Presto.Set` and an animation collapsed by `ReduceAll` shall ignore `PreserveVelocity`.
+  - Tests: `SpringMomentumTests.SetIsUnaffected`, `SpringMomentumTests.ReduceAllStillLandsAtOnce`
 - **CORE-ANIMATION-010** — When a property's value is a `TweenParams`, its non-null settings shall override the animation's for that property.
   - Tests: `ParametersTests.SpecificPropertyParameters`, `TweensTests.ProperlyAssignSpecificTweenProperties`
 - **CORE-ANIMATION-011** — When `Composition` is unset and the animation has 1000 targets or more, its tweens shall use `Composition.Overlap`.
@@ -103,9 +109,9 @@ An `Animation` is a timer (CORE-TIMER) that resolves its parameters into one `Tw
   - Tests: `FunctionBasedValuesTests.ChainedFunctionValuesInKeyframesReadThePreviousKeyframeEndValue`, `FunctionBasedValuesTests.ChainedFunctionValuesOnTimelineChildrenReadThePreviousChildEndValue`
 - **CORE-ANIMATION-016** — When a duration or delay resolves to something that is not a number, the animation shall read it as 0.
   - Tests: `AnimationsTests.ANonNumericDurationOrDelayReadsAsZero`
-- **CORE-ANIMATION-017** — When the animation's `Ease` is a `Spring`, every tween's duration shall be the spring's settling duration whatever `Duration` says, and the spring shall report its completion to this animation.
+- **CORE-ANIMATION-017** — When the animation's `Ease` is a `Spring`, every tween's duration shall be the spring's settling duration whatever `Duration` says, except one that keeps the speed it takes over (CORE-COMPOSITION-067), and the spring shall report its completion to this animation unless every tween plays a thrown copy of it (CORE-COMPOSITION-068).
   - Tests: `SpringTests.SpringEaseOverridesTheAnimationDurationParameter`, `SpringTests.SpringEaseParametersAffectTheAnimationDuration`
-- **CORE-ANIMATION-018** — When a tween's own ease is a `Spring`, that tween's duration shall be the spring's settling duration.
+- **CORE-ANIMATION-018** — When a tween's own ease is a `Spring`, that tween's duration shall be the spring's settling duration, or the thrown copy's when it keeps the speed it takes over (CORE-COMPOSITION-067).
   - Tests: `SpringTests.SpringEaseOverridesTheTweenDurationParameter`
 - **CORE-ANIMATION-019** — When `PlaybackEase` is set and `Ease` is not, the tweens shall default to linear, while a tween that declares its own ease keeps it.
   - Tests: `KeyframesTests.ArrayKeyframesWithPlaybackEase`
@@ -299,6 +305,7 @@ An `Animation` is a timer (CORE-TIMER) that resolves its parameters into one `Tw
 - Discrete properties tween instead of throwing, so `bool` and enum properties can be animated (CORE-TARGETS).
 - A zero-duration animation with a delay waits it out, where upstream `resume()` renders it once inside the delay (see "A zero-duration animation honors its delay").
 - Every tween stores its rendered number; upstream skips it for `composition: 'none'`, which left `GetCurrent` on an `Overlap` tween reading its from value.
+- `PreserveVelocity` has no upstream counterpart: upstream's springs start from rest (CORE-COMPOSITION).
 - `ImmediateRender` has no upstream counterpart: upstream always renders the start values (see "`ImmediateRender` defaults to true").
 - Resolving a waiting root animation's ends at its start has no upstream counterpart: upstream resolves every tween at creation.
 - `TextModifier`, `Inertia`/`Projectile` values, `WhenReduced` and `ReduceAll` have no upstream counterpart.
@@ -314,6 +321,7 @@ An `Animation` is a timer (CORE-TIMER) that resolves its parameters into one `Tw
 - **Dictionary params take `WhenReduced`; timers and timelines do not.** `AnimationParams.WhenReduced` has the builder's semantics: under the flag its properties replace these and the settings it sets override them, and a nested `WhenReduced` is ignored. Reason: a timer animates nothing, and each timeline child picks its own form.
 - **A zero-duration animation honors its delay.** `Resume` renders a zero-duration timer at once only when it has no delay; otherwise it waits the delay out and lands (CORE-ANIMATION-066, CORE-TIMER-038). Reason: a delay is part of the schedule (stagger, orchestration). Upstream's render lands inside the delay and never links the timer into the engine, so whenever float noise left the duration at or below `Constants.MinValue` (a 50 ms delay, not a 100 ms one) the animation held its start for good, which broke zero-duration motion-state returns under `StaggerChildren`/`DelayChildren`. Rejected: keeping upstream and documenting a 1 ms duration as the workaround.
 - **`ImmediateRender` defaults to true.** Reason: staggered entrances, `from` animations and every recipe rely on start values being written at once; otherwise each would flash its end state before it starts. An effect that must stay out of sight until its turn opts out. Timeline children get their start before the timeline's first frame (CORE-TIMELINE). Rejected: flipping the default and setting `ImmediateRender = true` in the recipes.
+- **`PreserveVelocity` is off unless asked for.** A plain `Animate` starts its springs from rest; the call, a scope or `Presto.Defaults` turns the setting on, and a host may turn it on for the animations it creates itself. Reason: the springs are ported and start at rest, and a kept speed changes the settling time that `Duration` and `Then` report. Rejected: on everywhere, which changes existing animations silently; no setting at all, which leaves a visible stop wherever a spring is interrupted.
 - **The name is GSAP's `immediateRender`.** Reason: it says what it does and users coming from GSAP know it; anime.js has no equivalent. Rejected: `DelayBehavior` with `SetInitialValueBeforeDelay`/`AfterDelay` (long, and names the delay rather than the write); an inverted `HoldUntilStart`.
 - **`ImmediateRender` governs every render at the start, not only creation.** `Reset` and `Restart` hold the targets again (CORE-TIMER-076). Reason: one rule is easier to predict, and a restart is the same situation as creation. Rejected: creation only, which would show a restarted flash early.
 - **Once a property has been reached, it renders as usual.** Seeking back before its start writes its start value. Reason: the animation then owns the property, and a scrub must show what the animation shows; only the moment of the first write moves.

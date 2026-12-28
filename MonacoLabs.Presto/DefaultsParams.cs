@@ -45,6 +45,9 @@ public sealed class DefaultsParams
     /// <inheritdoc cref="AnimationParams.ImmediateRender"/>
     public bool? ImmediateRender { get; init; }
 
+    /// <inheritdoc cref="AnimationParams.PreserveVelocity"/>
+    public bool? PreserveVelocity { get; init; }
+
     /// <inheritdoc cref="PrestoDefaults.Modifier"/>
     public Func<double, double>? Modifier { get; init; }
 
@@ -84,6 +87,7 @@ public sealed class DefaultsParams
         PlaybackEase = PlaybackEase ?? globals.PlaybackEase,
         Composition = Composition ?? globals.Composition,
         ImmediateRender = ImmediateRender ?? globals.ImmediateRender,
+        PreserveVelocity = PreserveVelocity ?? globals.PreserveVelocity,
         Modifier = Modifier ?? globals.Modifier,
         OnBegin = OnBegin ?? globals.OnBegin,
         OnBeforeUpdate = OnBeforeUpdate ?? globals.OnBeforeUpdate,

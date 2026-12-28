@@ -184,6 +184,61 @@ public sealed class CompositorPlaybackTests : CompositorTestBase
         Assert.Equal(30d, Left(bar));
     }
 
+    [AvaloniaTheory]
+    [InlineData("nothing")]
+    [InlineData("pause and resume")]
+    [InlineData("seek")]
+    [InlineData("speed")]
+    [InlineData("reverse")]
+    [InlineData("move to the UI thread")]
+    public void ASpringThatKeptItsSpeedKeepsItsCurveThrough(string control)
+    {
+        ThreadedAnimation animation = null!;
+        AssertDrawsAsTheUIThread(70, (card, frame) =>
+        {
+            var thread = PrestoAvalonia.GetThread(card);
+            switch (frame)
+            {
+                case 0:
+                    PrestoAvalonia.Animate(card, new AnimationParams { ["X"] = 60, ["Background"] = "#8080ff", Duration = 320, Ease = "linear" }, thread);
+                    Commit(card);
+                    break;
+                case 10:
+                    animation = PrestoAvalonia.Animate(
+                        card, new AnimationParams { ["X"] = 0, ["Background"] = "#80ff80", Ease = new Spring(stiffness: 120, damping: 12), PreserveVelocity = true }, thread);
+                    Assert.Equal(thread != AnimationThread.UIThread, animation.OnCompositor);
+                    Commit(card);
+                    break;
+                case 14:
+                    Control(card);
+                    Commit(card);
+                    break;
+            }
+        });
+
+        void Control(Visual card)
+        {
+            switch (control)
+            {
+                case "pause and resume":
+                    animation.Pause().Resume();
+                    break;
+                case "seek":
+                    animation.Seek(300);
+                    break;
+                case "speed":
+                    animation.Speed = .5;
+                    break;
+                case "reverse":
+                    animation.Reverse();
+                    break;
+                case "move to the UI thread":
+                    animation.Compositor?.MoveToUIThread();
+                    break;
+            }
+        }
+    }
+
     [AvaloniaFact]
     public void AReversedRunRestsOnItsStartValuesUntilReverted()
     {

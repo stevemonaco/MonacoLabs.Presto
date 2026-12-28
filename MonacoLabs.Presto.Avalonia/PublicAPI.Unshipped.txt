@@ -1,4 +1,6 @@
 #nullable enable
+MonacoLabs.Presto.Compositor.CompositorAnimationParams.PreserveVelocity.get -> bool?
+MonacoLabs.Presto.Compositor.CompositorAnimationParams.PreserveVelocity.init -> void
 MonacoLabs.Presto.Shaders.ShaderProgram.Asset.get -> System.Uri?
 MonacoLabs.Presto.Shaders.ShaderProgram.Children.get -> System.Collections.Generic.IReadOnlyList<string!>!
 MonacoLabs.Presto.Shaders.ShaderProgram.Sksl.get -> string?
