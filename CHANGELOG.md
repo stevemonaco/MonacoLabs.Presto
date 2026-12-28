@@ -103,6 +103,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - A `LottieView` hidden and shown right after its render-thread `Playback` ended no longer runs that playback's engine for another tick.
 - Ctrl+Shift+F12 pressed inside a `Flyout` or `ContextMenu` with a popup of its own toggles DevTools for the window that owns it, where the key was swallowed and nothing opened. `PrestoDevTools.Open`, `Close` and `Toggle` on a popup act on that window too.
 - The DevTools inspector lets go of an animation and its targets once the selection is cleared, where it kept the last one alive until DevTools closed.
+- `Presto.Set` and `Timeline.Set` write their values at once when the ease, or the default one, is a `Spring`. The spring's settling time was used instead of an instant one. `Presto.Set` also takes a value with settings of its own (`new TweenParams { To = … }`), which threw.
 
 ## [0.7.0-preview.1] - 2026-12-26
 

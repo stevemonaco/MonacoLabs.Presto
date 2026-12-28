@@ -137,8 +137,8 @@ A `Timeline` is a timer (CORE-TIMER) whose children are animations and plain tim
 
 ### Set, Call, Label, Sync
 
-- **CORE-TIMELINE-026** — `Set` shall add a child with a `Constants.MinValue` duration and `Replace` composition, without modifying the parameters it is given.
-  - Tests: `TimelineCallbacksTests.TimelineSet`, `TimelineCallbacksTests.SetDoesNotMutateTheParametersItIsGiven`
+- **CORE-TIMELINE-026** — `Set` shall add a child with a `Constants.MinValue` duration, whatever the ease of its parameters or the timeline's defaults, and `Replace` composition, without modifying the parameters it is given.
+  - Tests: `TimelineCallbacksTests.TimelineSet`, `TimelineCallbacksTests.TimelineSetIgnoresASpring`, `TimelineCallbacksTests.SetDoesNotMutateTheParametersItIsGiven`
 - **CORE-TIMELINE-027** — The values a `Set` child writes shall be written again every time the playhead crosses its position, loops included.
   - Tests: `TimelineCallbacksTests.TimelineMixSetAndAdd`, `TimelineCallbacksTests.SetValuesUpdateOnLoop`
 - **CORE-TIMELINE-028** — `Call` shall invoke its callback with the timeline each time the playhead crosses its position, forwards or backwards.

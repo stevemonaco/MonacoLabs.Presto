@@ -438,9 +438,12 @@ public sealed class SpringMomentumTests : EngineTestBase
     [Fact]
     public void SetIsUnaffected()
     {
-        var set = Presto.Set(Moving(), new() { ["X"] = 7, Ease = Stiff, Composition = Composition.Replace, PreserveVelocity = true });
+        var target = Moving();
+        var set = Presto.Set(target, new() { ["X"] = 7, Ease = Stiff, Composition = Composition.Replace, PreserveVelocity = true });
 
-        Assert.Equal(Stiff.Ease, set._headTween!._ease);
+        Assert.Equal((7, true), (target.X, set.Completed));
+        Frames.Advance(200, 16);
+        Assert.Equal(7, target.X);
     }
 
     [Fact]

@@ -70,6 +70,42 @@ public sealed class UtilsTargetsTests : EngineTestBase
         Assert.Equal(42, target.PlainValue);
     }
 
+    [Theory]
+    [InlineData("ease")]
+    [InlineData("function")]
+    [InlineData("property")]
+    [InlineData("keyframes")]
+    [InlineData("defaults")]
+    public void SetWritesAtOnceAndLeavesASpringAlone(string where)
+    {
+        var target = new TestObject();
+        var completions = 0;
+        var spring = Eases.Spring(stiffness: 120, damping: 12);
+        spring.OnComplete = _ => completions++;
+        var previous = Presto.Defaults.Ease;
+        if (where == "defaults")
+            Presto.Defaults.Ease = spring;
+        try
+        {
+            var set = Presto.Set(target, where switch
+            {
+                "ease" => new() { ["PlainValue"] = 42, Ease = spring },
+                "function" => new() { ["PlainValue"] = 42, Ease = new FunctionValue((_, _, _) => TweenValue.Of(spring)) },
+                "property" => new() { ["PlainValue"] = new TweenParams { To = 42, Ease = spring } },
+                "keyframes" => new() { ["PlainValue"] = new TweenValue[] { new TweenParams { To = 10 }, new TweenParams { To = 42, Ease = spring } } },
+                _ => new() { ["PlainValue"] = 42 },
+            });
+
+            Assert.Equal(42, target.PlainValue);
+            Assert.True(set.Completed);
+            Assert.Equal((0, null), (completions, spring.Parent));
+        }
+        finally
+        {
+            Presto.Defaults.Ease = previous;
+        }
+    }
+
     /// <summary>Upstream measures CSS units against the DOM; the core scales the angle units and adopts any other unit as is.</summary>
     [Fact]
     public void GetObjectPropertiesAndConvertUnit()

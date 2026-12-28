@@ -107,7 +107,7 @@ public sealed class Timeline : Timer
     /// <summary>Adds an animation that writes its values instantly at <paramref name="position"/>, replacing whatever the earlier children left there.</summary>
     [OverloadResolutionPriority(1)]
     public Timeline Set(object? targets, AnimationParams parameters, TimelinePosition position = default) =>
-        Add(targets, parameters with { Duration = Constants.MinValue, Composition = MonacoLabs.Presto.Composition.Replace }, position);
+        Add(targets, parameters with { Duration = Constants.MinValue, Ease = Eases.None, Composition = MonacoLabs.Presto.Composition.Replace }, position);
 
     /// <summary>Like <see cref="Set(object?, AnimationParams, TimelinePosition)"/>, with a snapshot of <paramref name="builder"/>.</summary>
     public Timeline Set(object? targets, AnimationBuilder builder, TimelinePosition position = default) =>

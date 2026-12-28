@@ -48,7 +48,7 @@ public sealed class Animation : Timer
             ? KeyframeExpander.Expand(keyframes, parameters, OwnerEngine.Defaults.Duration.AsDouble ?? 0)
             : (IReadOnlyList<KeyValuePair<string, TweenValue>>)parameters.Properties;
 
-        var animSpring = (parameters.Ease ?? animDefaults.Ease).Raw as Spring;
+        var animSpring = fastSet ? null : (parameters.Ease ?? animDefaults.Ease).Raw as Spring;
         var animPlaybackEase = parameters.PlaybackEase ?? animDefaults.PlaybackEase;
         var playbackEase = animPlaybackEase is { } value ? value.Resolve(this, 0, 1, out _) : null;
 
@@ -65,7 +65,7 @@ public sealed class Animation : Timer
         else
         {
             tEasing = parameters.Ease ?? (playbackEase != null ? (EaseValue)Eases.None : animDefaults.Ease);
-            tDuration = fastSet ? (TweenValue)Constants.MinValue : parameters.Duration ?? animDefaults.Duration;
+            tDuration = parameters.Duration ?? animDefaults.Duration;
         }
 
         var tDelay = parameters.Delay ?? animDefaults.Delay;
@@ -159,7 +159,8 @@ public sealed class Animation : Timer
                     }
 
                     var tweenFromValue = GetFunctionValue(key?.From, target, ti, groupTargets, chainedTween, ref fromFunc);
-                    var tweenEase = (key?.Ease ?? tEasing).Resolve(target, ti, total, out var keySpring);
+                    Spring? keySpring = null;
+                    var tweenEase = fastSet ? Eases.None : (key?.Ease ?? tEasing).Resolve(target, ti, total, out keySpring);
 
                     TweenValue tweenDurationValue;
                     if (key?.Duration is { } keyDuration)
@@ -170,7 +171,8 @@ public sealed class Animation : Timer
                     else
                         tweenDurationValue = tDuration;
 
-                    var tweenDuration = reduceAll && physics is not Projectile ? Constants.MinValue
+                    var tweenDuration = fastSet ? Constants.MinValue / frames.Length
+                        : reduceAll && physics is not Projectile ? Constants.MinValue
                         : keySpring != null ? keySpring.SettlingDuration
                         : JsNumber.ToNumber(GetFunctionValue(tweenDurationValue, target, ti, groupTargets, chainedTween)?.Raw, 0);
                     if (tweenDuration is < 0 or double.NaN)
@@ -616,10 +618,10 @@ public sealed class Animation : Timer
     // [x,y] -> one from/to frame; [x,y,z] -> [[x,y], z]
     private static TweenValue[] NormalizeKeyframes(TweenValue propertyValue, bool fastSet)
     {
+        if (fastSet && propertyValue.Raw is TweenParams { To: { } to })
+            propertyValue = to;
         if (propertyValue.Raw is not TweenValue[] items)
-        {
             return fastSet ? [new TweenParams { To = TweenValue.FromTo(propertyValue, propertyValue) }] : [propertyValue];
-        }
         if (Array.Exists(items, static item => item.Raw is Inertia or Projectile))
             throw new ArgumentException("An Inertia or Projectile cannot be a keyframe or part of a from/to pair.");
         if (items.Length < 2 || items[0].IsParams)

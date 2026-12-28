@@ -59,6 +59,21 @@ public sealed class TimelineCallbacksTests : EngineTestBase
         Assert.Equal(-300, target.Y);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TimelineSetIgnoresASpring(bool asDefault)
+    {
+        var target = new StyleTarget();
+        var spring = Eases.Spring(stiffness: 120, damping: 12);
+        var tl = Presto.CreateTimeline(new() { Autoplay = false, Defaults = asDefault ? new() { Ease = spring } : null })
+            .Set(target, asDefault ? new() { ["Y"] = -300 } : new() { ["Y"] = -300, Ease = spring }, 2000);
+
+        Assert.Equal(Constants.MinValue, TestHelpers.GetChildAtIndex(tl, 0)!.Duration);
+        tl.Seek(2000);
+        Assert.Equal(-300, target.Y);
+    }
+
     [Fact]
     public void TimelineMixSetAndAdd()
     {
