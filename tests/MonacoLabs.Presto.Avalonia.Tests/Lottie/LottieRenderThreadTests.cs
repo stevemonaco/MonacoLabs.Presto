@@ -358,4 +358,43 @@ public sealed class LottieRenderThreadTests : CompositorTestBase
         Tick();
         Assert.Equal(built + 2, LottieVisualHandler.LayerPaintBuilds);
     }
+
+    [AvaloniaFact]
+    public void TheViewIsListedAsRenderThreadWorkUntilItsPlaybackCompletes()
+    {
+        var view = Playing(Once);
+        Assert.Equal(["Lottie LottieView"], WorkOf(view));
+
+        view.IsVisible = false;
+        Tick();
+        Assert.Equal(["Lottie LottieView"], WorkOf(view));
+
+        view.IsVisible = true;
+        Assert.True(Pump(() => _completed == 1), "the playback never ended");
+        Assert.Empty(WorkOf(view));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Stop")]
+    [InlineData("Seek")]
+    [InlineData("Detach")]
+    [InlineData("UIThread")]
+    public void TheViewIsNoLongerListedOnceItsRenderThreadPlaybackIsCutShort(string cut)
+    {
+        var view = Playing();
+
+        view.Playback = new() { Speed = 2 };
+        Assert.Equal(["Lottie LottieView"], WorkOf(view));
+
+        if (cut == "Stop")
+            view.Playback = null;
+        else if (cut == "Seek")
+            view.Frame = 5;
+        else if (cut == "Detach")
+            WindowOf(view).Content = null;
+        else
+            view.Playback = new() { Thread = AnimationThread.UIThread };
+
+        Assert.Empty(WorkOf(view));
+    }
 }

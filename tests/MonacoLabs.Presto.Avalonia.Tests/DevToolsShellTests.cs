@@ -12,6 +12,7 @@ using Avalonia.Rendering;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.DevTools;
 using MonacoLabs.Presto.Diagnostics;
 
@@ -558,13 +559,42 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
 
             var bar = panel.Transport;
             Assert.Contains(bar.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "tw");
-            foreach (var child in bar.GetVisualDescendants().OfType<Control>().Where(child => child.IsEffectivelyVisible))
-            {
-                var bounds = new Rect(child.TranslatePoint(default, layer)!.Value, child.Bounds.Size);
-                Assert.True(new Rect(layer.Bounds.Size).Contains(bounds), $"{child} at {bounds} is outside {layer.Bounds}");
-            }
+            AssertInside(bar, layer);
             Assert.True(bar.Roots.TranslatePoint(default, bar)!.Value.Y > bar.Freeze.TranslatePoint(default, bar)!.Value.Y);
             Assert.True(panel.Inspector.Width <= layer.Bounds.Width / 2);
+        }
+        finally
+        {
+            PrestoDevTools.Close(window);
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ANarrowOverlayKeepsTheRenderThreadLineInsideTheLayer()
+    {
+        var content = new StackPanel();
+        for (var i = 0; i < 12; i++)
+            content.Children.Add(new ShaderCanvas { Height = 10 });
+        var window = new Window { Width = 360, Height = 700, Content = content };
+        window.Show();
+        try
+        {
+            PrestoDevTools.Open(window);
+            NextFrame();
+            var layer = OverlayLayer.GetOverlayLayer(window)!;
+            var line = PrestoDevTools.PanelOf(window)!.List.RenderThread;
+            Assert.True(line.IsVisible);
+            Assert.True(line.Line.TextLayout.TextLines.Count > 1);
+            AssertInside(line.Toggle, layer);
+            var closed = line.Bounds.Height;
+
+            line.Toggle.IsChecked = true;
+            window.UpdateLayout();
+            AssertInside(line.Toggle, layer);
+            Assert.True(((ScrollViewer)line.Entries.Parent!).Viewport.Height < line.Entries.Bounds.Height);
+            Assert.True(line.TranslatePoint(new Point(line.Bounds.Width, line.Bounds.Height), layer)!.Value.Y <= layer.Bounds.Height);
+            Assert.InRange(line.Bounds.Height, closed + 1, closed + 80);
         }
         finally
         {
@@ -630,6 +660,15 @@ public sealed class DevToolsShellTests : BridgeTestBase, IDisposable
     private DevToolsOverlay Overlay => OverlayLayer.GetOverlayLayer(_window)!.Children.OfType<DevToolsOverlay>().Single();
 
     private DevToolsPanel Panel => PrestoDevTools.PanelOf(_window)!;
+
+    private static void AssertInside(Control control, Control layer)
+    {
+        foreach (var child in control.GetVisualDescendants().OfType<Control>().Where(child => child.IsEffectivelyVisible))
+        {
+            var bounds = new Rect(child.TranslatePoint(default, layer)!.Value, child.Bounds.Size);
+            Assert.True(new Rect(layer.Bounds.Size).Contains(bounds), $"{child} at {bounds} is outside {layer.Bounds}");
+        }
+    }
 
     private static void NextFrame()
     {

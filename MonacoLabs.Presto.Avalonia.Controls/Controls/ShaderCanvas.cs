@@ -53,6 +53,7 @@ public sealed class ShaderCanvas : Control
     public ShaderCanvas()
     {
         _flush = Flush;
+        Canvas.Host = this;
         VisualChildren.Add(Canvas);
     }
 

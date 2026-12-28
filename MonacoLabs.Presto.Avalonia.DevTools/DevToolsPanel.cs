@@ -141,7 +141,8 @@ internal sealed class DevToolsPanel : Border
         Highlighter.Hide();
     }
 
-    private void Refresh()
+    /// <summary>Polls everything shown; called once per frame.</summary>
+    internal void Refresh()
     {
         Transport.Refresh();
         if (!Body.IsVisible)
@@ -157,7 +158,7 @@ internal sealed class DevToolsPanel : Border
             return;
         List.Refresh();
         Inspector.Refresh(List.SelectedTimer, List.SelectedTween);
-        Highlighter.Update(Inspected, List.HoveredRow, List.SelectedRow);
+        Highlighter.Update(Inspected, List.HoveredRow, List.SelectedRow, List.RenderThread.HoveredHost);
     }
 
     private void SetCollapsed(bool collapsed)

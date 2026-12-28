@@ -58,6 +58,10 @@ public abstract class CompositorTestBase : BridgeTestBase, IDisposable
     protected static (StackPanel Panel, CompositorCanvas Canvas) ShowScene(CompositorScene scene) =>
         Show(new CompositorCanvas { Scene = scene, Width = 64, Height = 64 });
 
+    /// <summary>The kind and name of each <see cref="RenderThreadWork"/> entry hosted by <paramref name="host"/>.</summary>
+    protected static string[] WorkOf(Control host) =>
+        [.. RenderThreadWork.Entries.Where(entry => entry.Host.TryGetTarget(out var listed) && listed == host).Select(entry => $"{entry.Kind} {entry.Name}")];
+
     /// <summary>Shows a large teal "OB" at the top left of a 200x200 window, ticked once.</summary>
     protected static TextBlock ShowText(double opacity = 1)
     {

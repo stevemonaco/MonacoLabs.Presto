@@ -15,6 +15,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - `ShaderProgram.Children`, the names of the child images a program declares, and `ShaderProgram.Asset`, the `Uri` that `Load` read, or null for a program built from text.
 - `PreserveVelocity` on `AnimationParams`, `CompositorAnimationParams`, the builder and `Presto.Defaults`: a spring that replaces a running animation of the same property starts at the speed the property has instead of from rest, on either thread. It is off by default.
 - `LottieComposition.LoadAsync`, which does what `Load` does on a thread pool thread. In the browser, which has one thread, it still blocks while it parses.
+- The Presto DevTools panel shows a line under its list that counts the compositor scenes, `ShaderCanvas`es included, and the `LottieView`s playing on the render thread in the inspected window, which freeze and speed do not affect. Clicking it lists each with the control that hosts it, and hovering an entry outlines that control. While there are any, an empty list says "Nothing is animating on the UI thread." instead of "Nothing is animating."
 
 ### Changed
 

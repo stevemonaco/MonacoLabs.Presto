@@ -3,12 +3,16 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using MonacoLabs.Presto.Compositor;
+using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.DevTools;
 using MonacoLabs.Presto.Diagnostics;
+using MonacoLabs.Presto.Lottie;
+using MonacoLabs.Presto.Tests.Lottie;
 
 namespace MonacoLabs.Presto.Tests;
 
-public sealed class DevToolsListTests : BridgeTestBase, IDisposable
+public sealed class DevToolsListTests : CompositorTestBase
 {
     private readonly Border _box = new() { Name = "Hero", Width = 50, Height = 50 };
     private readonly Window _window = new() { Width = 900, Height = 500 };
@@ -23,10 +27,11 @@ public sealed class DevToolsListTests : BridgeTestBase, IDisposable
         _list = PrestoDevTools.PanelOf(_window)!.List;
     }
 
-    public void Dispose()
+    public override void Dispose()
     {
         PrestoDevTools.Close(_window);
         _window.Close();
+        base.Dispose();
     }
 
     [AvaloniaFact]
@@ -288,6 +293,129 @@ public sealed class DevToolsListTests : BridgeTestBase, IDisposable
         _list.Refresh();
         Assert.Equal(2, _list.Items.Count);
     }
+
+    [AvaloniaFact]
+    public void TheRenderThreadLineCountsTheScenesAndLottieViewsAndHidesWithoutAny()
+    {
+        var line = _list.RenderThread;
+        _list.Refresh();
+        Assert.False(line.IsVisible);
+
+        Add(new ShaderCanvas());
+        Assert.True(line.IsVisible);
+        Assert.Equal("On the render thread, not affected by freeze or speed: 1 scene", line.Line.Text);
+
+        Add(new CompositorCanvas { Scene = new ProbeScene() });
+        Add(PlayingLottie());
+        Assert.Equal("On the render thread, not affected by freeze or speed: 2 scenes, 1 Lottie", line.Line.Text);
+
+        Content.Children.RemoveRange(1, 2);
+        Add(PlayingLottie());
+        Assert.Equal("On the render thread, not affected by freeze or speed: 2 Lotties", line.Line.Text);
+
+        Content.Children.Clear();
+        _list.Refresh();
+        Assert.False(line.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void TheRenderThreadLineOpensAListNamingEachEntryAndItsHost()
+    {
+        Add(new CompositorCanvas { Name = "Sparks", Scene = new ProbeScene() });
+        Add(new ShaderCanvas());
+        Add(PlayingLottie());
+        _window.UpdateLayout();
+        var line = _list.RenderThread;
+        var opened = (Control)line.Entries.Parent!;
+        Assert.False(opened.IsVisible);
+
+        line.Toggle.IsChecked = true;
+
+        Assert.True(opened.IsVisible);
+        Assert.Equal(["ProbeScene, Sparks", "ShaderCanvasScene, ShaderCanvas[2]", "LottieView, LottieView[3]"], EntryTexts());
+
+        line.Toggle.IsChecked = false;
+        Assert.False(opened.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void OnlyRenderThreadWorkOfTheInspectedWindowAndItsPopupsIsListed()
+    {
+        var elsewhere = new Window { Content = new ShaderCanvas() };
+        elsewhere.Show();
+        TestAppBuilder.Options.OverlayPopups = false;
+        try
+        {
+            _list.Refresh();
+            Assert.False(_list.RenderThread.IsVisible);
+
+            var inside = new ShaderCanvas { Name = "Inside", Width = 20, Height = 20 };
+            new Flyout { Content = inside }.ShowAt(_box);
+            Dispatcher.UIThread.RunJobs();
+            Assert.IsType<PopupRoot>(TopLevel.GetTopLevel(inside));
+            _list.Refresh();
+            Assert.Equal(["ShaderCanvasScene, Inside"], EntryTexts());
+
+            var highlighter = PrestoDevTools.PanelOf(_window)!.Highlighter;
+            highlighter.Update(_window, null, null, inside);
+            Assert.Empty(highlighter.Outlines);
+        }
+        finally
+        {
+            TestAppBuilder.Options.OverlayPopups = true;
+            elsewhere.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void AnUnchangedRenderThreadLineIsNotRebuilt()
+    {
+        Add(new ShaderCanvas());
+        var line = _list.RenderThread;
+        var (text, row) = (line.Line.Text, Assert.Single(line.Entries.Children));
+
+        // Hosts other tests dropped would move the version if they were collected midway.
+        GC.Collect();
+        line.Refresh();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        line.Refresh();
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+
+        var elsewhere = new Window { Content = new ShaderCanvas() };
+        elsewhere.Show();
+        _list.Refresh();
+        elsewhere.Close();
+
+        Assert.Same(text, line.Line.Text);
+        Assert.Same(row, Assert.Single(line.Entries.Children));
+    }
+
+    [AvaloniaFact]
+    public void AnEmptyListSaysThatOnlyTheUIThreadIsIdleWhileThereIsRenderThreadWork()
+    {
+        Add(new ShaderCanvas());
+        Assert.Equal((true, "Nothing is animating on the UI thread."), (_list.Empty.IsVisible, _list.Empty.Text));
+
+        Animate(new() { ["Opacity"] = 0, Duration = 1000 });
+        _list.Search.Text = "no such thing";
+        _list.Refresh();
+        Assert.Equal("Nothing matches the filters.", _list.Empty.Text);
+        Assert.True(_list.RenderThread.IsVisible);
+    }
+
+    private Panel Content => (Panel)_window.Content!;
+
+    private static LottieView PlayingLottie() => new() { Composition = LottieViewTests.Bar(), Playback = new(), Width = 20, Height = 20 };
+
+    private void Add(Control control)
+    {
+        Content.Children.Add(control);
+        Tick();
+        _list.Refresh();
+    }
+
+    private IEnumerable<string> EntryTexts() =>
+        _list.RenderThread.Entries.Children.Select(row => string.Join(", ", ((Panel)row).Children.OfType<TextBlock>().Select(text => text.Text)));
 
     private Animation Animate(AvaloniaAnimationParams parameters) => Presto.Animate(_box, parameters);
 

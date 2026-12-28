@@ -7,7 +7,7 @@ using MonacoLabs.Presto.Targets;
 
 namespace MonacoLabs.Presto.DevTools;
 
-/// <summary>Outlines the visuals the hovered and the selected rows animate, from the window's <see cref="AdornerLayer"/> while there is anything to outline.</summary>
+/// <summary>Outlines the visuals the hovered and the selected rows animate, and the hovered host of render-thread work, from the window's <see cref="AdornerLayer"/> while there is anything to outline.</summary>
 internal sealed class TargetHighlighter : Control
 {
     private static readonly Pen s_hovered = new(Brushes.DeepSkyBlue, 2);
@@ -20,12 +20,12 @@ internal sealed class TargetHighlighter : Control
 
     internal TargetHighlighter() => IsHitTestVisible = false;
 
-    /// <summary>The outlined bounds in top-level coordinates, those of the hovered row first.</summary>
+    /// <summary>The outlined bounds in top-level coordinates, those of the hovered row or host first.</summary>
     internal IReadOnlyList<Rect> Outlines => _outlines;
 
     /// <summary>Re-measures the outlines; the overlay calls it once per frame, since animated targets move.</summary>
     /// <returns>True when the outlines have changed since the last call, so the highlighter repaints.</returns>
-    internal bool Update(TopLevel? top, TickableRow? hovered, TickableRow? selected)
+    internal bool Update(TopLevel? top, TickableRow? hovered, TickableRow? selected, Visual? hoveredHost = null)
     {
         var previousHovered = _hoveredCount;
         (_outlines, _previous) = (_previous, _outlines);
@@ -33,6 +33,8 @@ internal sealed class TargetHighlighter : Control
         if (top != null)
         {
             Collect(hovered, top);
+            if (hoveredHost != null)
+                Add(hoveredHost, top);
             _hoveredCount = _outlines.Count;
             if (selected != hovered)
                 Collect(selected, top);

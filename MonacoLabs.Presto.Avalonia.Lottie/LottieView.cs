@@ -4,6 +4,7 @@ using Avalonia.Logging;
 using Avalonia.Media;
 using Avalonia.Rendering.Composition;
 using Avalonia.VisualTree;
+using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Platform;
 
@@ -271,6 +272,7 @@ public sealed class LottieView : PrestoImageBase
         SendScene(_visual, composition);
         SendHidden();
         _visual.SendHandlerMessage(frames);
+        RenderThreadWork.Report(this, RenderThreadWork.Kind.Lottie, nameof(LottieView));
         InvalidateVisual();
     }
 
@@ -283,6 +285,7 @@ public sealed class LottieView : PrestoImageBase
         ElementComposition.SetElementChildVisual(this, null);
         _visual = null;
         Handler = null;
+        RenderThreadWork.Remove(this);
         InvalidateVisual();
         return reached;
     }

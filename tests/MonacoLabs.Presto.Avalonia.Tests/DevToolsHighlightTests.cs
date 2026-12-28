@@ -4,8 +4,10 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.DevTools;
 
 namespace MonacoLabs.Presto.Tests;
@@ -65,6 +67,40 @@ public sealed class DevToolsHighlightTests : BridgeTestBase, IDisposable
         _window.MouseMove(new Point(450, 10));
         Assert.Null(List.HoveredRow);
         _panel.Highlighter.Update(_window, List.HoveredRow, List.SelectedRow);
+        Assert.DoesNotContain(_panel.Highlighter, layer.Children);
+    }
+
+    [AvaloniaFact]
+    public void HoveringARenderThreadEntryOutlinesItsHostUntilThePointerOrTheEntryLeaves()
+    {
+        var host = new ShaderCanvas
+        {
+            Width = 40, Height = 30, Margin = new Thickness(200, 10, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+        };
+        var content = (Panel)_window.Content!;
+        content.Children.Add(host);
+        List.RenderThread.Toggle.IsChecked = true;
+        _panel.Refresh();
+        _window.UpdateLayout();
+        var layer = AdornerLayer.GetAdornerLayer(_box)!;
+        var entry = Center(Assert.Single(List.RenderThread.Entries.Children), _window);
+
+        _window.MouseMove(entry);
+        _panel.Refresh();
+        Assert.Equal(new Rect(200, 10, 40, 30), Assert.Single(_panel.Highlighter.Outlines));
+        Assert.Contains(_panel.Highlighter, layer.Children);
+
+        _window.MouseMove(new Point(450, 10));
+        _panel.Refresh();
+        Assert.Empty(_panel.Highlighter.Outlines);
+        Assert.DoesNotContain(_panel.Highlighter, layer.Children);
+
+        _window.MouseMove(entry);
+        _panel.Refresh();
+        Assert.Contains(_panel.Highlighter, layer.Children);
+        content.Children.Remove(host);
+        _panel.Refresh();
         Assert.DoesNotContain(_panel.Highlighter, layer.Children);
     }
 

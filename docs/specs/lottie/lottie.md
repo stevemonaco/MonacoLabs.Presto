@@ -262,6 +262,8 @@ Plays Lottie animations through SkiaSharp.Skottie, in a separate package so the 
   - Tests: `LottieRenderThreadTests.ARedrawReusesTheLayerPaintUntilAFilterOrTheBoundsChange`
 - **LOTTIE-PLAYBACK-075** — The render-thread visual shall start its engine from a copy of the main engine's own defaults that the view takes on the UI thread when it creates the visual, and shall not read `Presto.Defaults` on the render thread.
   - Tests: `LottieRenderThreadTests.ItUsesDefaultsSnapshottedOnTheUIThread`
+- **LOTTIE-PLAYBACK-105** — While render-thread playback runs, and only then, the bridge's internal list of render-thread work (BRIDGE-SCENES, Listing render-thread work) shall hold one entry for the view, a view hidden meanwhile included.
+  - Tests: `LottieRenderThreadTests.TheViewIsListedAsRenderThreadWorkUntilItsPlaybackCompletes`, `LottieRenderThreadTests.TheViewIsNoLongerListedOnceItsRenderThreadPlaybackIsCutShort`
 - ~~**LOTTIE-PLAYBACK-068**~~ — Removed with `PlayOnRenderThread`: no request is kept, so a `Frame` or `Progress` written before `Playback` starts has nothing to drop, and a changed `Composition` starts it over (LOTTIE-PLAYBACK-078).
 
 ### Platforms

@@ -16,7 +16,7 @@ It blocks apps with accessibility requirements, and the peers are part of what e
 | `Sheet`, `Drawer` otherwise | `Pane` | In the tree only while open |
 | `ToastHost` | `List`, a polite live region | Announces each toast's text as it arrives |
 | `ProgressRing` that only shows progress | `ProgressBar` | `Value` as a read-only range from 0 to 1 |
-| `ProgressRing` that is held to confirm | `Button` | See Open questions |
+| `ProgressRing` that is held to confirm | `Button` | No Invoke |
 | `Pager` | `Pane` | The slide as a range from 1 to the count, settable; slides off screen are left out |
 | `PagerIndicator` | None | Hidden, as it repeats the pager |
 | `Flip` | None | Only the face that shows is in the tree |
@@ -39,6 +39,8 @@ A name comes from the app through `AutomationProperties.Name`, as on any Avaloni
 
 **Peers follow the state, not the motion.** A sheet that is closing has left the tree, and a ring's value changes with `Value`, not with each frame. Reason: a peer that changed on every tick would flood the reader and allocate on the tick path.
 
+**A ring held to confirm offers no Invoke.** It is confirmed by holding Space or Enter, as today, and the guide tells apps to say so in `AutomationProperties.HelpText`. Reason: the hold exists to prevent accidents (Tempo clears all data with it), and an Invoke would confirm at once. Rejected: an Invoke that confirms, and one that starts a hold, which would finish it unattended.
+
 **Peers are internal.** Reason: nobody needs to derive from them, and internal ones can change after 1.0.
 
 ## Spec changes
@@ -48,13 +50,13 @@ A name comes from the app through `AutomationProperties.Name`, as on any Avaloni
 
 ## Tasks
 
-1. **`ToastHost` first**, as it rests on an assumption about Avalonia: check with Narrator on the Desktop gallery that a toast is read, also when two arrive together and when the same text comes twice.
+1. **`ToastHost` first**, as it rests on an assumption about Avalonia: check on the Desktop gallery, with a UI Automation client listening for the live region event, that a toast raises it with its text, also when two arrive together and when the same text comes twice. The client is a throwaway script.
 2. **`Modal`, `Sheet` and `Drawer`.** Tests through `ControlAutomationPeer.CreatePeerForElement`: the role, open and closed, and what is behind a blocking one.
 3. **`ProgressRing`, `Pager`, `PagerIndicator` and `Flip`.** Tests: role, range, setting a pager's position, and which slides and faces are in the tree.
 4. **Images and decoration.** Tests that an unnamed one is left out and a named one is an image.
-5. **The attached behaviors.** Check each in Accessibility Insights. Fix what is wrong, or record that nothing is.
-6. **Walk the gallery with Narrator** on the pages of each control, and Tempo's hold-to-clear dialog. Note in the guide what was checked and on which platform: in Avalonia 12.2 only the Windows backend has live regions.
+5. **The attached behaviors.** Check each through its peers and the UI Automation client. Fix what is wrong, or record that nothing is.
+6. **Docs.** GUIDE and CHANGELOG. Listening to the gallery's pages and Tempo's hold-to-clear dialog with Narrator needs a person, so it becomes a line under the backlog's manual checks. Note in the guide what was checked and on which platform: in Avalonia 12.2 only the Windows backend has live regions.
 
 ## Open questions
 
-- What should a screen reader's Invoke do on a ring that is held to confirm? It can confirm at once, or the ring can stay a button without Invoke, to be held with Space. Holding exists to prevent accidents, and Tempo uses it to clear all data. Recommended: no Invoke, and the guide tells apps to put the instruction in `AutomationProperties.HelpText`.
+None.
