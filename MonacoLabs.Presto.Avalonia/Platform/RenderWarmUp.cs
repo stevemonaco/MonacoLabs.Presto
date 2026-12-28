@@ -45,7 +45,7 @@ internal static class RenderWarmUp
         if (options.Compositor)
             CompositorWarmUp.Run(top);
 
-        var chains = options.Shaders.Where(static program => program is { IsCompiled: true, Kind: not ShaderProgramKind.Blender })
+        var chains = options.Shaders.Where(static program => program.Kind != ShaderProgramKind.Blender && ShaderSupport.CanDraw(program))
             .Select(static program => new FilterChain([FilterElement.Program.Of(new ShaderEffect(program))]))
             .Concat(options.Filters ? s_builtIns.Select(static element => new FilterChain([element])) : [])
             .ToArray();

@@ -31,7 +31,7 @@ public partial class AuroraPage : ShowcasePage
         #endregion
         AuroraCode.CSharp = $"{Snippets.AuroraProgram}\n\n{Snippets.AuroraEffect}\n\n{Snippets.AuroraGlow}";
         AuroraCode.Xaml = Snippets.AuroraHero;
-        AuroraSource.Code = Aurora.Source;
+        AuroraSource.Code = Aurora.Sksl;
     }
 
     protected override void OnAttached()

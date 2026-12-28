@@ -153,6 +153,9 @@ public partial class GlyphLabPage : ShowcasePage
     // A Geometry hides its figures, so this reads the SKPath Avalonia.Skia fills it with. A hole winds against the largest contour.
     private static List<(Point[] Points, bool IsHole)> Contours(Geometry outline)
     {
+        // Empty where the renderer cannot read outlines, as when it keeps no SKPath.
+        if (outline.Bounds.Width == 0)
+            return [];
         using var measure = new SKPathMeasure(FillPath(PlatformImpl(outline)!)!, forceClosed: true);
         var rings = new List<Point[]>();
         do

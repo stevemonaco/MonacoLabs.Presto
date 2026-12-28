@@ -7,7 +7,7 @@ namespace MonacoLabs.Presto.Controls;
 
 /// <summary>
 /// Fills the bounds through a transition program with its <c>from</c> and <c>to</c> children, each retaining its owner until disposed, or,
-/// where the backend has no shaders or the program is uncompiled, draws <c>from</c> and then <c>to</c> at opacity <c>progress</c>, a crossfade.
+/// where the backend does not draw the program, draws <c>from</c> and then <c>to</c> at opacity <c>progress</c>, a crossfade.
 /// </summary>
 internal sealed class ImageTransitionDrawOperation : ICustomDrawOperation
 {
@@ -51,7 +51,7 @@ internal sealed class ImageTransitionDrawOperation : ICustomDrawOperation
     {
         Rendered = true;
         var backend = RenderBackends.For(context);
-        if (backend.Supports(RenderFeature.Shaders) && _program.Value.IsCompiled)
+        if (backend.Draws(_program.Value))
         {
             _layer.Draw(backend, context, _children);
             return;

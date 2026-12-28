@@ -31,6 +31,14 @@ public sealed class ThroughTheLettersTests
     }
 
     [AvaloniaFact]
+    public void AnEmptyWordHasNoWalls()
+    {
+        using var other = OtherSkiaBindings.Enter();
+
+        Assert.Empty(CutOut.Faces(new StreamGeometry()));
+    }
+
+    [AvaloniaFact]
     public void LeaningToOneSideNarrowsTheWallsThereAndTheRearOutlineGoesWithTheLand()
     {
         var (window, picture) = Show();

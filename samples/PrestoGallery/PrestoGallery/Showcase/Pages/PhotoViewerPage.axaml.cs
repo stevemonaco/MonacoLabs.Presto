@@ -134,8 +134,9 @@ public partial class PhotoViewerPage : ShowcasePage
         TransitionSource.IsVisible = _picked is not null;
         if (_picked is null)
             return;
-        TransitionSource.Header = new Uri(ShaderPresets.Transitions[index].Asset).AbsolutePath.TrimStart('/');
-        TransitionSource.Code = _picked.Effect!.Program.Source;
+        var program = _picked.Effect!.Program;
+        TransitionSource.Header = program.Asset!.AbsolutePath.TrimStart('/');
+        TransitionSource.Code = program.Sksl;
     }
 
     // A tap on the photo itself is left to its double-tap zoom.

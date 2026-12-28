@@ -17,8 +17,7 @@ namespace MonacoLabs.Presto.Controls;
 /// <remarks>
 /// <see cref="ShaderEffect"/> and its values are set on the UI thread, and a change reaches the render thread on the next
 /// compositor frame; <see cref="Animate(AnimationBuilder)"/> animates them on the render thread, where the UI thread's effect
-/// never sees the animated values. Where the renderer cannot draw shaders, or the program is uncompiled, the canvas draws
-/// <see cref="Background"/>.
+/// never sees the animated values. Where the renderer does not draw the program, the canvas draws <see cref="Background"/>.
 /// </remarks>
 public sealed class ShaderCanvas : Control
 {
@@ -128,12 +127,12 @@ public sealed class ShaderCanvas : Control
     /// </summary>
     /// <remarks>It writes the UI thread's effect, as a set from code does, and keeps writing the effect it was given after a swap.</remarks>
     /// <exception cref="InvalidOperationException"><see cref="ShaderEffect"/> is null.</exception>
-    /// <exception cref="ArgumentException">The program is compiled and declares no such uniform of one component.</exception>
+    /// <exception cref="ArgumentException">The program declares no such uniform of one component.</exception>
     public IDisposable Follow(string uniform, MotionValue value) => AddFollower(uniform, value, null);
 
     /// <summary>Sets the <c>float2</c> uniform <paramref name="uniform"/> of <see cref="ShaderEffect"/> to (<paramref name="x"/>, <paramref name="y"/>), as <see cref="Follow(string, MotionValue)"/> does.</summary>
     /// <exception cref="InvalidOperationException"><see cref="ShaderEffect"/> is null.</exception>
-    /// <exception cref="ArgumentException">The program is compiled and declares no such uniform of two components.</exception>
+    /// <exception cref="ArgumentException">The program declares no such uniform of two components.</exception>
     public IDisposable Follow(string uniform, MotionValue x, MotionValue y) => AddFollower(uniform, x, y);
 
     /// <inheritdoc/>

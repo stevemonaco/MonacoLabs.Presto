@@ -55,14 +55,14 @@ public partial class ShaderLabPage : ShowcasePage
     {
         _preset = preset;
         Host(preset.CreateEffect());
-        Editor.Text = preset.Program.Source;
+        Editor.Text = preset.Program.Sksl;
         BuildControls();
     }
 
     private void EditorChanged(object? sender, TextChangedEventArgs e)
     {
         _debounce?.Cancel();
-        if (Editor.Text == _effect.Program.Source)
+        if (Editor.Text == _effect.Program.Sksl)
         {
             ErrorBox.IsVisible = false;
             return;
@@ -272,7 +272,7 @@ public partial class ShaderLabPage : ShowcasePage
     private string CSharp()
     {
         var code = new StringBuilder("private static readonly ShaderProgram Program = ShaderProgram.Shader(\"\"\"\n");
-        foreach (var line in _effect.Program.Source.ReplaceLineEndings("\n").TrimEnd().Split('\n'))
+        foreach (var line in _effect.Program.Sksl!.ReplaceLineEndings("\n").TrimEnd().Split('\n'))
             code.Append("    ").Append(line).Append('\n');
         code.Append("    \"\"\");\n\nvar effect = new ShaderEffect(Program);\n");
         foreach (var uniform in _effect.Program.Uniforms)

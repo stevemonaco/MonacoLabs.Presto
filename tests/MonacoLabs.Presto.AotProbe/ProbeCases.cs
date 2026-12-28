@@ -22,6 +22,7 @@ using MonacoLabs.Presto.Draggables;
 using MonacoLabs.Presto.Lottie;
 using MonacoLabs.Presto.Platform;
 using MonacoLabs.Presto.Rendering;
+using MonacoLabs.Presto.Rendering.Skia;
 using MonacoLabs.Presto.Shaders;
 using MonacoLabs.Presto.Text;
 
@@ -612,6 +613,8 @@ internal static partial class Program
 
         Check(RenderWarmUp.LayersDrawn == 9 && ElementComposition.GetElementChildVisual(window) is null, $"the warm-up drew {RenderWarmUp.LayersDrawn} layers");
     }
+
+    private static void SkiaBindings() => Check(AvaloniaSkia.DrawsWithSkiaSharp, "Avalonia.Skia does not count as drawing with SkiaSharp");
 
     private static void NeutralBlend()
     {

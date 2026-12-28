@@ -71,7 +71,7 @@ public partial class LiquidPage : ShowcasePage
         Toggle.Click += (_, _) => Scope.Execute(_ => ToggleFan());
         Redraw();
         Haze.ShaderEffect = _haze;
-        HazeSource.Code = HeatHaze.Source;
+        HazeSource.Code = HeatHaze.Sksl;
         HowCode.Code = $"{Snippets.LiquidPill}\n\n{Snippets.LiquidEdge}\n\n{Snippets.LiquidMetaball}\n\n{Snippets.LiquidHazeProgram}\n\n{Snippets.LiquidHaze}\n\n{Snippets.LiquidRing}";
     }
 

@@ -1,4 +1,8 @@
 #nullable enable
+MonacoLabs.Presto.Shaders.ShaderProgram.Asset.get -> System.Uri?
+MonacoLabs.Presto.Shaders.ShaderProgram.Children.get -> System.Collections.Generic.IReadOnlyList<string!>!
+MonacoLabs.Presto.Shaders.ShaderProgram.Sksl.get -> string?
+static MonacoLabs.Presto.Shaders.ShaderSupport.CanDraw(MonacoLabs.Presto.Shaders.ShaderProgram! program) -> bool
 MonacoLabs.Presto.ThreadedAnimation.Alternate() -> MonacoLabs.Presto.ThreadedAnimation!
 MonacoLabs.Presto.ThreadedAnimation.Began.get -> bool
 MonacoLabs.Presto.ThreadedAnimation.Complete() -> MonacoLabs.Presto.ThreadedAnimation!

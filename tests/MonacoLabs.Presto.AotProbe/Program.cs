@@ -47,6 +47,7 @@ internal static partial class Program
         Case("selection-glide", SelectionGlide);
         Case("follow-channels", FollowChannels);
         Case("distort-redraw", DistortRedraw);
+        Case("skia-bindings", SkiaBindings);
         Case("neutral-blend", NeutralBlend);
         Case("scene-batches", SceneBatches);
         Case("camera-flight", CameraFlight);

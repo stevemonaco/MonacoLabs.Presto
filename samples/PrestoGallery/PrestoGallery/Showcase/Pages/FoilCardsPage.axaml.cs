@@ -31,7 +31,7 @@ public partial class FoilCardsPage : ShowcasePage
         ShowFoil(Foils.Rainbow);
         FoilCode.CSharp = string.Join("\n\n", Snippets.FoilCardsDepth, Snippets.FoilCardsDiffraction, Snippets.FoilCardsShowDiffraction, Snippets.FoilCardsDigits);
         FoilCode.Xaml = Snippets.FoilCardsAce;
-        DiffractionSource.Code = Diffraction.Source;
+        DiffractionSource.Code = Diffraction.Sksl;
     }
 
     protected override void OnAttached()

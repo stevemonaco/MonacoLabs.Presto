@@ -75,7 +75,7 @@ depends:
 
 ### Fallback
 
-- **BRIDGE-GLASS-011** — Where shaders do not draw, the program is uncompiled, or the backdrop cannot be read (BRIDGE-BACKENDS-037), `Glass` shall be a frosted panel: `Tint` in its rounded shape, over a blur of radius `Frost` of what the layer it draws into holds, with no bend, fringe or rim. This shall be decided on each draw.
+- **BRIDGE-GLASS-011** — Where the backend does not draw the program (BRIDGE-BACKENDS-043), or the backdrop cannot be read (BRIDGE-BACKENDS-037), `Glass` shall be a frosted panel: `Tint` in its rounded shape, over a blur of radius `Frost` of what the layer it draws into holds, with no bend, fringe or rim. This shall be decided on each draw.
   - Tests: `GlassTests.InsideALayerTheGlassIsAFrostedPanel`, `GlassTests.AnUncompiledProgramGivesTheFrostedPanel`
 - **BRIDGE-GLASS-012** — Where a backdrop blur does not draw either, `Glass` shall draw `Tint` alone.
   - Tests: `GlassTests.WithoutShadersOrABackdropTheTintIsDrawnAlone`
@@ -109,7 +109,7 @@ depends:
 - **BRIDGE-GLASS-035** — A panel in a group and its child shall take input as they do alone. The group itself and the glass between panels shall take none.
   - Tests: `GlassGroupTests.PanelsAndTheirChildrenTakeInputAndTheGapLetsItThrough`
 - **BRIDGE-GLASS-036** — Where BRIDGE-GLASS-011 or BRIDGE-GLASS-012 gives a glass its fallback, each panel of a group shall be its own frosted panel, at its own frost, transform and opacity, and none shall merge.
-  - Tests: `GlassGroupTests.InsideALayerEachPanelIsItsOwnFrostedPanel`
+  - Tests: `GlassGroupTests.InsideALayerEachPanelIsItsOwnFrostedPanel`, `GlassGroupTests.AnUncompiledProgramGivesEachPanelItsFrostedPanel`
 - **BRIDGE-GLASS-037** — The group shall read, redraw and draw into its own bounds only: the glass is cut off there, a sample point past them takes the nearest pixel inside, and BRIDGE-GLASS-009 holds for the group as for a glass.
   - Tests: `GlassGroupTests.ContentChangingUnderAGroupShowsAsAFullRedrawWould`
 

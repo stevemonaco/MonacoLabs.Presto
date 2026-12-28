@@ -196,17 +196,17 @@ public abstract class CompositorScene
     /// the rect's top left, combined by <paramref name="blend"/> with what is under it.
     /// </summary>
     /// <remarks>A scene sets and animates the effect from its own code, on the render thread.</remarks>
-    /// <returns>False, having drawn nothing, where the renderer cannot draw shaders or the program is uncompiled or declares a child shader.</returns>
+    /// <returns>False, having drawn nothing, where the renderer does not draw the program or it declares a child shader.</returns>
     /// <exception cref="ArgumentException">The program is not a <see cref="ShaderProgramKind.Shader"/>.</exception>
     protected bool FillShader(ImmediateDrawingContext context, ShaderEffect effect, Rect rect, Blend blend = Blend.Normal)
     {
         var program = effect.Program;
         if (program.Kind != ShaderProgramKind.Shader)
             throw new ArgumentException($"A {program.Kind} program cannot fill.", nameof(effect));
-        if (!program.IsCompiled || program.Children.Count > 0)
+        if (program.Children.Count > 0)
             return false;
         var backend = RenderBackends.For(context);
-        if (!backend.Supports(RenderFeature.Shaders))
+        if (!backend.Draws(program))
             return false;
         backend.FillProgram(program, effect.Snapshot, new RoundedRect(rect), blend);
         return true;

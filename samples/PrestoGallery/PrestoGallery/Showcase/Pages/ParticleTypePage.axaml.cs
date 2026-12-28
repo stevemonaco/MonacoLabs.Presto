@@ -40,6 +40,9 @@ public partial class ParticleTypePage : ShowcasePage
     {
         var outline = PrestoAvalonia.TextOutline(Words[_word], new Typeface(Caption.FontFamily, FontStyle.Normal, FontWeight.Black), 100);
         var (bounds, size) = (outline.Bounds, Field.Bounds.Size);
+        // Empty where the renderer cannot read outlines, which GlyphPoints.Sample throws for.
+        if (bounds.Width == 0)
+            return [];
         var scale = Math.Min(size.Width * .85 / bounds.Width, size.Height * .6 / bounds.Height);
         var center = new Point(size.Width / 2, size.Height / 2);
         // Sampled at 100 and scaled up, so the spacing is divided by the scale to stay in canvas DIPs.

@@ -53,7 +53,7 @@ public sealed class ShaderLabPageTests
         Assert.Same(drawn, canvas.ShaderEffect);
         TestFrames.Tick(30);
 
-        Assert.Equal(sksl, canvas.ShaderEffect!.Program.Source);
+        Assert.Equal(sksl, canvas.ShaderEffect!.Program.Sksl);
         Assert.False(page.GetControl<Border>("ErrorBox").IsVisible);
         SceneHarness.Close(window);
     }

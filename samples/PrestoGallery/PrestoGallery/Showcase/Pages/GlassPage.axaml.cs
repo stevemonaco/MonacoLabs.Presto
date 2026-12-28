@@ -257,7 +257,7 @@ public partial class GlassPage : ShowcasePage
         (Knob.Minimum, Knob.Maximum, Knob.Value) = (sample.Minimum, sample.Maximum, sample.Value);
         Fit(sample.Program, sample.Uniform, sample.Value);
         KnobText.Text = $"{sample.Uniform} {Knob.Value:0.##}";
-        (ProgramSource.Header, ProgramSource.Code) = ($"Assets/Shaders/{sample.Asset}", sample.Program.Source);
+        (ProgramSource.Header, ProgramSource.Code) = (sample.Program.Asset!.AbsolutePath.TrimStart('/'), sample.Program.Sksl);
     }
 
     #region snippet GlassProgram
@@ -285,8 +285,6 @@ public partial class GlassPage : ShowcasePage
     private sealed class GlassSample(string asset, string uniform, double minimum, double maximum, double value)
     {
         private readonly Lazy<ShaderProgram> _program = new(() => ShaderProgram.Load(new($"avares://PrestoGallery/Assets/Shaders/{asset}")));
-
-        public string Asset => asset;
 
         public string Uniform => uniform;
 

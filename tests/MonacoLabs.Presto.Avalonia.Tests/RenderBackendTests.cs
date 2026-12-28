@@ -70,6 +70,45 @@ public sealed partial class RenderBackendTests : CompositorTestBase
         Assert.Throws<NotSupportedException>(() => FillBackdrop(backend, new ShaderEffect(ShaderProgram.Shader(Sampled)), new RoundedRect(Bounds)));
     }
 
+    [Fact]
+    public void TheReferencedAvaloniaDrawsWithSkiaSharpAsAnyThreadCanTell()
+    {
+        var answer = false;
+        var thread = new Thread(() => answer = AvaloniaSkia.DrawsWithSkiaSharp);
+        thread.Start();
+        thread.Join();
+
+        Assert.True(answer);
+    }
+
+    [AvaloniaFact]
+    public void AContextWithASkiaLeaseSelectsTheNeutralBackendWhereAvaloniaDrawsWithOtherBindings()
+    {
+        using var other = OtherSkiaBindings.Enter();
+        IRenderBackend? backend = null;
+        Show(context => backend = RenderBackends.For(context));
+
+        Assert.IsType<NeutralRenderBackend>(backend);
+    }
+
+    [AvaloniaFact]
+    public void ABackendDrawsOnlyAProgramItCompiled()
+    {
+        var compiled = ShaderProgram.Shader(LeftOfEdge);
+        var uncompiled = ShaderProgramTests.WithoutTheNativeLibrary(() => ShaderProgram.Shader(LeftOfEdge));
+        (bool, bool)? skia = null;
+        Show(context =>
+        {
+            var backend = RenderBackends.For(context);
+            skia = (backend.Draws(compiled), backend.Draws(uncompiled));
+        });
+        var neutral = RenderBackends.For(DistortTests.NoLease.Create([]));
+
+        Assert.Equal((true, false), skia);
+        Assert.False(neutral.Draws(compiled));
+        Assert.False(neutral.Draws(uncompiled));
+    }
+
     [AvaloniaFact]
     public void AFilterLayerCompilesOnceAndReleasesItsFilterWhenDisposed()
     {
@@ -90,6 +129,8 @@ public sealed partial class RenderBackendTests : CompositorTestBase
     private sealed class RecordingBackend(List<string> calls) : IRenderBackend, IDisposable
     {
         public bool Supports(RenderFeature feature) => true;
+
+        public bool Draws(ShaderProgram program) => throw new NotSupportedException();
 
         public IDisposable Compile(FilterChain chain, Rect bounds)
         {
@@ -829,6 +870,15 @@ public sealed partial class RenderBackendTests : CompositorTestBase
 
         Assert.IsType<NeutralRenderBackend>(backend);
         Assert.False(backend.Supports(RenderFeature.Outlines));
+    }
+
+    [AvaloniaFact]
+    public void AGeometryBuiltWithOtherBindingsSelectsTheNeutralBackendWhichReadsNoOutline()
+    {
+        using var other = OtherSkiaBindings.Enter();
+
+        Assert.IsType<NeutralRenderBackend>(RenderBackends.For(new StreamGeometry()));
+        Assert.Equal(default, PrestoAvalonia.TextOutline("O", new Typeface(FontFamily.Default), 40).Bounds);
     }
 
     [AvaloniaFact]

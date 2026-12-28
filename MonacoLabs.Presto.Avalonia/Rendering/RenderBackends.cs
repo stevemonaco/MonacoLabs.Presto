@@ -1,5 +1,6 @@
 using Avalonia.Media;
 using MonacoLabs.Presto.Rendering.Skia;
+using MonacoLabs.Presto.Shaders;
 
 namespace MonacoLabs.Presto.Rendering;
 
@@ -28,6 +29,9 @@ internal static class RenderBackends
             return false;
         }
     }
+
+    /// <summary>Whether the platform's backend draws <paramref name="program"/> into the contexts it makes; false before the platform is set up.</summary>
+    public static bool PlatformDraws(ShaderProgram program) => PlatformDrawsShaders() && SkiaRenderBackend.HasCompiled(program);
 
     /// <summary>The backend of the platform that built <paramref name="geometry"/>, for reading outlines without a drawing context.</summary>
     public static IRenderBackend For(Geometry geometry) =>

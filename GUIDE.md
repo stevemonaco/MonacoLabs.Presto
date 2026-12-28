@@ -2414,7 +2414,7 @@ runs from 0 to 1 on the timing, clamped. `p` and a declared `float2 size` are th
 seed, a tint) are yours to set and animate. Without an `Effect`, or with one that does not declare `from` and `to`,
 `TransitionTo` throws `ArgumentException` before `Source` changes, as setting `SourceTransition` does. `Shader` has no
 XAML string form, since it needs a program, and `ImageTransition.Parse("Shader")` throws `FormatException`. Where the
-drawing context has no Skia or the program is uncompiled, it plays as a `Crossfade` on the same timing.
+renderer cannot draw the program, it plays as a `Crossfade` on the same timing.
 
 ```csharp
 static readonly ShaderProgram RadialWipe = ShaderProgram.Load(new("avares://PrestoGallery/Assets/Shaders/radial-wipe.sksl"));
@@ -2451,10 +2451,11 @@ liquid.Animate(b => b.Property(Distort.TurbulenceProperty, from: 18, to: 0).Prop
 
 #### Shaders
 
-Your own SkSL runs through two types in `MonacoLabs.Presto.Shaders`. A `ShaderProgram` is the compiled program, and a
+Your own SkSL runs through two types in `MonacoLabs.Presto.Shaders`. A `ShaderProgram` is the program, and a
 `ShaderEffect` is a program plus the values of its uniforms, which you set and animate by name. A program's kind is
 fixed by its factory, and `ShaderProgram.Load(uri)` reads an `avares://` `.sksl` asset and takes the kind from the
-signature of its `main`.
+signature of its `main`. `Sksl` is the program's text, `Asset` the `Uri` that `Load` read (null for a program built from
+text), and `Children` the names of the images it samples, its `uniform shader` declarations.
 
 An app that wants no runtime shaders can leave this section out: apart from what you write yourself, only
 [`Glass`](#glass) runs an SkSL program. Everything else, blur, filters, `Distort` and `Shine` included, uses Skia's
@@ -2485,12 +2486,14 @@ Shader lab edits SkSL live, with a control for each uniform and a Copy as C# but
 
 - **Compiled when built.** The factory compiles the program at once, on any thread and before Avalonia is set up, so a
   `static readonly` field works. SkSL that Skia rejects throws `FormatException` carrying Skia's errors. Where the
-  native Skia library cannot load, the program is built uncompiled instead: `IsCompiled` is false, it draws nothing,
-  and its effects store whatever you set.
+  native Skia library cannot load, the program is built all the same: it keeps its declared uniforms and children, and
+  draws nothing.
 - **Checking support.** `ShaderSupport.IsAvailable` says, before anything is built, whether this process draws
   programs at all. `await ShaderSupport.ProbeAsync(topLevel)` reads the window's next frame and answers `Gpu`,
   `Software` (a CPU raster: every program draws, but each pixel costs CPU time) or `None`, so an app can keep a
-  full-window effect off a software renderer. Each host still falls back on its own where it cannot draw.
+  full-window effect off a software renderer. `ShaderSupport.CanDraw(program)` says whether the platform's renderer draws
+  one program, and is false before Avalonia is set up. It has two limits: a GPU driver can still reject the program, and
+  a host draws only a program whose children it binds. Each host still falls back on its own where it cannot draw.
 - **Uniforms.** `Uniforms` lists what the program declares, in order: `float`, `float2` to `float4`, `int`, and a
   `layout(color)` `half4`/`float4` as `Color`. A new effect starts every uniform at 0. Set a number through the indexer
   or `Set(name, double)`, a `float2` through `Set(name, Point)` or `Set(name, Vector)`, a color through
@@ -2569,8 +2572,8 @@ NoiseField.Animate(b => b.Property("warp", from: .4, to: 2.4).Duration(5000).Eas
   `float2` from two. Each change is set on the effect, as a set from code is. Disposing the result stops it; detaching
   the canvas suspends it until the canvas is shown again.
 - **`Blend`** (`Normal`, `Add`, `Screen`, `Multiply`) combines the fill with what is under the canvas.
-- **Fallback.** Where the renderer cannot draw shaders, the program is uncompiled or there is no `ShaderEffect`, the
-  canvas fills itself with `Background`.
+- **Fallback.** Where the renderer cannot draw the program, or there is no `ShaderEffect`, the canvas fills itself with
+  `Background`.
 - **Reduced motion and hidden apps.** While `ReducedMotion` or `ReduceAll` is set on `Presto.Engine`, `time` stands at
   `ReducedTime` (0 by default) and resumes from there when both are cleared. Pick a still form for your own animations
   with `WhenReduced`, as above, and the canvas draws one still frame. While the app is hidden, `time` stops and resumes
@@ -2580,8 +2583,8 @@ NoiseField.Animate(b => b.Property("warp", from: .4, to: 2.4).Duration(5000).Eas
 
 A `CompositorScene` of your own fills with a program through the protected `FillShader(context, effect, rect, blend)`.
 `p` is in DIPs from the rect's top left, and the scene sets and animates the effect from its own code on the render
-thread. It returns false, having drawn nothing, where the renderer cannot draw shaders or the program is uncompiled, so
-the scene can draw its own fallback:
+thread. It returns false, having drawn nothing, where the renderer cannot draw the program or the program declares a
+child, so the scene can draw its own fallback:
 
 ```csharp
 protected override void OnRender(ImmediateDrawingContext context, Size size)
@@ -2603,10 +2606,10 @@ AppBuilder.Configure<App>()
 ```
 
 `WarmUpFilters()` draws one unseen layer through each built-in filter the image controls and `Distort` use,
-`WarmUpShaders(...)` one through each compiled color filter and shader program, and `WarmUpCompositor()` does what
-`PrestoAvalonia.WarmUpCompositor` does. `WarmUpFilters()` removes most of the first `Distort` frame's stall, and
-`WarmUpShaders()` the first `ShaderEffect`'s member-table build (measured in the distort and shaders specs). The
-gallery's Desktop head turns this on with `--warm-up on`.
+`WarmUpShaders(...)` one through each color filter and shader program that `CanDraw` is true for, and
+`WarmUpCompositor()` does what `PrestoAvalonia.WarmUpCompositor` does. `WarmUpFilters()` removes most of the first
+`Distort` frame's stall, and `WarmUpShaders()` the first `ShaderEffect`'s member-table build (measured in the distort
+and shaders specs). The gallery's Desktop head turns this on with `--warm-up on`.
 
 #### Glass
 

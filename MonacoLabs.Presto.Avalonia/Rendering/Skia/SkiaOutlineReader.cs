@@ -15,8 +15,8 @@ internal static class SkiaOutlineReader
     private static readonly ConditionalWeakTable<GlyphTypeface, SKTypeface?> s_faces = new();
     private static readonly uint[] s_colorTables = [Tag("COLR"), Tag("CBDT"), Tag("sbix"), Tag("SVG ")];
 
-    /// <summary>Whether Skia built <paramref name="geometry"/>.</summary>
-    public static bool CanRead(Geometry geometry) => PlatformImpl(geometry) is { } impl && IsSkia(impl);
+    /// <summary>Whether Skia built <paramref name="geometry"/>, through SkiaSharp.</summary>
+    public static bool CanRead(Geometry geometry) => AvaloniaSkia.DrawsWithSkiaSharp && PlatformImpl(geometry) is { } impl && IsSkia(impl);
 
     /// <inheritdoc cref="IRenderBackend.ReadOutline(Geometry)"/>
     public static OutlineSegment[]? Read(Geometry geometry) => PathOf(geometry) is { } path ? Segments(path) : null;

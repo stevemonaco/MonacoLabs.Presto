@@ -61,7 +61,7 @@ depends:
   - Tests: `ShineTests.AScreenBandBrightensTheArtBeneathMoreThanANormalOne`, `ShineTests.WithoutBlendingSupportABlendedBandDrawsAsNormal`
 - **BRIDGE-SHINE-010** — A `ShaderEffect` shall replace the gradient band with its program (BRIDGE-SHADERS), filled over the same shape as BRIDGE-SHINE-003 with `Blend`, faded as BRIDGE-SHINE-006 says. Where they are declared, `float position` shall be `Position`, `float2 tilt` the relative lean of `TiltOf` ((0, 0) without it) and `float2 size` the shine's size, set on a copy of the effect's values so the app's effect is never written. A value set on the effect, or a change of the lean, shall redraw it.
   - Tests: `ShineTests.AProgramBandReadsTheLeanOfTiltOfAndFadesWithIt`, `ShineTests.PositionSizeAndTheEffectsOwnUniformsReachTheProgram`
-- **BRIDGE-SHINE-011** — Where shaders are unsupported or the program is uncompiled, `Shine` shall draw the gradient band instead.
+- **BRIDGE-SHINE-011** — Where the backend does not draw the program (BRIDGE-BACKENDS-043), `Shine` shall draw the gradient band instead.
   - Tests: `ShineTests.AnUncompiledProgramFallsBackToTheGradientBand`
 - **BRIDGE-SHINE-012** — Setting `ShaderEffect` to an effect whose program is not a `Shader` shall throw `ArgumentException` and leave the property unchanged.
   - Tests: `ShineTests.AProgramOfAnotherKindIsRejected`

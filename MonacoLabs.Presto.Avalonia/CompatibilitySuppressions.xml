@@ -309,4 +309,18 @@
     <Right>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:MonacoLabs.Presto.Shaders.ShaderProgram.get_IsCompiled</Target>
+    <Left>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Left>
+    <Right>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:MonacoLabs.Presto.Shaders.ShaderProgram.get_Source</Target>
+    <Left>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Left>
+    <Right>lib/net10.0/MonacoLabs.Presto.Avalonia.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
 </Suppressions>

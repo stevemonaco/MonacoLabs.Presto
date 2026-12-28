@@ -34,9 +34,9 @@ public sealed class ShaderProgramTests
     [Fact]
     public void EachKindCompilesAndIsReadFromTheSignatureOfItsMain()
     {
-        Assert.True(ShaderProgram.Shader(Gradient).IsCompiled);
-        Assert.True(ShaderProgram.ColorFilter(Invert).IsCompiled);
-        Assert.True(ShaderProgram.Blender(Mix).IsCompiled);
+        Assert.NotNull(SkiaShaderCompiler.EffectOf(ShaderProgram.Shader(Gradient)));
+        Assert.NotNull(SkiaShaderCompiler.EffectOf(ShaderProgram.ColorFilter(Invert)));
+        Assert.NotNull(SkiaShaderCompiler.EffectOf(ShaderProgram.Blender(Mix)));
 
         Assert.Equal(ShaderProgramKind.Shader, SkslDeclarations.KindOf(Gradient));
         Assert.Equal(ShaderProgramKind.ColorFilter, SkslDeclarations.KindOf("// half4 main(float2 p)\nhalf4 main ( in half4 c /* input */ ) { return c; }"));
@@ -53,11 +53,15 @@ public sealed class ShaderProgramTests
     [AvaloniaFact]
     public void LoadReadsAnAssetAndItsKind()
     {
-        var program = ShaderProgram.Load(new Uri("avares://MonacoLabs.Presto.Avalonia.Tests/Assets/invert.sksl"));
+        var asset = new Uri("avares://MonacoLabs.Presto.Avalonia.Tests/Assets/invert.sksl");
+
+        var program = ShaderProgram.Load(asset);
 
         Assert.Equal(ShaderProgramKind.ColorFilter, program.Kind);
-        Assert.True(program.IsCompiled);
-        Assert.Contains("color.a - color.rgb", program.Source);
+        Assert.True(ShaderSupport.CanDraw(program));
+        Assert.Equal(asset, program.Asset);
+        Assert.Contains("color.a - color.rgb", program.Sksl);
+        Assert.Null(ShaderProgram.ColorFilter(Invert).Asset);
     }
 
     [Fact]
@@ -79,21 +83,21 @@ public sealed class ShaderProgramTests
     {
         var program = await Task.Run(() => ShaderProgram.Shader(Gradient), TestContext.Current.CancellationToken);
 
-        Assert.True(program.IsCompiled);
+        Assert.NotNull(SkiaShaderCompiler.EffectOf(program));
     }
 
     [Fact]
-    public void WithoutTheNativeLibraryAProgramIsUncompiledAndStoresEveryValue()
+    public void WithoutTheNativeLibraryAProgramKeepsItsDeclarationsAndDrawsNothing()
     {
-        var program = WithoutTheNativeLibrary(() => ShaderProgram.Shader("uniform float progress; half4 main(float2 p) { return half4(progress); }"));
+        var program = WithoutTheNativeLibrary(() => ShaderProgram.Shader("uniform shader content; uniform float progress; half4 main(float2 p) { return content.eval(p) * progress; }"));
         var effect = new ShaderEffect(program);
 
         effect["progress"] = 0.5;
-        effect["undeclared"] = 2;
 
-        Assert.False(program.IsCompiled);
         Assert.Equal([new ShaderUniform("progress", ShaderUniformType.Float)], program.Uniforms);
-        Assert.Equal((0.5, 2.0), (effect["progress"], effect["undeclared"]));
+        Assert.Equal<string>(["content"], program.Children);
+        Assert.Equal(0.5, effect["progress"]);
+        Assert.Throws<ArgumentException>(() => effect["undeclared"] = 2);
         Assert.Null(SkiaShaderCompiler.EffectOf(program));
     }
 

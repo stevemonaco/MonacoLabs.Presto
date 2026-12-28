@@ -2251,9 +2251,7 @@ MonacoLabs.Presto.Shaders.ShaderEffect.this[string! name].set -> void
 MonacoLabs.Presto.Shaders.ShaderEffect.TileMode.get -> MonacoLabs.Presto.Shaders.ShaderTileMode
 MonacoLabs.Presto.Shaders.ShaderEffect.TileMode.set -> void
 MonacoLabs.Presto.Shaders.ShaderProgram
-MonacoLabs.Presto.Shaders.ShaderProgram.IsCompiled.get -> bool
 MonacoLabs.Presto.Shaders.ShaderProgram.Kind.get -> MonacoLabs.Presto.Shaders.ShaderProgramKind
-MonacoLabs.Presto.Shaders.ShaderProgram.Source.get -> string!
 MonacoLabs.Presto.Shaders.ShaderProgram.Uniforms.get -> System.Collections.Generic.IReadOnlyList<MonacoLabs.Presto.Shaders.ShaderUniform!>!
 MonacoLabs.Presto.Shaders.ShaderProgramKind
 MonacoLabs.Presto.Shaders.ShaderProgramKind.Blender = 2 -> MonacoLabs.Presto.Shaders.ShaderProgramKind

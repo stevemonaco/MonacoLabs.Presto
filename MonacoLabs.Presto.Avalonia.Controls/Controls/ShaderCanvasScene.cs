@@ -40,8 +40,7 @@ internal sealed class ShaderCanvasScene(ShaderEffect? source, ImmutableArray<flo
             Presto.Remove(old);
         _generation = generation;
         Effect = effect is null ? null : new ShaderEffect(effect.Program);
-        if (Effect is { Program.IsCompiled: true } copy)
-            copy.Apply(snapshot);
+        Effect?.Apply(snapshot);
         _size = Declares(effect, "size", ShaderUniformType.Float2);
         _pointer = Declares(effect, "pointer", ShaderUniformType.Float2);
         if (Declares(effect, "time", ShaderUniformType.Float))
@@ -61,8 +60,8 @@ internal sealed class ShaderCanvasScene(ShaderEffect? source, ImmutableArray<flo
     internal void Apply(ImmutableArray<float> snapshot, Point pointer)
     {
         _pointerAt = pointer;
-        if (!snapshot.IsDefault && Effect is { Program.IsCompiled: true } copy)
-            copy.Apply(snapshot);
+        if (!snapshot.IsDefault)
+            Effect?.Apply(snapshot);
         Invalidate();
     }
 

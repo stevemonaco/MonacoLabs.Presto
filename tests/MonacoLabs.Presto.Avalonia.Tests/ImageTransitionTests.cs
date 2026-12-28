@@ -477,6 +477,17 @@ public sealed class ImageTransitionTests : CompositorTestBase
             new(name, image, new Rect(image.Bitmap.Size), new Rect(0, 0, 60, 60), new FilterChain([]));
     }
 
+    [AvaloniaFact]
+    public void AnUncompiledTransitionProgramDrawsAsACrossfade()
+    {
+        var image = Place(new FilteredImage { Source = Solid(Colors.Red), Stretch = Stretch.Fill, Width = 60, Height = 60 });
+        var uncompiled = new ShaderEffect(ShaderProgramTests.WithoutTheNativeLibrary(() => ShaderProgram.Shader(Wiping)));
+
+        Seek(image.TransitionTo(Solid(Colors.Blue), new ImageTransition { Kind = ImageTransitionKind.Shader, Effect = uncompiled, Builder = Linear }), 50);
+
+        Assert.All(Pixels(image), pixel => AssertNear(Color.FromRgb(128, 0, 128), pixel, 3));
+    }
+
     private static readonly ShaderProgram s_mixing = ShaderProgram.Shader(
         "uniform shader from; uniform shader to; uniform float progress; half4 main(float2 p) { return mix(from.eval(p), to.eval(p), progress); }");
 

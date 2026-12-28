@@ -62,6 +62,6 @@ public static class ShaderPresets
         #region snippet ShaderPresetPrograms
         var program = ShaderProgram.Load(new(asset));
         #endregion
-        return new(name, asset, program, defaults, onCanvas);
+        return new(name, program, defaults, onCanvas);
     }
 }

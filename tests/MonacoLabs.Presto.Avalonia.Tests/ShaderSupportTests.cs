@@ -29,6 +29,39 @@ public sealed class ShaderSupportTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void CanDrawAnswersForTheProgramAndThePlatform()
+    {
+        var compiled = ShaderProgram.Shader(ShaderProgramTests.Gradient);
+        var uncompiled = ShaderProgramTests.WithoutTheNativeLibrary(() => ShaderProgram.Shader(ShaderProgramTests.Gradient));
+
+        Assert.True(ShaderSupport.CanDraw(compiled));
+        Assert.True(ShaderSupport.IsAvailable);
+        Assert.False(ShaderSupport.CanDraw(uncompiled));
+
+        SkiaShaderCompiler.SimulateMissingLibrary = true;
+        try
+        {
+            Assert.False(ShaderSupport.CanDraw(compiled));
+        }
+        finally
+        {
+            SkiaShaderCompiler.SimulateMissingLibrary = false;
+        }
+    }
+
+    [AvaloniaFact]
+    public void WhereAvaloniaDrawsWithOtherBindingsNoProgramDrawsButABadOneStillThrows()
+    {
+        using var other = OtherSkiaBindings.Enter();
+        var program = ShaderProgram.Shader(ShaderProgramTests.Gradient);
+
+        Assert.False(ShaderSupport.IsAvailable);
+        Assert.False(ShaderSupport.CanDraw(program));
+        Assert.Throws<FormatException>(() => ShaderProgram.Shader("half4 main(float2 p) { return nothing; }"));
+        Assert.Equal(ShaderRenderer.None, Run(ShaderSupport.ProbeAsync(Show(new Border()))));
+    }
+
+    [AvaloniaFact]
     public void AWindowDrawnIntoACpuRasterProbesAsSoftwareAndTheProbeVisualIsGoneAfter()
     {
         var window = Show(new Border { Background = Brushes.Gray });
