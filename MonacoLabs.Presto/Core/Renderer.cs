@@ -232,7 +232,7 @@ internal static class Renderer
             {
                 // First, since the callback may move the timeline (Timeline.Call) and render this child elsewhere.
                 tickable.Completed = !isRunningBackwards;
-                tickable.OnComplete?.Invoke(tickable);
+                tickable.Finish();
             }
         }
         else if (isCurrentTimeAboveZero && isCurrentTimeEqualOrAboveDuration)
@@ -387,7 +387,7 @@ internal static class Renderer
                         var childEndTime = childStartTime + childDuration;
                         if (!muteCallbacks && childDuration <= Constants.MinValue && (childStartTime == 0 || childEndTime == iterationDuration))
                         {
-                            child.OnComplete?.Invoke(child);
+                            child.Finish();
                             if (tickable._moves != moves)
                                 return;
                         }

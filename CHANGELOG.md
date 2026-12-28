@@ -33,6 +33,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - A callback that moves its own timer or timeline (`Seek`, `Restart`, `Reset`, `Complete`, `Revert`) ends the render that fired it. `Restart` or `Seek(0)` in the last `OnUpdate` plays again instead of completing at 0, and `Complete` in `OnUpdate` completes once instead of overflowing the stack or leaving `Completed` false.
 - `Pause`, `Cancel` and `Revert` from a callback that a `Seek` fires stick, and seeking a playing timer to its end leaves it `Completed` and `Paused` at once.
 - `ThenOrCancel` completes when the animation completes, whatever its `OnComplete` does, on either thread. A callback that started the next animation of the same property, called `Revert` or `Cancel`, or threw canceled the wait or left it hanging.
+- Awaiting a zero-duration child of a timeline resumes when the timeline plays past it, and its `Then` callback runs, where neither ever happened. `ThenOrCancel` on one was canceled when the timeline ended.
 - A negative or NaN `Duration` counts as 0, and a finite timer completes whatever its `LoopDelay`, a negative one included. A looped animation of zero duration completes too. Awaiting any of these used to hang.
 - `DeltaTime` is 0 at the first update after a timer begins, after a `Restart` and after a seek back, where it was negative for one update.
 - `ParticleSystem` throws for a `Rate` that is not finite, for empty `Colors`, and for a `Step` of NaN or infinity, where they hung, left particles alive for good or threw from the first spawn.

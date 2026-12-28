@@ -55,6 +55,49 @@ public sealed class PromisesTests : EngineTestBase
         Assert.Equal(30, currentTimeInCallback);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(20)]
+    [InlineData(40)]
+    public async Task AZeroDurationTimelineChildResolvesItsWaits(double position)
+    {
+        var log = new List<string>();
+        var tl = Presto.CreateTimeline(new())
+            .Add(new StyleTarget(), new() { ["X"] = 100, Duration = 40 }, 0)
+            .Add(new StyleTarget(), new() { ["Y"] = 100, Duration = 0, OnComplete = _ => log.Add("complete") }, position);
+        var child = tl._tail!;
+        var then = child.Then(_ => log.Add("then"));
+        var orCancel = child.ThenOrCancel();
+        Assert.False(then.IsCompleted);
+
+        RunUntil(() => log.Count > 0);
+
+        Assert.Equal(["complete", "then"], log);
+        var limit = TimeSpan.FromSeconds(5);
+        Assert.Same(child, await then.WaitAsync(limit));
+        Assert.Same(child, await orCancel.WaitAsync(limit));
+        RunUntil(() => tl.Completed);
+        Assert.Equal(["complete", "then"], log);
+    }
+
+    [Fact]
+    public async Task AZeroDurationChildCompletedByABackwardsLoopResolvesItsWaits()
+    {
+        var completions = 0;
+        var tl = Presto.CreateTimeline(new() { Loop = 1, Reversed = true })
+            .Add(new StyleTarget(), new() { ["X"] = 100, Duration = 40 }, 0)
+            .Add(new TimerParams { Duration = 0, OnComplete = _ => completions++ }, 40);
+        var child = tl._tail!;
+        var then = child.Then();
+        var orCancel = child.ThenOrCancel();
+
+        RunUntil(() => completions > 0);
+
+        Assert.Equal(1, tl._currentIteration);
+        var limit = TimeSpan.FromSeconds(5);
+        Assert.Same(child, await then.WaitAsync(limit));
+        Assert.Same(child, await orCancel.WaitAsync(limit));
+    }
     [Fact]
     public async Task AwaitAnAnimation()
     {

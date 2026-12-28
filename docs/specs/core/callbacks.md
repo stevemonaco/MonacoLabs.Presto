@@ -120,7 +120,7 @@ Timers, animations and timelines report their progress through seven callbacks, 
 ### Then and await
 
 - **CORE-CALLBACKS-027** — When `Then(callback)` is called on a timer that has not completed, it shall return a task that completes with the timer the next time the timer fires `OnComplete` unmuted, invoking `callback` synchronously just before.
-  - Tests: `PromisesTests.ThenOnTimer`, `PromisesTests.ThenOnAnimation`, `PromisesTests.ThenOnTimeline`, `EngineHiddenTests.AnAnimationStartedBeforeHidingCompletesAfterShowing`
+  - Tests: `PromisesTests.ThenOnTimer`, `PromisesTests.ThenOnAnimation`, `PromisesTests.ThenOnTimeline`, `PromisesTests.AZeroDurationTimelineChildResolvesItsWaits`, `PromisesTests.AZeroDurationChildCompletedByABackwardsLoopResolvesItsWaits`, `EngineHiddenTests.AnAnimationStartedBeforeHidingCompletesAfterShowing`
 - **CORE-CALLBACKS-028** — When `Then(callback)` is called on a completed timer, it shall invoke `callback` synchronously and return an already completed task.
   - Tests: `PromisesTests.ThenOnAnAlreadyCompletedTimerResolvesImmediately`
 - **CORE-CALLBACKS-029** — The `Then` callbacks shall run after `OnComplete`.
@@ -199,6 +199,7 @@ Timers, animations and timelines report their progress through seven callbacks, 
 
 - `Then` returns a `Task<Timer>` with asynchronous continuations, and `GetAwaiter` makes timers awaitable, standing in for upstream's thenable so C# callers can `await` (see "Every timer is awaitable" and "`Then()` completes asynchronously").
 - Several `Then` calls before completion share one task and all run their callbacks; upstream overwrites its resolver on each call, so only the last promise resolves. This follows from keeping one pending task per timer; no decision records it.
+- A zero-duration child of a timeline resolves `Then` when it fires `OnComplete`, like any other timer; upstream fires the callback without resolving the promise, so an `await` on such a child never resumed.
 - Callbacks are null when unset, not upstream's `noop`, since a nullable delegate needs no placeholder; nothing fires either way.
 
 ## Decisions
