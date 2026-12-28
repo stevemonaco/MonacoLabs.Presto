@@ -32,7 +32,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 ### Fixed
 
 - An app no longer ends some time after it first builds a shader program or asks `ShaderSupport` where SkiaSharp's native library is missing or does not match. Shaders draw their fallback there.
-- On an Avalonia that draws with its own Skia bindings (NSkia, a draft for 12.3) instead of SkiaSharp, an app keeps running and each effect takes the fallback it has on a renderer that is not Skia: `Glass` is a frosted panel, and filters, shaders and outline effects do not draw. There, reading a text outline ended the app, and `Glass`, filters and blends drew flat or not at all.
+- On an Avalonia that draws with its own Skia bindings (NSkia, a draft for 12.3) instead of SkiaSharp, or with a renderer that only lends out a SkiaSharp surface (its Impeller draft), an app keeps running and each effect takes the fallback it has on a renderer that is not Skia: `Glass` is a frosted panel, and filters and shaders do not draw, nor do outline effects on NSkia. There, reading a text outline ended the app, and `Glass`, filters and blends drew flat or not at all.
 - A playing compositor animation moved to its end, by `Complete` or a `Seek`, stops there at once, as on the UI thread. A `Seek` back in the same turn was undone on the next frame.
 - `Reverse`, `Alternate` and `Play` turn any timer round where it stands. An infinite alternating timer, which they used to leave running or make jump, now turns round, without firing `OnPause`, and a timer with a `LoopDelay` no longer jumps.
 - `Resume` on a canceled timer that has not reached its end revives it, as `Seek` does: it clears `Canceled`, and a newer animation of the same property takes over from it again.

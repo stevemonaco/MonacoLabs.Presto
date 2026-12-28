@@ -18,17 +18,7 @@ internal static class RenderBackends
     public static IRenderBackend ForBitmaps(ImmediateDrawingContext context) => new NeutralRenderBackend(context);
 
     /// <summary>Whether the platform's backend draws shader programs into the contexts it makes; false before the platform is set up.</summary>
-    public static bool PlatformDrawsShaders()
-    {
-        try
-        {
-            return SkiaRenderBackend.PlatformDrawsShaders();
-        }
-        catch (InvalidOperationException)
-        {
-            return false;
-        }
-    }
+    public static bool PlatformDrawsShaders() => SkiaRenderBackend.PlatformDrawsShaders();
 
     /// <summary>Whether the platform's backend draws <paramref name="program"/> into the contexts it makes; false before the platform is set up.</summary>
     public static bool PlatformDraws(ShaderProgram program) => PlatformDrawsShaders() && SkiaRenderBackend.HasCompiled(program);

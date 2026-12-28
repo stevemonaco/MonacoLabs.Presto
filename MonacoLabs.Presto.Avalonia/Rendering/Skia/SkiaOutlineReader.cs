@@ -16,7 +16,7 @@ internal static class SkiaOutlineReader
     private static readonly uint[] s_colorTables = [Tag("COLR"), Tag("CBDT"), Tag("sbix"), Tag("SVG ")];
 
     /// <summary>Whether Skia built <paramref name="geometry"/>, through SkiaSharp.</summary>
-    public static bool CanRead(Geometry geometry) => AvaloniaSkia.DrawsWithSkiaSharp && PlatformImpl(geometry) is { } impl && IsSkia(impl);
+    public static bool CanRead(Geometry geometry) => AvaloniaSkia.DrawsWithSkiaSharp && PlatformImpl(geometry) is { } impl && AvaloniaSkia.Made(impl);
 
     /// <inheritdoc cref="IRenderBackend.ReadOutline(Geometry)"/>
     public static OutlineSegment[]? Read(Geometry geometry) => PathOf(geometry) is { } path ? Segments(path) : null;
@@ -96,7 +96,7 @@ internal static class SkiaOutlineReader
     /// <summary>The path Avalonia.Skia keeps for <paramref name="geometry"/>, owned by the geometry, or null when Skia did not build it.</summary>
     internal static SKPath? PathOf(Geometry geometry) => PlatformImpl(geometry) is { } impl ? PathOf(impl) : null;
 
-    internal static SKPath? PathOf(IGeometryImpl impl) => IsSkia(impl) ? FillPath(impl) : null;
+    internal static SKPath? PathOf(IGeometryImpl impl) => AvaloniaSkia.Made(impl) ? FillPath(impl) : null;
 
     // A Geometry hides its figures; Avalonia.Skia keeps them on its internal implementation as an SKPath.
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_PlatformImpl")]
@@ -118,9 +118,7 @@ internal static class SkiaOutlineReader
         glyphTypeface.FontSimulations & ~PlatformSimulations(glyphTypeface.PlatformTypeface);
 
     private static FontSimulations PlatformSimulations(IPlatformTypeface platform) =>
-        IsSkia(platform) ? PlatformSimulationsOf(platform) : FontSimulations.None;
-
-    private static bool IsSkia(object platform) => platform.GetType().Assembly == typeof(SkiaOptions).Assembly;
+        AvaloniaSkia.Made(platform) ? PlatformSimulationsOf(platform) : FontSimulations.None;
 
     private static SKTypeface? Load(GlyphTypeface glyphTypeface)
     {

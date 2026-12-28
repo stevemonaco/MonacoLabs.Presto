@@ -26,15 +26,17 @@ internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia, Immedia
 
     private ISkiaSharpApiLeaseFeature Skia => skia ?? throw new NotSupportedException();
 
-    /// <summary>A backend over <paramref name="context"/>'s canvas, or null when it offers no SkiaSharp lease onto it.</summary>
+    /// <summary>A backend over <paramref name="context"/>'s canvas, or null when it offers no SkiaSharp lease onto it; one that is not Avalonia.Skia's draws on a surface of its own.</summary>
     public static SkiaRenderBackend? TryCreate(ImmediateDrawingContext context) =>
-        AvaloniaSkia.DrawsWithSkiaSharp && context.TryGetFeature<ISkiaSharpApiLeaseFeature>() is { } skia ? new SkiaRenderBackend(skia, context) : null;
+        AvaloniaSkia.DrawsWithSkiaSharp && context.TryGetFeature<ISkiaSharpApiLeaseFeature>() is { } skia && AvaloniaSkia.Made(skia)
+            ? new SkiaRenderBackend(skia, context)
+            : null;
 
     /// <summary>The backend without a context, or null when SkiaSharp cannot read <paramref name="geometry"/>.</summary>
     public static SkiaRenderBackend? TryCreate(Geometry geometry) => SkiaOutlineReader.CanRead(geometry) ? s_withoutContext : null;
 
     /// <summary>Whether the platform renders through Skia and its native library loads, so every context it draws into draws programs.</summary>
-    public static bool PlatformDrawsShaders() => SkiaShaderCompiler.LibraryLoads && SkiaOutlineReader.CanRead(new StreamGeometry());
+    public static bool PlatformDrawsShaders() => AvaloniaSkia.IsPlatform && AvaloniaSkia.DrawsWithSkiaSharp && SkiaShaderCompiler.LibraryLoads;
 
     /// <summary>Whether <paramref name="program"/> compiled when it was built.</summary>
     public static bool HasCompiled(ShaderProgram program) => SkiaShaderCompiler.EffectOf(program) != null;

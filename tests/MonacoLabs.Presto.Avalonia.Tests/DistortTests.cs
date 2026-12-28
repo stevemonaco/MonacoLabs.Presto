@@ -426,7 +426,7 @@ public sealed class DistortTests : CompositorTestBase
     }
 
     [UnsafeAccessor(UnsafeAccessorKind.Constructor)]
-    private static extern ImmediateDrawingContext NewContext(IDrawingContextImpl impl, bool ownsImpl);
+    internal static extern ImmediateDrawingContext NewContext(IDrawingContextImpl impl, bool ownsImpl);
 
     private sealed class Owner : IDisposable
     {

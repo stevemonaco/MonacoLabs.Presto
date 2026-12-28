@@ -62,6 +62,16 @@ public sealed class ShaderSupportTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void ARendererThatOnlyBorrowsSkiasGeometriesDrawsNoProgram()
+    {
+        var program = ShaderProgram.Shader(ShaderProgramTests.Gradient);
+        using var foreign = RenderBackendTests.ForeignRenderer.Enter(borrowsGeometries: true);
+
+        Assert.False(ShaderSupport.IsAvailable);
+        Assert.False(ShaderSupport.CanDraw(program));
+    }
+
+    [AvaloniaFact]
     public void AWindowDrawnIntoACpuRasterProbesAsSoftwareAndTheProbeVisualIsGoneAfter()
     {
         var window = Show(new Border { Background = Brushes.Gray });
