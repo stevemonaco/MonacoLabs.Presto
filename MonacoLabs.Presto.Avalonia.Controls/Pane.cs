@@ -1,6 +1,8 @@
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Data;
+using Avalonia.Input;
 
 namespace MonacoLabs.Presto;
 
@@ -19,12 +21,17 @@ namespace MonacoLabs.Presto;
 /// Canceled, the column stays at the width it has, with its minimum restored if it is at least that wide and otherwise lifted
 /// until the next completed expand. Reverted while it runs, it is as it was before the call.
 /// </para>
+/// <para>
+/// From the start of a collapse until an expand, Tab and screen readers skip the content. A control in it that has the focus
+/// keeps it, and Tab goes on from there to what is outside.
+/// </para>
 /// <para>Collapsing takes <see cref="MotionTokens.Short"/> and expanding <see cref="MotionTokens.Medium"/>; under
 /// <see cref="PrestoDefaults.ReducedMotion"/> the width jumps.</para>
 /// </remarks>
 public static class Pane
 {
     private static readonly ConditionalWeakTable<ColumnDefinition, State> s_states = new();
+    private static readonly ConditionalWeakTable<Control, IDisposable?[]> s_tabHolds = new();
 
     /// <summary>Whether <paramref name="column"/> was last collapsed rather than expanded.</summary>
     public static bool IsCollapsed(ColumnDefinition column) => s_states.TryGetValue(column, out var state) && state.Collapsed;
@@ -61,7 +68,7 @@ public static class Pane
             WhenReduced = new() { ["Width"] = width, Duration = 0 },
             OnUpdate = _ => Clip(column.Width.Value),
         });
-        HiddenPeer.Set(content, collapse);
+        Hide(content, collapse);
         run.ReleaseWhenEnded(Release);
         return run;
 
@@ -80,11 +87,11 @@ public static class Pane
                 SetRightMargin(content, before.Right);
                 state.UnclippedRight = before.UnclippedRight;
                 state.Collapsed = before.Collapsed;
-                HiddenPeer.Set(content, state.Collapsed);
+                Hide(content, state.Collapsed);
                 return;
             }
             var end = run.Completed ? width : column.Width.Value;
-            HiddenPeer.Set(content, collapse && end == 0);
+            Hide(content, collapse && end == 0);
             var whole = run.Completed ? !collapse : end >= state.MinWidth;
             // Handed back as a local value, so the animation's hold no longer masks a splitter's writes.
             column.Width = new GridLength(end);
@@ -102,6 +109,28 @@ public static class Pane
         }
     }
 
+    /// <summary>Takes <paramref name="content"/> out of the automation tree and the tab order, or puts it back.</summary>
+    private static void Hide(Control content, bool hidden)
+    {
+        HiddenPeer.Set(content, hidden);
+        if (s_tabHolds.TryGetValue(content, out var holds) == hidden)
+            return;
+        if (hidden)
+        {
+            // The mode alone lets Tab into content that is a tab stop itself, or a list with a selected item.
+            s_tabHolds.Add(content,
+            [
+                content.SetValue(KeyboardNavigation.TabNavigationProperty, KeyboardNavigationMode.None, BindingPriority.Animation),
+                content.SetValue(KeyboardNavigation.IsTabStopProperty, false, BindingPriority.Animation),
+                content.SetValue(KeyboardNavigation.TabOnceActiveElementProperty, null, BindingPriority.Animation),
+            ]);
+            return;
+        }
+        s_tabHolds.Remove(content);
+        foreach (var hold in holds!)
+            hold?.Dispose();
+    }
+
     private static void SetRightMargin(Control content, double right)
     {
         var margin = content.Margin;
@@ -117,7 +146,7 @@ public static class Pane
             content.EffectiveViewportChanged += (_, e) =>
             {
                 if (Collapsed && !InFlight)
-                    HiddenPeer.Set(content, e.EffectiveViewport.Width == 0);
+                    Hide(content, e.EffectiveViewport.Width == 0);
             };
         }
 

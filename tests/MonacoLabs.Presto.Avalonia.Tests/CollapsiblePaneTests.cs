@@ -1,7 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 
 namespace MonacoLabs.Presto.Tests;
 
@@ -376,6 +379,117 @@ public sealed class CollapsiblePaneTests : CompositorTestBase
         cell.Child = content;
         Tick();
         Assert.False(AutomationTree.Exposes(window, button));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("button", false)]
+    [InlineData("button", true)]
+    [InlineData("tab stop", false)]
+    [InlineData("tab stop", true)]
+    [InlineData("list", false)]
+    [InlineData("list", true)]
+    public void TabSkipsACollapsedPanesContentUntilItExpands(string kind, bool backwards)
+    {
+        var (column, content, before, after, window) = TabStage(kind);
+        var (from, to) = backwards ? (after, before) : (before, after);
+        AssertEnters();
+
+        Pane.Collapse(column, content);
+        Assert.Same(to, TabFrom());
+        Run(40);
+        Assert.Same(to, TabFrom());
+
+        Pane.Expand(column, content);
+        AssertEnters();
+        Run(60);
+        AssertEnters();
+
+        void AssertEnters() => Assert.Contains(content, TabFrom().GetSelfAndVisualAncestors());
+
+        Visual TabFrom()
+        {
+            from.Focus();
+            PressTab(window, backwards);
+            return (Visual)window.FocusManager!.GetFocusedElement()!;
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TabLeavesACollapsedPaneFromTheControlThatKeptTheFocus(bool backwards)
+    {
+        var (column, content, before, after, window) = TabStage("button");
+        ((Border)content).Child!.Focus();
+        Pane.Collapse(column, content);
+        Run(40);
+
+        PressTab(window, backwards);
+
+        Assert.Same(backwards ? before : after, window.FocusManager!.GetFocusedElement());
+    }
+
+    [AvaloniaTheory]
+    [InlineData("expand")]
+    [InlineData("cancel")]
+    [InlineData("revert")]
+    [InlineData("splitter")]
+    public void TheAppsOwnTabSettingsReturnWithTheContent(string how)
+    {
+        var (column, content) = Stage();
+        KeyboardNavigation.SetTabNavigation(content, KeyboardNavigationMode.Cycle);
+        KeyboardNavigation.SetIsTabStop(content, false);
+        var run = Pane.Collapse(column, content);
+        Assert.Equal(KeyboardNavigationMode.None, KeyboardNavigation.GetTabNavigation(content));
+        if (how is "cancel" or "revert")
+            RunTo(column, above: false);
+        else
+            Run(40);
+        KeyboardNavigation.SetTabNavigation(content, KeyboardNavigationMode.Contained);
+
+        if (how == "expand")
+            Pane.Expand(column, content);
+        else if (how == "cancel")
+            run.Cancel();
+        else if (how == "revert")
+            run.Revert();
+        else
+            column.Width = new GridLength(100);
+        Tick();
+
+        Assert.Equal(KeyboardNavigationMode.Contained, KeyboardNavigation.GetTabNavigation(content));
+        Assert.False(KeyboardNavigation.GetIsTabStop(content));
+        Assert.False(content.IsAnimating(KeyboardNavigation.IsTabStopProperty));
+        Assert.False(content.IsAnimating(KeyboardNavigation.TabOnceActiveElementProperty));
+    }
+
+    private static void PressTab(Window window, bool backwards) =>
+        window.KeyPress(Key.Tab, backwards ? RawInputModifiers.Shift : RawInputModifiers.None, PhysicalKey.Tab, "\t");
+
+    /// <summary>The pane's column between two buttons, its content a bordered button, a button or a list with a selection.</summary>
+    private static (ColumnDefinition Column, Control Content, Button Before, Button After, Window Window) TabStage(string kind)
+    {
+        Control content = kind switch
+        {
+            "tab stop" => new Button { Content = "b" },
+            "list" => new ListBox { ItemsSource = new[] { "one", "two", "three" }, SelectedIndex = 1 },
+            _ => new Border { Child = new Button { Content = "b" } },
+        };
+        var before = new Button { Content = "before" };
+        var after = new Button { Content = "after" };
+        var cell = new Border { ClipToBounds = true, Child = content };
+        var column = new ColumnDefinition(new GridLength(120)) { MinWidth = MinWidth };
+        var grid = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(new GridLength(80)), column, new ColumnDefinition(GridLength.Star) },
+            Children = { before, cell, after },
+        };
+        Grid.SetColumn(cell, 1);
+        Grid.SetColumn(after, 2);
+        var window = new Window { Content = grid, Width = 300, Height = 100 };
+        window.Show();
+        Tick();
+        return (column, content, before, after, window);
     }
 
     /// <summary>Plays on until the moving column stands above or below its minimum.</summary>

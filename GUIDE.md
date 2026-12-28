@@ -2077,7 +2077,7 @@ screen reader is under [Accessibility](#accessibility), and each one's spec has 
 
 A `ToastHost` owns its items, so setting `ItemsSource` throws, and its motion is the template's, as above.
 `Pane.Toggle(column, content)` collapses a `Grid` column and brings back the width a splitter gave it, clipping the content
-rather than reflowing it.
+rather than reflowing it. Tab and screen readers skip the content while it is collapsed.
 
 To filter a list with row motion, bind it to a `FilteredView<T>` over your `ObservableCollection<T>`. It raises one change
 per row, so rows enter, leave and slide, where a reset would replace them all:
@@ -3615,8 +3615,7 @@ their own:
 Two things are left to the app:
 
 - What is behind an open modal or sheet stays in the tree, because hiding it would mean writing to your elements.
-- Tab still reaches the controls in a collapsed `Pane` and on the slides that are not selected, though the tree leaves
-  them out.
+- Tab still reaches the controls on the slides of a `Pager` that are not selected, though the tree leaves them out.
 
 Headless tests check the roles, the values and what is in the tree at Avalonia's automation peers. On Windows, a UI
 Automation client also received the live region event with the text of each toast on the gallery's Toast stack page, and
