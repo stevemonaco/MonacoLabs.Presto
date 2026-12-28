@@ -23,7 +23,7 @@ public sealed class LottiePageTests
     }
 
     [AvaloniaFact]
-    public void PickingAFilePlaysItFromItsStartAndPickingAnotherStartsThatOne()
+    public async Task PickingAFilePlaysItFromItsStartAndPickingAnotherStartsThatOne()
     {
         var window = Show();
         var picker = _page.GetControl<ComboBox>("FilePicker");
@@ -33,16 +33,62 @@ public sealed class LottiePageTests
         Assert.Null(ElementComposition.GetElementChildVisual(view));
 
         picker.SelectedItem = "spinner.json";
+        await Changed(view, from: null);
         TestFrames.Tick(30);
-        Assert.Empty(view.Composition!.Segments);
+        var spinner = view.Composition!;
+        Assert.Empty(spinner.Segments);
         Assert.InRange(Reached(view), 20, 30);
 
         TestFrames.Tick(30);
         picker.SelectedItem = "toggle.json";
+        await Changed(view, from: spinner);
         TestFrames.Tick(10);
-        Assert.NotEmpty(view.Composition.Segments);
+        Assert.NotEmpty(view.Composition!.Segments);
         Assert.InRange(Reached(view), 5, 11);
         SceneHarness.Close(window);
+    }
+
+    [AvaloniaFact]
+    public async Task PickingSeveralFilesInARowShowsOnlyTheLast()
+    {
+        var picker = _page.GetControl<ComboBox>("FilePicker");
+        var view = _page.GetControl<LottieView>("Picked");
+        var shown = new List<double>();
+        view.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == LottieView.CompositionProperty)
+                shown.Add(view.Composition!.OutPoint);
+        };
+
+        foreach (var file in new[] { "orrery.json", "blossom.json", "spinner.json", "trophy.lottie", "toggle.json" })
+            picker.SelectedItem = file;
+        await Changed(view, from: null);
+        await Task.Delay(200);
+
+        Assert.Equal([60], shown);
+        Assert.NotEmpty(view.Composition!.Segments);
+    }
+
+    [AvaloniaFact]
+    public async Task AnOpenedFileIsNotReplacedByAPickStillLoading()
+    {
+        var picker = _page.GetControl<ComboBox>("FilePicker");
+        var view = _page.GetControl<LottieView>("Picked");
+        using var asset = AssetLoader.Open(new Uri("avares://PrestoGallery/Assets/Lottie/toggle.json"));
+        // Copied to memory, so that Open finishes without giving the pick a chance to resume first.
+        var file = new MemoryStream();
+        asset.CopyTo(file);
+        file.Position = 0;
+
+        picker.SelectedItem = "orrery.json";
+        // Long enough for the load to finish on its thread, with only its return to this one still to come.
+        Thread.Sleep(200);
+
+        await _page.Open(() => Task.FromResult<Stream>(file));
+        await Task.Delay(200);
+
+        Assert.Equal(60, view.Composition!.OutPoint);
+        Assert.Null(picker.SelectedItem);
     }
 
     [AvaloniaFact]
@@ -60,12 +106,15 @@ public sealed class LottiePageTests
         await _page.Open(() => throw new IOException("The file is in use."));
         Assert.Equal("The file is in use.", error.Text);
         Assert.Equal("spinner.json", picker.SelectedItem);
+        await Changed(view, from: null);
+        Assert.Empty(view.Composition!.Segments);
+        Assert.Equal("The file is in use.", error.Text);
 
         await _page.Open(() => Task.FromResult(AssetLoader.Open(new Uri("avares://PrestoGallery/Assets/Lottie/toggle.json"))));
         Assert.Null(error.Text);
         Assert.Null(picker.SelectedItem);
         TestFrames.Tick(10);
-        Assert.NotEmpty(view.Composition!.Segments);
+        Assert.NotEmpty(view.Composition.Segments);
         Assert.InRange(Reached(view), 5, 11);
         SceneHarness.Close(window);
     }
@@ -122,6 +171,14 @@ public sealed class LottiePageTests
         Assert.Equal(120, player.Composition.OutPoint);
         Assert.Equal(["trophy"], player.Composition.AnimationIds);
         SceneHarness.Close(window);
+    }
+
+    // A picked file loads on a pool thread, in real time.
+    private static async Task Changed(LottieView view, LottieComposition? from)
+    {
+        for (var i = 0; i < 500 && view.Composition == from; i++)
+            await Task.Delay(10);
+        Assert.NotSame(from, view.Composition);
     }
 
     // Render-thread playback reports only frames it has drawn.

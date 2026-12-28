@@ -30,7 +30,7 @@ public sealed class DotLottieTests : CompositorTestBase
         return data.ToArray();
     }
 
-    private static MemoryStream Archive(string? manifest = Manifest, string? badge = null, byte[]? image = null, params (string Name, string Content)[] extra)
+    internal static MemoryStream Archive(string? manifest = Manifest, string? badge = null, byte[]? image = null, params (string Name, string Content)[] extra)
     {
         var stream = new MemoryStream();
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))

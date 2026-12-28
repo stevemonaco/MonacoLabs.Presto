@@ -48,7 +48,7 @@ timeline.Add(toggle, Recipes.PlayLottie("on", loop: false), 0);
 ```
 
 `LottieComposition` is immutable and can be shared between views; input Skottie cannot play throws
-`FormatException`.
+`FormatException`. `LottieComposition.LoadAsync` loads one off the UI thread.
 
 ## Trimming and NativeAOT
 

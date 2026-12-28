@@ -3430,9 +3430,27 @@ timeline.Add(toggle, Recipes.PlayLottie("on", loop: false), 0);
 ```
 
 `LottieComposition` is immutable and can be shared between views. `FromJson`, `FromStream`, `FromDotLottie` and
-`Load(Uri)` (`avares://`, `file://` or a path) read it, and in XAML a URI string converts to one. It exposes `Width`,
-`Height`, `FrameRate`, `InPoint`, `OutPoint`, `Duration` (ms) and `Segments`; input Skottie cannot play, or an
-archive that cannot be read, throws `FormatException`.
+`Load(Uri)` (`avares://`, `file://` or a path) read it, a new one per call, and in XAML a URI string converts to one.
+`LoadAsync(Uri, CancellationToken)` is `Load` on a thread pool thread; in the browser, which has one thread, it still
+blocks while it parses. A composition exposes `Width`, `Height`, `FrameRate`, `InPoint`, `OutPoint`, `Duration` (ms) and
+`Segments`; input Skottie cannot play, or an archive that cannot be read, throws `FormatException`.
+
+**In a list.** An item template can name the file, or bind a composition loaded ahead of time:
+
+```xml
+<presto:LottieView Composition="avares://MyApp/Assets/Lottie/badge.json" Width="40" Height="40" />
+<presto:LottieView Composition="{Binding Badge}" Width="40" Height="40" />
+```
+
+```csharp
+var badge = await LottieComposition.LoadAsync(new Uri("avares://MyApp/Assets/Lottie/badge.json"));
+Rows = [.. names.Select(name => new Row(name, badge))];
+```
+
+- **By URI**, rows naming one `avares://` asset share one composition, loaded on the UI thread as the first row is
+  realized. The sharing lasts only while something holds the composition, so a list scrolled until no row shows the asset
+  may load it again; keep the composition in a resource or a field to avoid that. Files and paths are not shared.
+- **With `LoadAsync`**, the load stays off the UI thread, and the rows share the composition they are given.
 
 **Segments.** Each JSON marker (`cm` name, `tm` start, `dr` length) is a named segment in `Segments`; a marker of length
 0 runs to the next marker or to `OutPoint`. `Play()`, `Play(marker)` and `PlaySegment(from, to)` tween `Frame` linearly

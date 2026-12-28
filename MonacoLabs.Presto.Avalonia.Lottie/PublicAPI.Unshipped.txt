@@ -1,1 +1,2 @@
 #nullable enable
+static MonacoLabs.Presto.Lottie.LottieComposition.LoadAsync(System.Uri! uri, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MonacoLabs.Presto.Lottie.LottieComposition!>!

@@ -79,12 +79,14 @@ public partial class LottiePage : ShowcasePage
     }
 
     #region snippet LottiePick
-    private void FilePicked(object? sender, SelectionChangedEventArgs e)
+    private async void FilePicked(object? sender, SelectionChangedEventArgs e)
     {
         if (FilePicker.SelectedItem is not string file)
             return;
-        Picked.Composition = LottieComposition.Load(new Uri($"avares://PrestoGallery/Assets/Lottie/{file}"));
         FileError.Text = null;
+        var composition = await LottieComposition.LoadAsync(new Uri($"avares://PrestoGallery/Assets/Lottie/{file}"));
+        if (Equals(FilePicker.SelectedItem, file))
+            Picked.Composition = composition;
     }
     #endregion
 

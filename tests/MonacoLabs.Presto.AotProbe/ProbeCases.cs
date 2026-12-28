@@ -764,9 +764,7 @@ internal static partial class Program
 
     private static void DotLottie()
     {
-        using var archive = typeof(Program).Assembly.GetManifestResourceStream("badge.lottie")!;
-
-        var composition = LottieComposition.FromDotLottie(archive);
+        var composition = LottieComposition.LoadAsync(new Uri("avares://MonacoLabs.Presto.AotProbe/badge.lottie")).GetAwaiter().GetResult();
         var view = new LottieView
         {
             Composition = composition, Width = 100, Height = 100,

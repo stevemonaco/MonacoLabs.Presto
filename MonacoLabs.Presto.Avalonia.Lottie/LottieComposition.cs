@@ -181,6 +181,25 @@ public sealed class LottieComposition : IImage
         return FromStream(stream);
     }
 
+    /// <summary>
+    /// Does what <see cref="Load"/> does on a thread pool thread, with the same results and exceptions. In the browser, which has
+    /// one thread, it still blocks while it parses.
+    /// </summary>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled; a load already running finishes first, and its result is dropped.</exception>
+    public static Task<LottieComposition> LoadAsync(Uri uri, CancellationToken cancellationToken = default) => Task.Run(
+        () =>
+        {
+            try
+            {
+                return Load(uri);
+            }
+            finally
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+        },
+        cancellationToken);
+
     /// <summary>Finds the first segment called <paramref name="name"/>, ignoring case.</summary>
     public bool TryGetSegment(string name, out LottieSegment segment)
     {

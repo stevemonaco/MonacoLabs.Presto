@@ -22,7 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="badge.lottie" LogicalName="badge.lottie" />
+    <AvaloniaResource Include="badge.lottie" />
   </ItemGroup>
 
 </Project>
