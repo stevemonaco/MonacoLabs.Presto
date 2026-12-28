@@ -545,6 +545,123 @@ public sealed class PresenceTests : CompositorTestBase
         Assert.Null(FadeOf(ghost));
     }
 
+    public static MatrixTheoryData<FlowDirection, FlowDirection, AnimationThread> Directions => new(
+        [FlowDirection.LeftToRight, FlowDirection.RightToLeft],
+        [FlowDirection.LeftToRight, FlowDirection.RightToLeft],
+        [AnimationThread.UIThread, AnimationThread.PreferCompositor]);
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Directions))]
+    public void AnExitStandsOnItsElementUnderEitherFlowDirection(FlowDirection window, FlowDirection panel, AnimationThread thread)
+    {
+        foreach (var hidden in (bool[])[false, true])
+        {
+            var item = Striped();
+            Presence.SetExit(item, Presto.Build().Opacity(from: 1, to: 1).Duration(2000));
+            Presence.SetExitOnHide(item, hidden);
+            Presence.SetHideMode(item, PresenceHideMode.Ghost);
+            var (shown, parent) = ShowDirected(window, panel, item);
+            PrestoAvalonia.SetThread(parent, thread);
+            var drawn = Capture(shown);
+
+            if (hidden)
+                item.IsVisible = false;
+            else
+                parent.Children.Remove(item);
+            Tick();
+
+            ExitOf(Assert.Single(GhostImages(shown)), thread);
+            Assert.Equal(drawn, Capture(shown));
+        }
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Directions))]
+    public void AnExitMovesItsGhostTheWayItWouldHaveMovedTheElement(FlowDirection window, FlowDirection panel, AnimationThread thread)
+    {
+        var item = Striped();
+        Presence.SetExit(item, Presto.Build().X(from: 20, to: 20).Opacity(from: 1, to: 1).Duration(2000));
+        var (shown, parent) = ShowDirected(window, panel, item);
+        PrestoAvalonia.SetThread(parent, thread);
+        var rest = Box(shown);
+        PrestoAvalonia.Set(item, new() { ["X"] = 20 });
+        Tick();
+        var moved = Capture(shown);
+        Assert.Equal(panel == FlowDirection.RightToLeft ? -20 : 20, Box(shown).X - rest.X);
+        PrestoAvalonia.Set(item, new() { ["X"] = 0 });
+        Tick();
+
+        parent.Children.Remove(item);
+        Tick();
+
+        ExitOf(Assert.Single(GhostImages(shown)), thread);
+        Assert.Equal(moved, Capture(shown));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(FlowDirection.LeftToRight, false)]
+    [InlineData(FlowDirection.LeftToRight, true)]
+    [InlineData(FlowDirection.RightToLeft, false)]
+    [InlineData(FlowDirection.RightToLeft, true)]
+    public void ARemovedItemsGhostStandsOnItsRowAndMovesItsWay(FlowDirection direction, bool listBox)
+    {
+        var items = new ObservableCollection<string> { "leaves" };
+        var row = Striped();
+        Presence.SetExit(row, Presto.Build().X(from: 10, to: 10).Opacity(from: 1, to: 1).Duration(2000));
+        var list = listBox ? new ListBox() : new ItemsControl();
+        (list.ItemsSource, list.ItemTemplate) = (items, new FuncDataTemplate<string>((_, _) => row));
+        var (window, _) = ShowDirected(direction, direction, list);
+        PrestoAvalonia.Set(row, new() { ["X"] = 10 });
+        Tick();
+        var (red, blue) = (Box(window), Extent(window, Colors.Blue));
+        PrestoAvalonia.Set(row, new() { ["X"] = 0 });
+        Tick();
+
+        items.Clear();
+        Tick();
+
+        Assert.Single(GhostImages(window));
+        Assert.Equal((red, blue), (Box(window), Extent(window, Colors.Blue)));
+    }
+    [AvaloniaTheory]
+    [InlineData(FlowDirection.RightToLeft, TextAlignment.Start)]
+    [InlineData(FlowDirection.LeftToRight, TextAlignment.Center)]
+    [InlineData(FlowDirection.LeftToRight, TextAlignment.Right)]
+    public void AGhostKeepsTheAlignmentOfItsText(FlowDirection direction, TextAlignment alignment)
+    {
+        var item = new Border { Height = 20, Child = new TextBlock { Text = "ab", TextAlignment = alignment } };
+        Presence.SetExit(item, Presto.Build().Opacity(from: 1, to: 1).Duration(2000));
+        var (window, panel) = ShowDirected(direction, direction, item);
+        window.Foreground = Brushes.Red;
+        Tick();
+        var drawn = Ink();
+
+        panel.Children.Remove(item);
+        Tick();
+
+        Assert.Single(GhostImages(window));
+        Assert.Equal(drawn.X, Ink().X, 1d);
+        Assert.Equal(drawn.Width, Ink().Width, 2d);
+
+        Rect Ink() => Extent(window, pixel => pixel.G < 160)!.Value;
+    }
+
+    /// <summary>A red bar with a blue strip at its start, so a picture of it that is mirrored shows.</summary>
+    private static Border Striped() => new()
+    {
+        Width = 40, Height = 20, Background = Brushes.Red, HorizontalAlignment = HorizontalAlignment.Left,
+        Child = new Border { Width = 10, Background = Brushes.Blue, HorizontalAlignment = HorizontalAlignment.Left },
+    };
+
+    private static (Window Window, StackPanel Panel) ShowDirected(FlowDirection direction, FlowDirection panelDirection, Control item)
+    {
+        var (window, panel) = Show(item);
+        window.FlowDirection = direction;
+        (panel.FlowDirection, panel.Width, panel.ClipToBounds, panel.Margin) = (panelDirection, 80, true, new Thickness(5, 10, 0, 0));
+        Tick();
+        return (window, panel);
+    }
+
     private static Border Leaving()
     {
         var item = new Border { Width = 40, Height = 20, Background = Brushes.Red, HorizontalAlignment = HorizontalAlignment.Left };

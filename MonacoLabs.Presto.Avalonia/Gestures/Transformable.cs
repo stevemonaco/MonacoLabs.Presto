@@ -285,8 +285,8 @@ public sealed class Transformable : IRevertible, IReleasable
     private static double Angle(Vector v) => Math.Atan2(v.Y, v.X) * 180 / Math.PI;
 
     private Rect ContainerBox(Visual parent) =>
-        _parameters.Container is { } control && control.TranslatePoint(default, parent) is { } at
-            ? new Rect(at, control.Bounds.Size)
+        _parameters.Container is { } control && OverlayLayers.Between(control, parent) is { } toParent
+            ? new Rect(control.Bounds.Size).TransformToAABB(toParent)
             : new Rect(parent.Bounds.Size);
 
     private Rect PanRange(Visual parent, double scale, double rotation) => PanRange(ContainerBox(parent), scale, rotation);

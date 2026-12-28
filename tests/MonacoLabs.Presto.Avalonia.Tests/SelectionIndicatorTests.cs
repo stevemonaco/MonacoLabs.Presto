@@ -146,6 +146,25 @@ public sealed class SelectionIndicatorTests : BridgeTestBase
         Assert.False(Indicator(stage.List).IsEffectivelyVisible);
     }
 
+    [AvaloniaTheory]
+    [InlineData(FlowDirection.LeftToRight, FlowDirection.RightToLeft)]
+    [InlineData(FlowDirection.RightToLeft, FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft, FlowDirection.RightToLeft)]
+    public void ItCoversTheItemUnlessClippedUnderEitherFlowDirection(FlowDirection direction, FlowDirection panelDirection)
+    {
+        var list = ShowList(Orientation.Horizontal, startAt: 1);
+        var window = TopLevel.GetTopLevel(list)!;
+        var panel = list.ItemsPanelRoot!;
+        (window.FlowDirection, panel.FlowDirection, panel.ClipToBounds) = (direction, panelDirection, true);
+        Layout(list);
+
+        Assert.Equal(WindowRect(list.ContainerFromIndex(1)!, window), WindowRect(Indicator(list), window));
+
+        panel.Width = 70;
+        Layout(list);
+        Assert.False(Indicator(list).IsEffectivelyVisible);
+    }
+
     [AvaloniaFact]
     public void FillCoversTheItem()
     {

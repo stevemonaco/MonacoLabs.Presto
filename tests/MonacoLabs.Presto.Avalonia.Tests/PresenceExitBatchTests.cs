@@ -161,6 +161,23 @@ public sealed class PresenceExitBatchTests : BridgeTestBase
         Assert.Equal([0, 50, 100], new[] { delays["a"], delays["b"], delays["c"] });
     }
 
+    [AvaloniaTheory]
+    [InlineData(AnimationThread.UIThread)]
+    [InlineData(AnimationThread.PreferCompositor)]
+    public void ARightToLeftLineOfItemsLeavesRightToLeft(AnimationThread thread)
+    {
+        var items = new ObservableCollection<string> { "a", "b", "c" };
+        var list = List(items, FadeOut(Presto.Stagger(50)), new FuncTemplate<Panel?>(() => new UniformGrid { Rows = 1 }));
+        list.FlowDirection = FlowDirection.RightToLeft;
+        var window = Show(list, thread);
+
+        items.Clear();
+        Dispatcher.UIThread.RunJobs();
+
+        var delays = Delays(window, thread);
+        Assert.Equal([0, 50, 100], new[] { delays["a"], delays["b"], delays["c"] });
+    }
+
     /// <summary>Six 20x20 cells, three to a row, that leave with the stagger <paramref name="stagger"/> gives for them.</summary>
     private static (Window Window, Border[] Cells) ShowCells(AnimationThread thread, Func<Border[], Stagger> stagger)
     {
@@ -196,13 +213,16 @@ public sealed class PresenceExitBatchTests : BridgeTestBase
     }
 
     [AvaloniaTheory]
-    [InlineData(AnimationThread.UIThread)]
-    [InlineData(AnimationThread.PreferCompositor)]
-    public void GhostsScatterFromAnElementThatStays(AnimationThread thread)
+    [InlineData(AnimationThread.UIThread, FlowDirection.LeftToRight)]
+    [InlineData(AnimationThread.PreferCompositor, FlowDirection.LeftToRight)]
+    [InlineData(AnimationThread.UIThread, FlowDirection.RightToLeft)]
+    [InlineData(AnimationThread.PreferCompositor, FlowDirection.RightToLeft)]
+    public void GhostsScatterFromAnElementThatStays(AnimationThread thread, FlowDirection direction)
     {
         var stays = new Border { Width = 20, Height = 20 };
         var (window, cells) = ShowCells(thread, _ => PrestoAvalonia.Stagger(50, new() { From = StaggerFrom.Target(stays) }));
         ((WrapPanel)window.Content!).Children.Add(stays);
+        window.FlowDirection = direction;
         Dispatcher.UIThread.RunJobs();
 
         ((WrapPanel)window.Content!).Children.RemoveRange(0, cells.Length);

@@ -33,19 +33,24 @@ internal sealed class CarriedCopy(DragCarry carry)
             return false;
         Source = source;
         Item = source.DataContext;
-        var toLayer = source.TransformToVisual(layer)!.Value;
+        var toLayer = OverlayLayers.ToLayer(source, layer)!.Value;
         var drawn = new Rect(source.Bounds.Size).TransformToAABB(toLayer);
+        var mirrored = source.FlowDirection == FlowDirection.RightToLeft;
         Control? content;
         if (carry.ContentTemplate is { } template)
         {
             content = template.Build(Item);
+            // A source that ignores its direction, such as a text block, is not mirrored, but the content in its place is.
+            toLayer = OverlayLayers.Mirror(mirrored != OverlayLayers.IsMirrored(source), source.Bounds.Width) * toLayer;
         }
         else
         {
             var image = Snapshots.Snapshot(source, top.RenderScaling);
             _snapshot = (Bitmap)image.Source!;
-            // The image carries the source's own transform.
-            toLayer = Matrix.CreateTranslation(source.Bounds.Position) * source.GetVisualParent()!.TransformToVisual(layer)!.Value;
+            // The image carries the source's own transform, which acts in its parent's direction.
+            var parent = source.GetVisualParent()!;
+            toLayer = Matrix.CreateTranslation(source.Bounds.Position) * OverlayLayers.ToLayer(parent, layer)!.Value;
+            mirrored = OverlayLayers.IsMirrored(parent);
             (image.HorizontalAlignment, image.VerticalAlignment) = (HorizontalAlignment.Left, VerticalAlignment.Top);
             content = image;
         }
@@ -57,8 +62,9 @@ internal sealed class CarriedCopy(DragCarry carry)
             DataContext = Item,
             Child = content,
             RenderTransformOrigin = RelativePoint.TopLeft,
-            RenderTransform = new MatrixTransform(toLayer * Matrix.CreateTranslation(-drawn.X, -drawn.Y)),
+            RenderTransform = new MatrixTransform(toLayer * Matrix.CreateTranslation(-drawn.X, -drawn.Y) * OverlayLayers.Mirror(mirrored, drawn.Width)),
         });
+        Host.FlowDirection = mirrored ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         (Host.Width, Host.Height) = (drawn.Width, drawn.Height);
         // A margin rather than Canvas.Left and Top, which an axis may be mapped to.
         Host.Margin = new Thickness(drawn.X, drawn.Y, 0, 0);

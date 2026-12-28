@@ -177,8 +177,8 @@ public sealed class DraggableCarryTests : BridgeTestBase
 
         Assert.Same(target, draggable.Source);
         Assert.Equal("card", draggable.Item);
-        Assert.Equal(new Rect(40, 0, 50, 50), Drawn(CopyIn(window)!, window));
-        Assert.Equal(new Rect(0, 0, 50, 50), Drawn(target, window));
+        Assert.Equal(new Rect(40, 0, 50, 50), WindowRect(CopyIn(window)!, window));
+        Assert.Equal(new Rect(0, 0, 50, 50), WindowRect(target, window));
     }
 
     [AvaloniaTheory]
@@ -220,17 +220,17 @@ public sealed class DraggableCarryTests : BridgeTestBase
         stage.List.Scroll!.Offset = new Vector(0, 405);
         Dispatcher.UIThread.RunJobs();
         var source = AvatarOf(stage, 11);
-        var before = Drawn(source, stage.Window);
+        var before = WindowRect(source, stage.Window);
         var from = before.Center;
 
         Hold(stage.Window, from);
         var copy = CopyIn(stage.Window)!;
 
-        Assert.Equal(before, Drawn(copy, stage.Window));
-        Assert.Equal(before, Drawn(Snapshot(copy), stage.Window));
+        Assert.Equal(before, WindowRect(copy, stage.Window));
+        Assert.Equal(before, WindowRect(Snapshot(copy), stage.Window));
         MoveTo(stage, from + new Point(150, 90));
-        Assert.Equal(before.Translate(new Vector(150, 90)), Drawn(copy, stage.Window));
-        Assert.Equal(before, Drawn(source, stage.Window));
+        Assert.Equal(before.Translate(new Vector(150, 90)), WindowRect(copy, stage.Window));
+        Assert.Equal(before, WindowRect(source, stage.Window));
         Assert.Equal(405, stage.List.Scroll.Offset.Y);
         Assert.False(copy.IsHitTestVisible);
     }
@@ -249,16 +249,16 @@ public sealed class DraggableCarryTests : BridgeTestBase
             PrestoAvalonia.Set(source, new() { ["X"] = 20, ["Scale"] = 1.5 });
         var window = Show(content);
         PrestoAvalonia.CreateDraggable(source, new() { Carry = new() });
-        var before = Drawn(source, window);
+        var before = WindowRect(source, window);
 
         Hold(window, before.Center);
         var copy = CopyIn(window)!;
 
-        AssertNear(before, Drawn(copy, window));
-        AssertNear(before, Drawn(Snapshot(copy), window));
+        AssertNear(before, WindowRect(copy, window));
+        AssertNear(before, WindowRect(Snapshot(copy), window));
         window.MouseMove(before.Center + new Point(60, 40));
         Frames.Advance(20);
-        AssertNear(before.Translate(new Vector(60, 40)), Drawn(copy, window));
+        AssertNear(before.Translate(new Vector(60, 40)), WindowRect(copy, window));
     }
 
     [AvaloniaFact]
@@ -270,7 +270,7 @@ public sealed class DraggableCarryTests : BridgeTestBase
 
         Hold(window, Center(source, window));
 
-        Assert.Equal(new Rect(40, 30, 50, 50), Drawn(CopyIn(window)!, window));
+        Assert.Equal(new Rect(40, 30, 50, 50), WindowRect(CopyIn(window)!, window));
         Assert.NotSame(OverlayLayer.GetOverlayLayer(window), OverlayLayer.GetOverlayLayer(source));
         Assert.Empty(OverlayLayer.GetOverlayLayer(manager)!.Children);
     }
@@ -400,7 +400,7 @@ public sealed class DraggableCarryTests : BridgeTestBase
         var text = Assert.Single(CopyIn(stage.Window)!.GetVisualDescendants().OfType<TextBlock>());
         Assert.Equal("1 message", text.Text);
         Assert.Equal(1, text.DataContext);
-        Assert.Equal(new Rect(10, 50, 20, 20), Drawn(text, stage.Window));
+        Assert.Equal(new Rect(10, 50, 20, 20), WindowRect(text, stage.Window));
     }
 
     [AvaloniaFact]
@@ -509,7 +509,7 @@ public sealed class DraggableCarryTests : BridgeTestBase
         var second = AvatarOf(stage, 2);
         var copy = CopyIn(stage.Window)!;
         Assert.Equal((1d, .4, 1d), (first.Opacity, second.Opacity, copy.Opacity));
-        Assert.Equal(Drawn(second, stage.Window), Drawn(copy, stage.Window));
+        Assert.Equal(WindowRect(second, stage.Window), WindowRect(copy, stage.Window));
         Assert.Equal(2, stage.Draggable.Item);
     }
 
@@ -551,14 +551,14 @@ public sealed class DraggableCarryTests : BridgeTestBase
         Frames.Advance(100, 20);
         var scrolled = stage.List.Scroll!.Offset.Y;
         Assert.True(scrolled > 0);
-        Assert.Equal(new Rect(10, 185, 20, 20), Drawn(CopyIn(stage.Window)!, stage.Window));
+        Assert.Equal(new Rect(10, 185, 20, 20), WindowRect(CopyIn(stage.Window)!, stage.Window));
 
         ScrollTo(stage, 2000);
         Assert.False(source.IsAttachedToVisualTree());
         stage.Draggable.Refresh();
         Frames.Advance(100, 20);
         Assert.True(stage.List.Scroll.Offset.Y > 2000);
-        Assert.Equal(new Rect(10, 185, 20, 20), Drawn(CopyIn(stage.Window)!, stage.Window));
+        Assert.Equal(new Rect(10, 185, 20, 20), WindowRect(CopyIn(stage.Window)!, stage.Window));
 
         MoveTo(stage, new Point(250, 195));
         scrolled = stage.List.Scroll.Offset.Y;
@@ -623,7 +623,7 @@ public sealed class DraggableCarryTests : BridgeTestBase
         stage = Inbox(new()
         {
             DropMiss = escape ? DropMiss.Stay : DropMiss.ReturnHome,
-            OnSettle = _ => landings.Add(Drawn(CopyIn(stage.Window)!, stage.Window)),
+            OnSettle = _ => landings.Add(WindowRect(CopyIn(stage.Window)!, stage.Window)),
         });
         var source = Carry(stage);
         ScrollTo(stage, 25);
@@ -634,8 +634,8 @@ public sealed class DraggableCarryTests : BridgeTestBase
         Assert.Equal(1, CopyIn(stage.Window)!.Opacity);
         Frames.Advance(3000, 20);
 
-        Assert.Equal(new Rect(10, 25, 20, 20), Drawn(source, stage.Window));
-        AssertNear(Drawn(source, stage.Window), landings[^1]);
+        Assert.Equal(new Rect(10, 25, 20, 20), WindowRect(source, stage.Window));
+        AssertNear(WindowRect(source, stage.Window), landings[^1]);
         Assert.Equal(escape ? 1 : 2, landings.Count);
         Assert.Null(CopyIn(stage.Window));
     }
@@ -665,7 +665,7 @@ public sealed class DraggableCarryTests : BridgeTestBase
             case "recycled":
                 ScrollTo(stage, 2000);
                 Assert.NotEqual(1, source.DataContext);
-                Assert.True(source.IsEffectivelyVisible && Drawn(source, stage.Window).Intersects(new Rect(0, 0, 200, 200)));
+                Assert.True(source.IsEffectivelyVisible && WindowRect(source, stage.Window).Intersects(new Rect(0, 0, 200, 200)));
                 break;
             case "removed":
                 stage.Items.RemoveAt(1);
@@ -711,8 +711,8 @@ public sealed class DraggableCarryTests : BridgeTestBase
         Hold(stage.Window, OnAvatar);
         Frames.Advance(200, 20);
 
-        Assert.Equal(new Rect(0, 40, 40, 40), Drawn(CopyIn(stage.Window)!, stage.Window));
-        Assert.Equal(new Rect(10, 50, 20, 20), Drawn(AvatarOf(stage, 1), stage.Window));
+        Assert.Equal(new Rect(0, 40, 40, 40), WindowRect(CopyIn(stage.Window)!, stage.Window));
+        Assert.Equal(new Rect(10, 50, 20, 20), WindowRect(AvatarOf(stage, 1), stage.Window));
     }
 
     [AvaloniaFact]
@@ -794,8 +794,6 @@ public sealed class DraggableCarryTests : BridgeTestBase
 
     private static Image Snapshot(Canvas copy) => Assert.Single(copy.GetVisualDescendants().OfType<Image>());
 
-    private static Rect Drawn(Visual visual, Window window) => new Rect(visual.Bounds.Size).TransformToAABB(visual.TransformToVisual(window)!.Value);
-
     // The bitmap is a whole number of pixels, so it can be up to one larger than the source.
     private static void AssertNear(Rect expected, Rect actual)
     {
@@ -848,11 +846,11 @@ public sealed class DraggableCarryTests : BridgeTestBase
     private void AssertFades(Stage stage)
     {
         var copy = CopyIn(stage.Window)!;
-        var at = Drawn(copy, stage.Window);
+        var at = WindowRect(copy, stage.Window);
         Assert.Equal(80, stage.Draggable.X);
         Frames.Advance(100, 20);
         Assert.InRange(copy.Opacity, .01, .99);
-        Assert.Equal(at, Drawn(copy, stage.Window));
+        Assert.Equal(at, WindowRect(copy, stage.Window));
         Frames.Advance(120, 20);
         Assert.Null(CopyIn(stage.Window));
         Assert.Equal(1, copy.Opacity);
@@ -869,5 +867,77 @@ public sealed class DraggableCarryTests : BridgeTestBase
         public IPointer? Pointer { get; set; }
 
         public ObservableCollection<int> Items => (ObservableCollection<int>)List.ItemsSource!;
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, FlowDirection.RightToLeft)]
+    [InlineData(false, FlowDirection.LeftToRight)]
+    [InlineData(true, FlowDirection.RightToLeft)]
+    [InlineData(true, FlowDirection.LeftToRight)]
+    public void ACopyStandsOnItsSourceInARightToLeftWindow(bool template, FlowDirection direction)
+    {
+        static Border Striped() => new()
+        {
+            Background = Brushes.Red,
+            Child = new Border { Width = 10, Background = Brushes.Blue, HorizontalAlignment = HorizontalAlignment.Left },
+        };
+        var source = Striped();
+        (source.Width, source.Height, source.Margin, source.FlowDirection) = (50, 50, new Thickness(20, 10, 0, 0), direction);
+        (source.HorizontalAlignment, source.VerticalAlignment) = (HorizontalAlignment.Left, VerticalAlignment.Top);
+        var zone = new Border { Width = 60, Height = 60, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom };
+        Drop.SetGroup(zone, "folders");
+        var window = Show(new Panel { Children = { zone, source } });
+        window.FlowDirection = FlowDirection.RightToLeft;
+        Dispatcher.UIThread.RunJobs();
+        var draggable = PrestoAvalonia.CreateDraggable(source, new()
+        {
+            Carry = new() { ContentTemplate = template ? new FuncDataTemplate<object>((_, _) => Striped()) : null },
+            DropGroup = "folders",
+            DropMiss = DropMiss.ReturnHome,
+        });
+        var before = WindowRect(source, window);
+        Assert.Equal(new Rect(130, 10, 50, 50), before);
+        var pixels = PixelsOf(window).Pixels;
+
+        Hold(window, before.Center);
+        var copy = CopyIn(window)!;
+        Assert.Equal(before, WindowRect(copy, window));
+        Assert.Equal(pixels, PixelsOf(window).Pixels);
+
+        window.MouseMove(new Point(30, 170));
+        Frames.Advance(20);
+        Assert.Equal(before.Translate(new Point(30, 170) - before.Center), WindowRect(copy, window));
+        Assert.Same(zone, draggable.Zone);
+
+        window.MouseMove(new Point(100, 100));
+        Frames.Advance(20);
+        Assert.Null(draggable.Zone);
+        source.Margin = new Thickness(60, 30, 0, 0);
+        Dispatcher.UIThread.RunJobs();
+        window.MouseUp(new Point(100, 100), MouseButton.Left);
+        var last = default(Rect);
+        for (var i = 0; i < 300 && copy.IsAttachedToVisualTree(); i++)
+        {
+            last = WindowRect(copy, window);
+            Frames.Advance(20);
+        }
+        Assert.False(copy.IsAttachedToVisualTree());
+        AssertNear(new Rect(90, 30, 50, 50), last);
+    }
+
+    [AvaloniaFact]
+    public void ATemplateInPlaceOfATextBlockFlowsRightToLeft()
+    {
+        var source = new TextBlock { Text = "ab", Width = 50, Height = 20, Background = Brushes.Red, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        var start = new Border { Width = 10, HorizontalAlignment = HorizontalAlignment.Left };
+        var window = Show(new Panel { Children = { source } });
+        window.FlowDirection = FlowDirection.RightToLeft;
+        Dispatcher.UIThread.RunJobs();
+        PrestoAvalonia.CreateDraggable(source, new() { Carry = new() { ContentTemplate = new FuncDataTemplate<object>((_, _) => start) } });
+
+        Hold(window, new Point(175, 10));
+
+        Assert.Equal(new Rect(150, 0, 50, 20), WindowRect(CopyIn(window)!, window));
+        Assert.Equal(new Rect(190, 0, 10, 20), WindowRect(start, window));
     }
 }

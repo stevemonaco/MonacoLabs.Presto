@@ -143,6 +143,21 @@ public sealed class LottieRenderThreadTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void AnUnplayedTweenOfTheFrameSurvivesItsStart()
+    {
+        var view = LottieViewTests.Place(View(null));
+        var prepared = Presto.Animate(view, new() { ["Frame"] = 7, Duration = 50, Ease = "linear", Autoplay = false });
+
+        view.Playback = new();
+        Moved(view);
+        view.Playback = null;
+        prepared.Play();
+        Play(200);
+
+        Assert.Equal(7, view.Frame);
+    }
+
+    [AvaloniaFact]
     public void ItDrawsItsFinalFrameAndIdlesWhileTheUIThreadIsBlocked()
     {
         var expected = LottieViewTests.Place(new LottieView { Composition = LottieViewTests.Bar(), Frame = 10 });

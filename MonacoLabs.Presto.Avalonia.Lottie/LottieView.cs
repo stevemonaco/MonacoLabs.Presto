@@ -262,7 +262,7 @@ public sealed class LottieView : PrestoImageBase
     private void AttachVisual(CompositionVisual element, LottieComposition composition, AnimationBuilder frames)
     {
         // As a tween on the UI thread would, it replaces any running one, whose next write would otherwise stop it.
-        Presto.Remove(this, property: nameof(Frame));
+        Presto.RemoveRunning(this, nameof(Frame));
         HoldFrame();
         _player ??= new LottiePlayerHandle(composition);
         Handler = new(_player.Retain(), Frame, Presto.Engine.OwnDefaults with { }, CompleteOnRenderThread);

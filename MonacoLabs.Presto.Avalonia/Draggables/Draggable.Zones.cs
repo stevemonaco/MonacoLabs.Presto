@@ -119,5 +119,5 @@ public sealed partial class Draggable
     private bool Accepts(Control zone) => _parameters.CanDrop?.Invoke(this, zone) ?? true;
 
     private static Rect? Drawn(Visual visual, Visual within) =>
-        visual.TransformToVisual(within) is { } transform ? new Rect(visual.Bounds.Size).TransformToAABB(transform) : null;
+        OverlayLayers.Between(visual, within) is { } transform ? new Rect(visual.Bounds.Size).TransformToAABB(transform) : null;
 }

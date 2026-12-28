@@ -82,10 +82,7 @@ internal sealed class Additive(Engine engine)
         {
             for (var tween = siblings._tail; tween != null && tween != siblings._head; tween = tween._prevAdd)
             {
-                var root = tween.Parent;
-                while (root.Parent != null)
-                    root = root.Parent;
-                if (!root.Paused)
+                if (!Timer.RootOf(tween.Parent).Paused)
                     return false;
             }
         }

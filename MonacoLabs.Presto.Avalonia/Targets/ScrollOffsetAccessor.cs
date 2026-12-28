@@ -78,6 +78,6 @@ internal sealed class ScrollOffsetAccessor : IPropertyAccessor
         if (writer.Wrote(this, _horizontal, value) || writer.Clamped(this, _horizontal, value))
             return;
         Release(scroller);
-        Presto.Remove(scroller, property: _horizontal ? "ScrollX" : "ScrollY");
+        Presto.RemoveRunning(scroller, _horizontal ? "ScrollX" : "ScrollY");
     }
 }

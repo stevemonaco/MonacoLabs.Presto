@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Media;
 using Timer = MonacoLabs.Presto.Timer;
 
 namespace MonacoLabs.Presto.Compositor;
@@ -24,15 +25,15 @@ internal sealed class ParticleOverlay
     {
         Top = top;
         _layer = layer;
-        var origin = layer.TranslatePoint(default, top) ?? default;
-        Canvas.SetLeft(Host, -origin.X);
-        Canvas.SetTop(Host, -origin.Y);
+        var origin = default(Point).Transform(OverlayLayers.ToLayer(top, layer) ?? Matrix.Identity);
+        Canvas.SetLeft(Host, origin.X);
+        Canvas.SetTop(Host, origin.Y);
         Resize(null, null);
         top.SizeChanged += Resize;
         layer.Children.Add(Host);
     }
 
-    internal CompositorCanvas Host { get; } = new() { Scene = new ParticleScene(), IsHitTestVisible = false };
+    internal CompositorCanvas Host { get; } = new() { Scene = new ParticleScene(), IsHitTestVisible = false, FlowDirection = FlowDirection.LeftToRight };
 
     internal TopLevel Top { get; }
 

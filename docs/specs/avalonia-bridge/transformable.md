@@ -107,8 +107,8 @@ Direct manipulation of one control: one pointer pans it, two pan, pinch-zoom and
 
 ### Pan bounds
 
-- **BRIDGE-TRANSFORMABLE-022** — The pan bounds shall be computed from the axis-aligned box of the target scaled and rotated about its `RenderTransformOrigin`, against `Container`'s box translated into the parent (the parent's own bounds when `Container` is null or cannot be translated).
-  - Tests: `TransformMathTests.RotatedBoundsUseTheAxisAlignedBox`
+- **BRIDGE-TRANSFORMABLE-022** — The pan bounds shall be computed from the axis-aligned box of the target scaled and rotated about its `RenderTransformOrigin`, against the axis-aligned box `Container` is drawn at in the parent's coordinates, also when it is beside the parent and mirrored or scaled (the parent's own bounds when `Container` is null or cannot be translated).
+  - Tests: `TransformMathTests.RotatedBoundsUseTheAxisAlignedBox`, `TransformableTests.AFlightFramesItsAreaInAContainerMirroredOrScaledBesideIt`
 - **BRIDGE-TRANSFORMABLE-023** — Under `PanBounds.Contain`, content larger than the container shall be kept covering it, and on an axis where it is smaller it shall be centered.
   - Tests: `TransformMathTests.ContainKeepsLargerContentCoveringTheContainer`, `TransformMathTests.ContainCentersContentSmallerThanTheContainer`
 - **BRIDGE-TRANSFORMABLE-024** — Under `PanBounds.Inside`, content shall be kept within the container; on an axis where it is larger it shall fall back to covering the container.

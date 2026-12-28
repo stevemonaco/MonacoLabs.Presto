@@ -94,7 +94,7 @@ depends:
 ### Shared pieces
 
 - **BRIDGE-MORPH-029** — When an element of the new content has the `Key` of an element of the content it replaces, it shall glide from the place and size of that element to its own, in step with the shape, and land there exactly. The place is measured from the point of the surface its alignment holds still, so the glide holds while the surface resizes.
-  - Tests: `MorphSurfaceKeyTests.APieceWithAKeyInBothContentsGlidesOnTheShapesSpringAndLandsExactly`, `MorphSurfaceKeyTests.AKeySetInATemplateGlides`
+  - Tests: `MorphSurfaceKeyTests.APieceWithAKeyInBothContentsGlidesOnTheShapesSpringAndLandsExactly`, `MorphSurfaceKeyTests.AKeySetInATemplateGlides`, `MorphSurfaceKeyTests.APieceStandsWhereItsElementWasDrawnUnderEitherFlowDirection`
 - **BRIDGE-MORPH-030** — During a glide only the arriving element shall be drawn, above both contents and clipped to the surface, without its content's opacity, blur or scale, and at full opacity unless it left a content or a fade that was part way, whose opacity it shall start from.
   - Tests: `MorphSurfaceKeyTests.TheArrivingPieceIsWhatIsDrawnAndItsContentFadesAroundIt`, `MorphSurfaceKeyTests.APieceWithAKeyInBothContentsGlidesOnTheShapesSpringAndLandsExactly`, `MorphSurfaceKeyTests.AnInterruptionByAContentWithoutTheKeyFadesThePieceFromWhereItIsDrawn`
 - **BRIDGE-MORPH-031** — When the two elements differ in shape, the arriving one shall start at the top left corner and height of the other and keep its own proportions throughout.

@@ -76,6 +76,32 @@ public sealed class TextPathTests : BridgeTestBase
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(FlowDirection.LeftToRight, FlowDirection.RightToLeft, 1)]
+    [InlineData(FlowDirection.RightToLeft, FlowDirection.LeftToRight, 1)]
+    [InlineData(FlowDirection.LeftToRight, FlowDirection.LeftToRight, 2)]
+    public void CharactersSitOnAMirroredOrScaledShape(FlowDirection direction, FlowDirection shapeDirection, double scale)
+    {
+        var (block, canvas) = Laid("M0,20 L120,60");
+        var shape = (Path)canvas.Children[0];
+        canvas.FlowDirection = direction;
+        (shape.FlowDirection, shape.RenderTransform) = (shapeDirection, new ScaleTransform(scale, scale));
+        Dispatcher.UIThread.RunJobs();
+        Frames.Advance(16);
+
+        var window = TopLevel.GetTopLevel(canvas)!;
+        var toWindow = shape.TransformToVisual(window)!.Value;
+        var (start, end) = (new Point(0, 20) * toWindow, new Point(120, 60) * toWindow);
+        var along = (end - start) / Point.Distance(start, end);
+        var advance = 0.0;
+        foreach (var piece in Chars(block))
+        {
+            var expected = start + (along * (advance + (piece.Bounds.Width / 2)) * scale);
+            Assert.InRange(Point.Distance(expected, CenterIn(piece, window)), 0, Tolerance * 2);
+            advance += piece.Bounds.Width;
+        }
+    }
+
     [AvaloniaFact]
     public void AlignAnchorsTheTextAtTheOffsetAndShiftLiftsItOffTheContour()
     {

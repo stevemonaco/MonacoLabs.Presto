@@ -71,7 +71,7 @@ Six attached properties give MVVM navigation connected animations with no code-b
 - **BRIDGE-CONNECTED-008** — While an element with a `Key` is present, it shall record its on-screen layout slot on every layout pass, so the pass that hides it does not overwrite the slot.
   - Tests: `ConnectedTests.AContentSwapFliesOutOfAScrolledList`, `ConnectedTests.AListAndAReaderThatStayInTheTreeFlyBothWaysWhicheverIsFlippedFirst`
 - **BRIDGE-CONNECTED-009** — When a keyed element whose `Role` is not `Destination` stops being present and no other present element holds its key, it shall prepare the key from its last recorded slot moved by its render-transform translation and its live transition's offset and scale, so leaving mid-flight flies the next arrival from where it was drawn.
-  - Tests: `ConnectedTests.AContentSwapFliesTheArrivingElementFromWhereTheLeavingOneWasDrawn`, `ConnectedTests.LeavingMidFlightFliesTheNextArrivalFromWhereTheLeavingElementWasDrawn`, `ConnectedTests.AReaderOpenedFromAVirtualizedRowAndClosedMidFlightFliesBackFromWhereItWasDrawnAndLeavesNothingLive`, `ConnectedTests.ADestinationFliesFromTheSourceAndShowsAtRestWhenRebuilt`, `ConnectedTests.AListAndAReaderThatStayInTheTreeFlyBothWaysWhicheverIsFlippedFirst`, `ConnectedTests.ARowWhoseItemOrWholeListLeavesPreparesItsKey`
+  - Tests: `ConnectedTests.AContentSwapFliesTheArrivingElementFromWhereTheLeavingOneWasDrawn`, `ConnectedTests.LeavingMidFlightFliesTheNextArrivalFromWhereTheLeavingElementWasDrawn`, `ConnectedTests.AReaderOpenedFromAVirtualizedRowAndClosedMidFlightFliesBackFromWhereItWasDrawnAndLeavesNothingLive`, `ConnectedTests.ADestinationFliesFromTheSourceAndShowsAtRestWhenRebuilt`, `ConnectedTests.AListAndAReaderThatStayInTheTreeFlyBothWaysWhicheverIsFlippedFirst`, `ConnectedTests.ARowWhoseItemOrWholeListLeavesPreparesItsKey`, `ConnectedTests.AFlightInARightToLeftWindowStartsWhereTheElementWasDrawn`
 - **BRIDGE-CONNECTED-027** — A key prepared by an element with `MotionOut` shall carry a copy of it, taken as the element leaves, to the arrival that claims the key.
   - Tests: `ConnectedTests.AFlightTakesTheArrivingMotionThenTheLeavingMotionOutThenTheDefault`, `ConnectedTests.ChangingTheMotionOutAfterTheElementLeftDoesNotChangeTheFlight`
 - **BRIDGE-CONNECTED-010** — When another present element still holds the key, whatever its `Role`, a leaving keyed element shall prepare nothing.
@@ -215,4 +215,4 @@ Six attached properties give MVVM navigation connected animations with no code-b
 
 ## Open items
 
-None.
+- A flight between two views of different `FlowDirection`s starts in the wrong place: a layout transition measures a slot by adding up layout offsets, which ignores that one of them is mirrored (seen headless with a left-to-right view in a right-to-left window).

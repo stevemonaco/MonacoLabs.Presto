@@ -4,8 +4,8 @@ using Avalonia.VisualTree;
 namespace MonacoLabs.Presto;
 
 /// <summary>
-/// The way from where an element left up to its ghost's layer: where each visual on it stands follows layout, and keeps the render
-/// transforms of the moment the exit started, as a ghost is drawn outside whatever slides afterwards.
+/// The way from where an element left up to its ghost's layer: where each visual on it stands follows layout, its mirroring
+/// included, and keeps the render transforms of the moment the exit started, as a ghost is drawn outside whatever slides afterwards.
 /// </summary>
 internal sealed class GhostPath
 {
@@ -18,19 +18,21 @@ internal sealed class GhostPath
         for (var visual = anchor; visual != layer && visual.GetVisualParent() is { } parent; visual = parent)
         {
             var toParent = visual.TransformToVisual(parent) ?? Matrix.Identity;
-            _steps.Add((visual, toParent * Matrix.CreateTranslation(-visual.Bounds.Position)));
+            _steps.Add((visual, Mirror(visual) * toParent * Matrix.CreateTranslation(-visual.Bounds.Position)));
         }
     }
 
-    /// <summary>The top left corner of <paramref name="visual"/> in the layer, or null once it has left it.</summary>
-    public Point? OriginOf(Visual visual)
+    /// <summary>The transform from <paramref name="visual"/> to the layer, or null once it has left it.</summary>
+    public Matrix? ToLayer(Visual visual)
     {
         var start = _steps.FindIndex(step => step.Visual == visual);
         if (start < 0 || !_layer.IsVisualAncestorOf(visual))
-            return visual.TranslatePoint(default, _layer);
-        var at = default(Point);
+            return visual.TransformToVisual(_layer);
+        var toLayer = Matrix.Identity;
         for (var i = start; i < _steps.Count; i++)
-            at = _steps[i].Transform.Transform(at) + _steps[i].Visual.Bounds.Position;
-        return at;
+            toLayer *= Mirror(_steps[i].Visual) * _steps[i].Transform * Matrix.CreateTranslation(_steps[i].Visual.Bounds.Position);
+        return toLayer;
     }
+
+    private static Matrix Mirror(Visual visual) => OverlayLayers.Mirror(visual.HasMirrorTransform, visual.Bounds.Width);
 }

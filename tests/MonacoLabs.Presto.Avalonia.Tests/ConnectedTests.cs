@@ -35,6 +35,23 @@ public sealed class ConnectedTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void AFlightInARightToLeftWindowStartsWhereTheElementWasDrawn()
+    {
+        const string key = nameof(AFlightInARightToLeftWindowStartsWhereTheElementWasDrawn);
+        var host = ShowHost(View(Keyed(key, Brushes.Blue), 10, 50));
+        WindowOf(host).FlowDirection = FlowDirection.RightToLeft;
+        Tick();
+        var drawn = Extent(host, Colors.Blue)!.Value;
+        Assert.Equal(new Rect(110, 50, 40, 20), drawn);
+
+        var arriving = Keyed(key, Brushes.Red, ConnectedRecipes.Held);
+        host.Content = View(arriving, 80, 130);
+        Tick();
+
+        Assert.Equal(drawn, Box(arriving));
+    }
+
+    [AvaloniaFact]
     public void AContentSwapFliesOutOfAScrolledList()
     {
         var scroller = new ScrollViewer

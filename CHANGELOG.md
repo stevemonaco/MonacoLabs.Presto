@@ -37,11 +37,13 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ### Fixed
 
+- A page navigation turned back mid-flight brings the returning page from where it stands to rest, on either thread, where the page jumped and snapped at the end, or stayed blank until then under `PageSharedAxis` and `PageFadeThrough`.
 - An app no longer ends some time after it first builds a shader program or asks `ShaderSupport` where SkiaSharp's native library is missing or does not match. Shaders draw their fallback there.
 - On an Avalonia that draws with its own Skia bindings (NSkia, a draft for 12.3) instead of SkiaSharp, or with a renderer that only lends out a SkiaSharp surface (its Impeller draft), an app keeps running and each effect takes the fallback it has on a renderer that is not Skia: `Glass` is a frosted panel, and filters and shaders do not draw, nor do outline effects on NSkia. There, reading a text outline ended the app, and `Glass`, filters and blends drew flat or not at all.
 - A playing compositor animation moved to its end, by `Complete` or a `Seek`, stops there at once, as on the UI thread. A `Seek` back in the same turn was undone on the next frame.
 - `Reverse`, `Alternate` and `Play` turn any timer round where it stands. An infinite alternating timer, which they used to leave running or make jump, now turns round, without firing `OnPause`, and a timer with a `LoopDelay` no longer jumps.
 - `Resume` on a canceled timer that has not reached its end revives it, as `Seek` does: it clears `Canceled`, and a newer animation of the same property takes over from it again.
+- `Presto.Remove(target)` also reaches animations that are paused or were never played, timelines included, which went on moving the target once resumed. A paused animation with `Composition.Overlap`, or one still waiting for its start with `ImmediateRender = false`, has to be named as `renderable`.
 - A callback that moves its own timer or timeline (`Seek`, `Restart`, `Reset`, `Complete`, `Revert`) ends the render that fired it. `Restart` or `Seek(0)` in the last `OnUpdate` plays again instead of completing at 0, and `Complete` in `OnUpdate` completes once instead of overflowing the stack or leaving `Completed` false.
 - `Pause`, `Cancel` and `Revert` from a callback that a `Seek` fires stick, and seeking a playing timer to its end leaves it `Completed` and `Paused` at once.
 - `ThenOrCancel` completes when the animation completes, whatever its `OnComplete` does, on either thread. A callback that started the next animation of the same property, called `Revert` or `Cancel`, or threw canceled the wait or left it hanging.
@@ -107,6 +109,15 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - A new animation takes its property over from one that is slowed (by its `Speed` or the engine's), was paused for a while, was seeked back or plays backwards. The older one could go on underneath and leave the property on its own end value once the new one finished or was canceled, such as an element stuck at a `Motion` state's scale after its thread changed in slow motion.
 - A looping timeline no longer takes a property back on its next iteration once a new animation has replaced it, as a looping animation does not. Its other children loop on.
 - Tab skips the content of a collapsed `Pane`, where it went to controls nobody could see. A control that has the focus as its pane collapses keeps it, and Tab goes on from there to what is outside.
+- In a right-to-left window, or one that mixes directions, a `Presence` exit plays over its control's place and moves the way the control would have. It drew off screen.
+- In a right-to-left window `ThemeReveal` covers its surface and, like `CircularReveal(from)`, opens from the control it is given, `Confetti`, `Sparkles` and `Burst` play on their anchor, and a `Carry` copy stands on its source. Each was drawn on the wrong side of the window.
+- A page opened again with `PageBloom` before its children had risen in shows them, where they stayed invisible or half faded for good.
+- In a right-to-left window the exit of an item removed from a list moves the way its row would have, and several leave from the right first. They moved and were ordered as in a left-to-right window.
+- Text in an exit keeps its alignment. Centered or right-aligned text, and all text in a right-to-left window, could jump to the left edge of its box as the exit began.
+- In a right-to-left window `Modal.Open(from)` reveals from the control it is given, and `Selection.Indicator` lies on the selected item. Each was drawn on the wrong side, or the indicator was hidden.
+- In a right-to-left window `PopoverIn` and `PopoverOut` slide a popup out of and back into its anchor from the side it stands on, and the exit of a `ToolTip`, or of a `Popup` closed by light dismiss, moves the way the popup would have.
+- A `Transformable` stays in its `Container`, `TextPath` puts text on its shape, and `PointerOffsetValue` and `PointerProximityValue` measure from their control, also when the container, the shape or the tracked surface stands beside it and is mirrored or scaled.
+- `WriteIn`, `Typewriter` and `MorphText` complete at once, and a held `WriteIn` reverts, when the block's `Text` is set from elsewhere or its font or `FlowDirection` changes mid-effect, and `Typewriter` also when the block is resized. The block shows its current text, where it was left in pieces with the effect paused.
 
 ## [0.7.0-preview.1] - 2026-12-26
 

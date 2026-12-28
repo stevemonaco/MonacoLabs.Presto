@@ -205,8 +205,8 @@ Makes a bound property ease to each new value instead of jumping to it (≈ Comp
   - Tests: `MotionValueSourceTests.DraggableValuesFollowADragAndTheReleaseSpring`, `MotionValueSourceTests.ObserverAndDraggableValuesFreezeOnRevert`
 - **BRIDGE-FOLLOW-061** — `PrestoAvalonia.PointerProximityValue` shall start at 0 and hold 1 − clamp(d ÷ `radius`, 0, 1), where d is the distance in DIPs from the pointer to the control's layout bounds (0 inside them), or to their center when `fromCenter` is true, both translated into the tracking surface.
   - Tests: `PointerProximityValueTests.ProximityFallsOffLinearlyFromTheEdgeOrTheCenter`
-- **BRIDGE-FOLLOW-062** — `PrestoAvalonia.PointerOffsetValue` shall start at 0 and hold the pointer's position minus the center of the control's layout bounds along `axis`, in DIPs, translated into the tracking surface.
-  - Tests: `PointerProximityValueTests.OffsetsAreThePointerMinusTheCenterOnEachAxis`
+- **BRIDGE-FOLLOW-062** — `PrestoAvalonia.PointerOffsetValue` shall start at 0 and hold the pointer's position minus the center of the control's layout bounds along `axis`, in DIPs, translated into the tracking surface, also when the surface is beside the control and mirrored or scaled.
+  - Tests: `PointerProximityValueTests.OffsetsAreThePointerMinusTheCenterOnEachAxis`, `PointerProximityValueTests.TheyAreMeasuredFromTheControlAsDrawnOverAMirroredOrScaledSurfaceBesideIt`
 - **BRIDGE-FOLLOW-063** — The tracking surface shall be `over` when given, otherwise the control's `TopLevel`, resolved when the control first attaches if it is not yet in the visual tree.
   - Tests: `PointerProximityValueTests.TheValuesReadZeroOutsideTheirSurface`, `PointerProximityValueTests.AValueMadeBeforeAttachTracksItsTopLevelOnceAttached`
 - **BRIDGE-FOLLOW-064** — A pointer proximity or offset value shall receive pointer moves on its surface through a tunnel handler that also sees handled events, so a child that handles or captures the pointer does not hide it.

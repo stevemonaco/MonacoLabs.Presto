@@ -1,7 +1,9 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -71,9 +73,10 @@ internal sealed class ExitGhost
     /// A <see cref="TextBlock"/> or <see cref="Controls.AnimatedText"/> with <see cref="TextReveal.PiecesProperty"/> leaves as one ghost per piece, the exit's
     /// targets in reading order, unless <paramref name="exit"/> is a reduced form or there are more than <see cref="PieceGhosts.Max"/>.
     /// The exit plays on <paramref name="thread"/>, or the one <paramref name="element"/> asks for when null, but always on the UI thread for pieces.
+    /// The ghost is mirrored as <paramref name="mirrored"/> says, or as <paramref name="anchor"/> is when null.
     /// </summary>
     /// <returns>Null when there is nothing to draw or nowhere to draw it.</returns>
-    public static ExitGhost? Place(Control element, Visual anchor, Point position, AnimationBuilder exit, Action? dismissed, AnimationThread? thread = null)
+    public static ExitGhost? Place(Control element, Visual anchor, Point position, AnimationBuilder exit, Action? dismissed, AnimationThread? thread = null, bool? mirrored = null)
     {
         var size = element.Bounds.Size;
         if (size.Width <= 0 || size.Height <= 0 || TopLevel.GetTopLevel(anchor) is not { } top || OverlayLayers.Of(anchor) is not { } overlay)
@@ -86,6 +89,8 @@ internal sealed class ExitGhost
         var parameters = exit.Resolve() with { HostLifetime = null };
         var context = element.DataContext;
         var depth = 0d;
+        // Mirrored as the element's parent is, so what the exit moves goes the way it would have moved the element.
+        mirrored ??= OverlayLayers.IsMirrored(anchor);
         Control ghost = null!;
         Image[] ghosts = [];
         var split = false;
@@ -93,6 +98,9 @@ internal sealed class ExitGhost
         {
             Styled(element, anchor, () =>
             {
+                // Cut from its parent, a removed branch still has the mirroring it had there.
+                InvalidateMirrorTransform(element.GetSelfAndVisualAncestors().Last());
+                LayOutText(element);
                 depth = Parallax.GetDepth(element);
                 thread ??= PrestoAvalonia.GetThread(element);
                 if (TextReveal.PiecesOf(element) is var pieces and not TextPieces.None && !parameters.IsReducedMotion &&
@@ -115,26 +123,32 @@ internal sealed class ExitGhost
             // An item container leaves with its item, or is recycled for another, so only what is outside it clips the ghost.
             var clipping = ItemContainers.ItemContainerOf(anchor)?.GetVisualParent() ?? anchor;
             var path = new GhostPath(clipping, layer);
-            var from = path.OriginOf(clipping) ?? default;
+            var from = Origin() ?? default;
             var clips = Clips(clipping, layer, top);
             var box = new Canvas { ClipToBounds = clips.Length > 0, Children = { ghost } };
-            // A zero-size canvas draws its children unclipped, so this host lays out the same whether or not the overlay positions it.
-            var host = new Canvas { IsHitTestVisible = false, Children = { box } };
+            var flips = mirrored != OverlayLayers.IsMirrored(layer);
+            // A canvas of no height draws its children unclipped, so this host lays out the same whether or not the overlay positions it.
+            var host = new Canvas { IsHitTestVisible = false, FlowDirection = mirrored.Value ? FlowDirection.RightToLeft : FlowDirection.LeftToRight, Children = { box } };
             Place(from);
             // A scroll moves the anchor and its clip by a layout pass; the handler leaves with the host.
             host.LayoutUpdated += (_, _) =>
             {
-                if (path.OriginOf(clipping) is { } at)
+                if (Origin() is { } at)
                     Place(at);
             };
             overlay.Children.Add(host);
             return new ExitGhost(top, overlay, host, ghosts, exit, parameters, split, onCompositor, dismissed);
 
+            Point? Origin() => path.ToLayer(clipping)?.Transform(default);
+
             void Place(Point at)
             {
-                var clip = Clip(clips, path);
-                Canvas.SetLeft(ghost, drawnAt.X + at.X - from.X - clip.X);
-                Canvas.SetTop(ghost, drawnAt.Y + at.Y - from.Y - clip.Y);
+                host.Width = layer.Bounds.Width;
+                var toHost = OverlayLayers.Mirror(flips, host.Width);
+                var clip = Clip(clips, path, toHost);
+                var stands = (drawnAt + at - from).Transform(toHost);
+                Canvas.SetLeft(ghost, stands.X - clip.X);
+                Canvas.SetTop(ghost, stands.Y - clip.Y);
                 box.Width = clip.Width;
                 box.Height = clip.Height;
                 Canvas.SetLeft(box, clip.X);
@@ -158,7 +172,7 @@ internal sealed class ExitGhost
         if (!s_open.TryGetValue(key, out var batch))
             s_open[key] = batch = [];
         _box = new Rect(at, element.Bounds.Size);
-        _rightToLeft = anchor.FlowDirection == FlowDirection.RightToLeft;
+        _rightToLeft = _host.FlowDirection == FlowDirection.RightToLeft;
         _order = batch.Count == 0 ? 0 : batch[^1]._order + 1;
         _batch = batch;
         _element = element;
@@ -198,14 +212,13 @@ internal sealed class ExitGhost
         failure?.Throw();
     }
 
-    // Only just added to the overlay, the ghosts have no layout yet to measure.
+    // Only just added to the overlay, the ghosts have no layout yet to measure, nor may the layer, whose width a right-to-left window mirrors them about.
     private static void LayOut(List<ExitGhost> batch)
     {
-        foreach (var ghost in batch)
-        {
-            ghost._host.Measure(Size.Infinity);
-            ghost._host.Arrange(new Rect(ghost._host.DesiredSize));
-        }
+        var layer = batch[0]._overlay;
+        var size = layer.FindAncestorOfType<VisualLayerManager>()!.Bounds.Size;
+        layer.Measure(size);
+        layer.Arrange(new Rect(size));
         foreach (var ghost in batch)
         {
             // An origin that left with the batch, or whose content did, is where its ghost stands.
@@ -365,6 +378,21 @@ internal sealed class ExitGhost
         }
     }
 
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = nameof(InvalidateMirrorTransform))]
+    private static extern void InvalidateMirrorTransform(Visual visual);
+
+    // Losing its inherited values has invalidated the text, which draws left-aligned until it is measured again.
+    private static void LayOutText(Control element)
+    {
+        foreach (var block in element.GetSelfAndVisualDescendants().OfType<TextBlock>())
+        {
+            if (block.IsMeasureValid || LayoutInformation.GetPreviousMeasureConstraint(block) is not { } constraint || LayoutInformation.GetPreviousArrangeBounds(block) is not { } slot)
+                continue;
+            block.Measure(constraint);
+            block.Arrange(slot);
+        }
+    }
+
     private static (Visual Visual, Size Size)[] Clips(Visual anchor, VisualLayerManager layer, TopLevel top)
     {
         var clips = new List<(Visual, Size)>();
@@ -380,17 +408,18 @@ internal sealed class ExitGhost
     }
 
     /// <summary>
-    /// The intersection of <paramref name="clips"/> where <paramref name="path"/> has them stand now in its layer, empty when there
-    /// are none. Each keeps the size it had when the exit started, so a list shrinking as the element leaves does not cut off its ghost.
+    /// The intersection of <paramref name="clips"/> where <paramref name="path"/> has them stand now in its layer, mapped by
+    /// <paramref name="toHost"/>, empty when there are none. Each but the window keeps the size it had when the exit started, so a list
+    /// shrinking as the element leaves does not cut off its ghost.
     /// </summary>
-    private static Rect Clip((Visual Visual, Size Size)[] clips, GhostPath path)
+    private static Rect Clip((Visual Visual, Size Size)[] clips, GhostPath path, Matrix toHost)
     {
         Rect? clip = null;
         foreach (var (visual, size) in clips)
         {
-            if (path.OriginOf(visual) is not { } origin)
+            if (path.ToLayer(visual) is not { } toLayer)
                 continue;
-            var box = new Rect(origin, size);
+            var box = new Rect(visual is TopLevel ? visual.Bounds.Size : size).TransformToAABB(toLayer * toHost);
             clip = clip?.Intersect(box) ?? box;
         }
         return clip ?? default;

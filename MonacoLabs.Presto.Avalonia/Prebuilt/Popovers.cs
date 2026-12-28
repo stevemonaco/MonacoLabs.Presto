@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 
 namespace MonacoLabs.Presto.Prebuilt;
@@ -57,17 +58,19 @@ public static class Popovers
             return Edge.Top;
         var preferred = Preferred(popup.Placement);
         if ((popup.PlacementTarget ?? popup.Parent as Control) is not { } anchor || TopLevel.GetTopLevel(anchor) is not { } top ||
-            anchor.TranslatePoint(default, top) is not { } anchorAt)
+            anchor.TransformToVisual(top) is not { } toTop)
         {
             return preferred;
         }
 
         TopLevel.GetTopLevel(presenter)?.UpdateLayout();
-        var at = new Rect(anchorAt, anchor.Bounds.Size);
+        // A right-to-left popup is mirrored, its placement included, so every box is compared in a mirrored window.
+        var toPopup = OverlayLayers.Mirror(popup.FlowDirection == FlowDirection.RightToLeft, 0);
+        var at = new Rect(anchor.Bounds.Size).TransformToAABB(toTop * toPopup);
         if (placed && presenter.GetVisualParent() is { } parent)
         {
             // Through the screen, since a native popup is not in the anchor's window.
-            var shown = new Rect(top.PointToClient(parent.PointToScreen(presenter.Bounds.Position)), presenter.Bounds.Size);
+            var shown = new Rect(top.PointToClient(parent.PointToScreen(presenter.Bounds.Position)) * toPopup, presenter.Bounds.Size);
             Edge? across = shown.Top >= at.Bottom - 1 ? Edge.Top : shown.Bottom <= at.Top + 1 ? Edge.Bottom : null;
             Edge? along = shown.Left >= at.Right - 1 ? Edge.Left : shown.Right <= at.Left + 1 ? Edge.Right : null;
             if ((preferred is Edge.Left or Edge.Right ? along ?? across : across ?? along) is { } edge)
@@ -79,9 +82,9 @@ public static class Popovers
             return preferred;
         // An overlay popup fits its window and a native one its screen; one not hosted yet is taken to be hosted as last time.
         var overlay = TopLevel.GetTopLevel(presenter) is { } host ? host == top : popup.IsUsingOverlayLayer;
-        var area = !overlay && top.Screens?.ScreenFromVisual(anchor) is { } screen
+        var area = (!overlay && top.Screens?.ScreenFromVisual(anchor) is { } screen
             ? new Rect(top.PointToClient(screen.WorkingArea.TopLeft), top.PointToClient(screen.WorkingArea.BottomRight))
-            : new Rect(top.ClientSize);
+            : new Rect(top.ClientSize)).TransformToAABB(toPopup);
         return side switch
         {
             Edge.Top when at.Bottom + size.Height > area.Bottom && at.Top - size.Height >= area.Top => Edge.Bottom,

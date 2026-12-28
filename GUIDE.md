@@ -1169,7 +1169,8 @@ Each cleans up however it ends, as `MorphText` does: canceled, the block shows t
 text from before. A canceled `Shatter` leaves the block as faded as it stands.
 
 To play one inside a longer timeline, pass `hold: true`: it keeps its pieces, so the timeline can be sought and reversed
-through it, and gives the block back when it or its scope is reverted or the block leaves the window. A block holds one
+through it, and gives the block back when it or its scope is reverted or the block leaves the window. Text set from
+elsewhere also reverts a held `WriteIn` or `MorphGlyphs`, as a new font does a `WriteIn`. A block holds one
 effect at a time, so a second one reverts the first. Held shards draw in the nearest adorner layer, past any
 `ClipToBounds` around the block; put a `VisualLayerManager` inside the clipping element to clip them. To keep any of
 these effects under a sheet or a modal, see [Motion behind an overlay](#motion-behind-an-overlay).

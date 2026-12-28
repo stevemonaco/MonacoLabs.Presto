@@ -198,7 +198,7 @@ internal static class Composer
             return;
 
         var additive = engine.Additive;
-        if (AdditiveProperties(tween) is not { } additiveProperties || !additiveProperties.TryGetValue(tween.Property, out var additiveSiblings))
+        if (AdditiveProperties(tween.Target, engine) is not { } additiveProperties || !additiveProperties.TryGetValue(tween.Property, out var additiveSiblings))
             return;
 
         // One already out of the group may have been given new ends since.
@@ -231,14 +231,14 @@ internal static class Composer
             additive.Parked.Remove(tween.Target);
     }
 
-    private static Dictionary<string, TweenSiblings>? AdditiveProperties(Tween tween)
+    private static Dictionary<string, TweenSiblings>? AdditiveProperties(object target, Engine engine)
     {
-        var additive = tween.Parent.OwnerEngine.Additive;
-        return additive.Lookups.TryGetValue(tween.Target, out var properties) || additive.Parked.TryGetValue(tween.Target, out properties) ? properties : null;
+        var additive = engine.Additive;
+        return additive.Lookups.TryGetValue(target, out var properties) || additive.Parked.TryGetValue(target, out properties) ? properties : null;
     }
 
     private static Tween? LookupTween(Tween tween) =>
-        AdditiveProperties(tween) is { } properties && properties.TryGetValue(tween.Property, out var siblings) ? siblings._head : null;
+        AdditiveProperties(tween.Target, tween.Parent.OwnerEngine) is { } properties && properties.TryGetValue(tween.Property, out var siblings) ? siblings._head : null;
 
     /// <summary>
     /// Where the property of an additive <paramref name="tween"/> stands without what other tweens add: its group's base plus the
@@ -300,6 +300,38 @@ internal static class Composer
         AddAmount(LookupTween(tween)!, tween._number, tween._numbers, 1);
         tween._number = 0;
         Array.Clear(tween._numbers);
+    }
+
+    /// <summary>Strips <paramref name="targets"/> from every animation on <paramref name="engine"/> and from the paused and unplayed ones their sibling lists name.</summary>
+    public static void RemoveTargets(IReadOnlyList<object> targets, Engine engine, string? property)
+    {
+        // Collected before anything is removed, since a cancel unlinks siblings and runs user code.
+        var idleRoots = new HashSet<Timer>();
+        foreach (var target in targets)
+        {
+            var name = string.IsNullOrEmpty(property) ? null : Presto.Canonicalize(target, property);
+            if (engine.ReplaceLookups.TryGetValue(target, out var replaceProperties))
+                CollectIdleRoots(replaceProperties, name, idleRoots);
+            if (AdditiveProperties(target, engine) is { } additiveProperties)
+                CollectIdleRoots(additiveProperties, name, idleRoots);
+        }
+        RemoveTargetsFromRenderable(targets, engine, property);
+        foreach (var root in idleRoots)
+            RemoveTargetsFromRenderable(targets, root, property);
+    }
+
+    private static void CollectIdleRoots(Dictionary<string, TweenSiblings> properties, string? property, HashSet<Timer> idleRoots)
+    {
+        foreach (var (name, siblings) in properties)
+        {
+            if (property != null && name != property)
+                continue;
+            for (var tween = siblings._tail; tween != null; tween = tween._prevRep ?? tween._prevAdd)
+            {
+                if (Timer.RootOf(tween.Parent) is { _running: false, _canceled: false } root)
+                    idleRoots.Add(root);
+            }
+        }
     }
 
     /// <summary>

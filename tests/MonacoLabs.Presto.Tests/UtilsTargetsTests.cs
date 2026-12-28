@@ -249,6 +249,139 @@ public sealed class UtilsTargetsTests : EngineTestBase
     }
 
     [Fact]
+    public void RemoveReachesAPausedAnimation()
+    {
+        var target = new StyleTarget();
+        var animation = Presto.Animate(target, new() { ["X"] = 100, Duration = 1000 });
+        Frames.Advance(100, 10);
+        PauseAndRelease(animation);
+        var x = target.X;
+
+        Presto.Remove(target);
+
+        Assert.True(animation.Canceled);
+        animation.Resume();
+        Frames.Advance(200, 10);
+        Assert.Equal(x, target.X);
+    }
+
+    [Fact]
+    public void RemoveReachesAnAnimationThatWasNeverPlayed()
+    {
+        var target = new StyleTarget();
+        var animation = Presto.Animate(target, new() { ["X"] = 100, Duration = 1000, Autoplay = false });
+
+        Presto.Remove(target);
+
+        Assert.True(animation.Canceled);
+        animation.Play();
+        Frames.Advance(200, 10);
+        Assert.Equal(0, target.X);
+    }
+
+    [Fact]
+    public void RemoveReachesAPausedTimelinesChildren()
+    {
+        StyleTarget removed = new(), kept = new();
+        var tl = Presto.CreateTimeline(new() { Defaults = new() { Duration = 1000 } })
+            .Add(removed, new() { ["X"] = 100 }, 0)
+            .Add(kept, new() { ["X"] = 100, Duration = 500 }, 0);
+        Frames.Advance(100, 10);
+        PauseAndRelease(tl);
+        var x = removed.X;
+
+        Presto.Remove(removed);
+
+        Assert.False(tl.Canceled);
+        Assert.Equal(500, tl.IterationDuration);
+        tl.Resume();
+        Frames.Advance(200, 10);
+        Assert.Equal(x, removed.X);
+        Assert.True(kept.X > x);
+
+        PauseAndRelease(tl);
+        Presto.Remove(kept);
+
+        Assert.True(tl.Canceled);
+        Assert.False(tl._hasChildren);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RemoveReachesAPausedAdditiveAnimation(bool parked)
+    {
+        var target = new StyleTarget();
+        var animation = Presto.Animate(target, new() { ["X"] = 100, Duration = 1000, Composition = Composition.Additive });
+        Frames.Advance(100, 10);
+        PauseAndRelease(animation);
+        if (parked)
+            Presto.Engine.Additive.Park(animation);
+        var x = target.X;
+
+        Presto.Remove(target);
+
+        Assert.True(animation.Canceled);
+        Assert.False(Presto.Engine.Additive.Lookups.ContainsKey(target));
+        Assert.False(Presto.Engine.Additive.Parked.TryGetValue(target, out _));
+        animation.Resume();
+        Frames.Advance(200, 10);
+        Assert.Equal(x, target.X);
+    }
+
+    [Fact]
+    public void RemoveOfOnePropertyLeavesAPausedAnimationsOthers()
+    {
+        var target = new StyleTarget();
+        var animation = Presto.Animate(target, new() { ["X"] = 100, ["Y"] = 100, Duration = 1000 });
+        Frames.Advance(100, 10);
+        PauseAndRelease(animation);
+        var (x, y) = (target.X, target.Y);
+
+        Presto.Remove(target, property: "X");
+
+        Assert.False(animation.Canceled);
+        animation.Resume();
+        Frames.Advance(200, 10);
+        Assert.Equal(x, target.X);
+        Assert.True(target.Y > y);
+    }
+
+    [Fact]
+    public void RemoveMissesAPausedAnimationThatIsInNoSiblingList()
+    {
+        var target = new StyleTarget();
+        var overlapping = Presto.Animate(target, new() { ["X"] = 100, Autoplay = false, Composition = Composition.Overlap });
+        var waiting = Presto.Animate(target, new() { ["Y"] = 100, Autoplay = false, ImmediateRender = false });
+
+        Presto.Remove(target);
+
+        Assert.Equal(1, TestHelpers.GetTweenCount(overlapping));
+        Assert.Equal(1, TestHelpers.GetTweenCount(waiting));
+    }
+
+    [Fact]
+    public void RemoveLeavesAnAnimationThatItsOwnCancelStarts()
+    {
+        var target = new StyleTarget();
+        Animation? next = null;
+        Presto.Animate(target, new() { ["X"] = 100, OnPause = _ => next = Presto.Animate(target, new() { ["X"] = 50, Duration = 100 }) });
+
+        Presto.Remove(target);
+
+        Assert.False(next!.Canceled);
+        Frames.Advance(200, 10);
+        Assert.Equal(50, target.X);
+    }
+
+    private void PauseAndRelease(Timer timer)
+    {
+        timer.Pause();
+        Frames.Advance(16);
+        Assert.False(timer.IsScheduled);
+    }
+
+    [Fact]
     public void GetAnimationsListsTheRunningAnimationsOfATarget()
     {
         var target = new StyleTarget();

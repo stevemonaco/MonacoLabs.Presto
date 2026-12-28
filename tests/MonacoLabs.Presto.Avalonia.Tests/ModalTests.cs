@@ -44,6 +44,24 @@ public sealed class ModalTests : CompositorTestBase
         Assert.True(modal.Backdrop!.Effect is BlurEffect { Radius: > 5 }, $"the backdrop showed {modal.Backdrop.Effect}");
     }
 
+    [AvaloniaTheory]
+    [InlineData(FlowDirection.LeftToRight, FlowDirection.RightToLeft)]
+    [InlineData(FlowDirection.RightToLeft, FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft, FlowDirection.RightToLeft)]
+    public void ItRevealsFromTheOpenerAsDrawnUnderEitherFlowDirection(FlowDirection direction, FlowDirection modalDirection)
+    {
+        var (window, modal, opener) = Stage();
+        opener.Margin = new Thickness(30, 10, 0, 0);
+        (window.FlowDirection, modal.FlowDirection) = (direction, modalDirection);
+        Tick();
+
+        modal.Open(opener);
+        Frames.Advance(100, 20);
+
+        var circle = Assert.IsType<EllipseGeometry>(Panel(modal).Clip);
+        Assert.Equal(Center(opener, window), Panel(modal).TranslatePoint(circle.Rect.Center, window));
+    }
+
     [AvaloniaFact]
     public void AnOutsideClickClosesItAndAnInsideClickDoesNot()
     {

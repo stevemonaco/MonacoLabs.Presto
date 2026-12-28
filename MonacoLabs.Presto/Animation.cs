@@ -457,9 +457,7 @@ public sealed class Animation : Timer
     {
         if (timer._canceled || timer.Completed)
             return false;
-        while (timer.Parent is { } parent)
-            timer = parent;
-        return !timer.Paused;
+        return !RootOf(timer).Paused;
     }
 
     /// <summary>Has every single number tween read the value its property holds now, as something else may have moved it since.</summary>

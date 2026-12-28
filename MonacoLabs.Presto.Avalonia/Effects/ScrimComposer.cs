@@ -16,7 +16,7 @@ namespace MonacoLabs.Presto.Effects;
 /// The opacity kept here is the UI thread's. A compositor animation plays on the same overlay and keeps its own value in its
 /// mirror, so a run taken over on the other thread never draws a second overlay.
 /// </remarks>
-internal sealed class ScrimComposer
+internal sealed class ScrimComposer : IDisposable
 {
     private static readonly ConditionalWeakTable<Visual, ScrimComposer> s_composers = new();
 
@@ -27,6 +27,7 @@ internal sealed class ScrimComposer
     private CompositionSolidColorVisual? _overlay;
     private double _opacity;
     private bool _played;
+    private bool _kept;
 
     private ScrimComposer(Visual visual)
     {
@@ -87,6 +88,23 @@ internal sealed class ScrimComposer
             composer.Show();
     }
 
+    /// <summary>
+    /// Keeps the overlay <paramref name="visual"/> carries on it, at 0 too, until what this returns is disposed, so that a run
+    /// reverted before the one that takes over starts leaves its overlay to it.
+    /// </summary>
+    public static IDisposable? Keep(Visual visual)
+    {
+        if (s_composers.TryGetValue(visual, out var composer))
+            composer._kept = true;
+        return composer;
+    }
+
+    public void Dispose()
+    {
+        _kept = false;
+        Show();
+    }
+
     private void Show()
     {
         if (_opacity > 0)
@@ -101,7 +119,7 @@ internal sealed class ScrimComposer
             _played = false;
         }
         // A compositor animation keeps the overlay it plays on when the UI thread's own run is reverted under it.
-        else if (CompositorRegistry.Holder(_visual, CompositorTrackKind.Scrim) == null)
+        else if (!_kept && CompositorRegistry.Holder(_visual, CompositorTrackKind.Scrim) == null)
         {
             Hide();
         }

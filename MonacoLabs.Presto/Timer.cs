@@ -381,6 +381,13 @@ public class Timer : Clock, IRevertible, IReleasable, IMemberTarget
             timer.OwnerEngine.TimerRevived?.Invoke(timer);
     }
 
+    internal static Timer RootOf(Timer timer)
+    {
+        while (timer.Parent is { } parent)
+            timer = parent;
+        return timer;
+    }
+
     private static void HoldTweens(Timer timer)
     {
         if (timer._hasChildren)

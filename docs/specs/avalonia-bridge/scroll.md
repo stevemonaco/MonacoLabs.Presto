@@ -123,8 +123,8 @@ Everything that moves a `ScrollViewer`'s content apart from observing it: `Scrol
   - Tests: `ScrollShorthandTests.AScrollYTweenLandsExactly`, `ScrollShorthandTests.AScrollXTweenLandsOnAHorizontalScroller`
 - **BRIDGE-SCROLL-023** — After a shorthand tween, the scroller shall still take the wheel and other input.
   - Tests: `ScrollShorthandTests.TheScrollerStillTakesTheWheelAfterwards`
-- **BRIDGE-SCROLL-024** — When an offset change the tween did not write arrives (input or another writer), the bridge shall remove only that scroller's tweens of that axis, leaving the animation's other tweens running.
-  - Tests: `ScrollShorthandTests.UserInputMidFlightCancelsOnlyTheScrollTween`
+- **BRIDGE-SCROLL-024** — When an offset change the tween did not write arrives (input or another writer), the bridge shall remove only that scroller's running tweens of that axis, leaving the animation's other tweens running and an animation that is paused or was never played as it is.
+  - Tests: `ScrollShorthandTests.UserInputMidFlightCancelsOnlyTheScrollTween`, `ScrollShorthandTests.AnUnplayedScrollSurvivesAUserScrollDuringAnother`
 - **BRIDGE-SCROLL-025** — When an extent shrink cuts the tween's last write back to the new `ScrollBarMaximum`, the tween shall keep running, clamped each frame, and move on if the extent regrows.
   - Tests: `ScrollShorthandTests.AnExtentShrinkMidFlightClampsEveryFrameWithoutCanceling`, `ScrollSpikeTests.TheLastWrittenValueAndTheMovedMaximumSeparateOwnWritesClampsAndInput`
 - **BRIDGE-SCROLL-026** — Reverting a shorthand tween shall leave the offset where it is.

@@ -145,7 +145,7 @@ public static class Accordion
             item.PropertyChanged += HandleItemChanged;
             LiftTransitions();
             // Leaving a tree can collapse the item through its styles, and that turn would outlast the detach.
-            Presto.Remove(chevron, property: "Rotate");
+            Presto.RemoveRunning(chevron, "Rotate");
             PrestoAvalonia.Set(chevron, new() { ["Rotate"] = Angle() });
         }
 

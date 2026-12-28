@@ -326,6 +326,21 @@ public sealed class AccordionTests : CompositorTestBase
     }
 
     [AvaloniaFact]
+    public void AnUnplayedTurnOfTheChevronSurvivesALink()
+    {
+        var expander = new Expander { Header = "h", Content = new Border { Height = 60 } };
+        ShowWhite(expander);
+        var chevron = Chevron(expander);
+        var prepared = chevron.Animate(b => b.Rotate(45).Duration(100).Autoplay(false));
+
+        Accordion.SetChevron(chevron, 90);
+        prepared.Play();
+        Run(40);
+
+        Assert.Equal(45, Rotation(chevron), 0.5);
+    }
+
+    [AvaloniaFact]
     public void AChevronOutsideAnItemsTemplateDoesNotMove()
     {
         var chevron = new Border { Width = 10, Height = 10 };

@@ -293,8 +293,8 @@ public sealed class Modal : Control
     private Point? CenterOf(Visual from)
     {
         var center = new Point(from.Bounds.Width / 2, from.Bounds.Height / 2);
-        if (from.TranslatePoint(center, this) is { } at)
-            return at;
+        if (OverlayLayers.Between(from, this) is { } toModal)
+            return center * toModal;
         return TopLevel.GetTopLevel(from) is null || TopLevel.GetTopLevel(this) is null ? null : this.PointToClient(from.PointToScreen(center));
     }
 

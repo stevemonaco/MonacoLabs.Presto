@@ -155,6 +155,17 @@ public abstract class BridgeTestBase : MonacoLabs.Presto.Tests.EngineTestBase
         return (pixels, locked.RowBytes);
     }
 
+    protected static (byte[] Pixels, int Stride) PixelsOf(Window window)
+    {
+        // What was taken out of the tree leaves the scene a frame later.
+        window.CaptureRenderedFrame()?.Dispose();
+        using var frame = window.CaptureRenderedFrame()!;
+        return PixelsOf(frame);
+    }
+
+    /// <summary>The box of <paramref name="visual"/> as drawn in <paramref name="window"/>, mirrored or not.</summary>
+    protected static Rect WindowRect(Visual visual, Visual window) => new Rect(visual.Bounds.Size).TransformToAABB(visual.TransformToVisual(window)!.Value);
+
     /// <summary>Renders two frames so the compositor commits removed visuals, then forces a full GC cycle.</summary>
     protected static void FlushAndCollect(Window window)
     {

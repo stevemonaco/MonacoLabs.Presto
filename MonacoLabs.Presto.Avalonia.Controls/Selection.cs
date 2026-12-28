@@ -221,12 +221,12 @@ public static class Selection
                 _ => null,
             };
             if (row is not { IsEffectivelyVisible: true } || Clipped(row, presenter)
-                || row.GetVisualParent()?.TranslatePoint(row.Bounds.Position, presenter) is not { } at)
+                || row.GetVisualParent()?.TransformToVisual(presenter) is not { } toPresenter)
             {
                 return null;
             }
 
-            var slot = new Rect(at, row.Bounds.Size);
+            var slot = row.Bounds.TransformToAABB(toPresenter);
             if (GetIndicatorMode(_list) == SelectionIndicatorMode.Fill)
                 return slot;
             Indicator.Measure(Size.Infinity);
@@ -238,11 +238,11 @@ public static class Selection
 
         private static bool Clipped(Control row, ItemsPresenter presenter)
         {
-            var corner = new Point(row.Bounds.Width, row.Bounds.Height);
             for (var host = row.GetVisualParent(); host is not null && host != presenter; host = host.GetVisualParent())
             {
-                if (host.ClipToBounds && row.TranslatePoint(corner, host) is { } inside
-                    && (inside.X > host.Bounds.Width + .5 || inside.Y > host.Bounds.Height + .5))
+                if (host.ClipToBounds && row.TransformToVisual(host) is { } toHost
+                    && new Rect(row.Bounds.Size).TransformToAABB(toHost) is var inside
+                    && (inside.Right > host.Bounds.Width + .5 || inside.Bottom > host.Bounds.Height + .5))
                 {
                     return true;
                 }

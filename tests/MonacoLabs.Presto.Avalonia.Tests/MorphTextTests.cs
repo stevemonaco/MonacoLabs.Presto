@@ -93,6 +93,22 @@ public sealed class MorphTextTests : BridgeTestBase
     }
 
     [AvaloniaFact]
+    public void AMorphWhoseLettersAllPairEndsWhenItsTextIsSet()
+    {
+        var block = Shown("Listen");
+        var morph = Recipes.MorphText(block, "Silent", ignoreCase: true);
+        Frames.Advance(100, 10);
+
+        block.Text = "Enlist";
+
+        Assert.True(morph.Completed);
+        Assert.Equal("Enlist", block.Text);
+        Assert.Null(block.Inlines);
+        Assert.Null(TextSplitter.Of(block));
+        Assert.True(double.IsNaN(block.Width));
+    }
+
+    [AvaloniaFact]
     public void UnmatchedOldLettersLeaveAsGhostsThatAreDismissed()
     {
         var block = Shown("cat");

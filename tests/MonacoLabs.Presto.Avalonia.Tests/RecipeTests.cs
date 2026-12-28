@@ -7,9 +7,11 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using MonacoLabs.Presto.Compositor;
 using MonacoLabs.Presto.Controls;
 using MonacoLabs.Presto.Targets;
+using MonacoLabs.Presto.Text;
 using MonacoLabs.Presto.Values;
 
 namespace MonacoLabs.Presto.Tests;
@@ -750,6 +752,26 @@ public sealed class RecipeTests : CompositorTestBase
         RunUntil(() => second.Completed);
         Assert.Equal("Hello", block.Text);
         Assert.Null(block.Inlines);
+    }
+
+    [AvaloniaFact]
+    public void AResizeMidTypewriterCompletesIt()
+    {
+        var block = new TextBlock { Text = "Hello" };
+        var window = Show(block);
+        var typed = Recipes.Typewriter(block, charDelay: 1000);
+        Frames.Advance(100, 10);
+
+        window.Width = 120;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(typed.Completed);
+        Frames.Advance(200, 10);
+
+        Assert.True(typed.Completed);
+        Assert.Equal("Hello", block.Text);
+        Assert.Null(block.Inlines);
+        Assert.Null(TextSplitter.Of(block));
+        Assert.Equal(120, block.Bounds.Width);
     }
 
     [AvaloniaFact]

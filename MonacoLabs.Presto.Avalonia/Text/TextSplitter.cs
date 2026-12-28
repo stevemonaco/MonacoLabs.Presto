@@ -86,7 +86,7 @@ public sealed class TextSplitter : IRevertible, IReleasable
             OnComplete = _ =>
             {
                 if (_host.Bounds.Width != _width)
-                    Split();
+                    Resplit();
             },
         });
 
@@ -148,6 +148,9 @@ public sealed class TextSplitter : IRevertible, IReleasable
 
     /// <summary>The text the block is split from: its text at creation or the last one set on it from outside since.</summary>
     internal string Text => _text;
+
+    /// <summary>When set, runs in place of splitting again after a change of the block's text, typography or width; <see cref="Refresh"/> still splits.</summary>
+    internal Action? InsteadOfResplit { get; set; }
 
     /// <summary>The index of the wrapped line <paramref name="piece"/> sits on.</summary>
     public static int GetLineIndex(Control piece) => piece.GetValue(LineIndexProperty);
@@ -302,7 +305,7 @@ public sealed class TextSplitter : IRevertible, IReleasable
         if (e.Property != TextBlock.TextProperty || _writing || !_ready)
             return;
         _text = _host.Text ?? "";
-        Split();
+        Resplit();
     }
 
     private void HandleAttached(object? sender, VisualTreeAttachmentEventArgs e) => CheckTypographySoon();
@@ -317,7 +320,7 @@ public sealed class TextSplitter : IRevertible, IReleasable
         {
             _typographyCheck = false;
             if (_ready && _host.IsAttachedToVisualTree() && TypographyChanged())
-                Split();
+                Resplit();
         });
     }
 
@@ -329,6 +332,14 @@ public sealed class TextSplitter : IRevertible, IReleasable
                 return true;
         }
         return false;
+    }
+
+    private void Resplit()
+    {
+        if (InsteadOfResplit is { } instead)
+            instead();
+        else
+            Split();
     }
 
     private void Split()

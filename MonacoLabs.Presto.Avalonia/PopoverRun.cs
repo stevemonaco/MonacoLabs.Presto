@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.LogicalTree;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MonacoLabs.Presto.Diagnostics;
@@ -246,7 +247,7 @@ internal sealed class PopoverRun : IHideExit
         }
         // Losing :open has dropped the Fluent tooltip's opacity to 0.
         using var opaque = _presenter is ToolTip ? _presenter.SetValue(Visual.OpacityProperty, 1d, BindingPriority.Animation) : null;
-        Presence.Ghost(_presenter, top, position, close, AnimationThread.UIThread);
+        Presence.Ghost(_presenter, top, position, close, AnimationThread.UIThread, _popup.FlowDirection == FlowDirection.RightToLeft);
     }
 
     private Animation Play(AnimationParams parameters)

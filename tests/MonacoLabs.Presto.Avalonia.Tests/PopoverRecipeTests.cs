@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 
@@ -48,6 +49,43 @@ public sealed class PopoverRecipeTests : CompositorTestBase
         Assert.True(flyout.IsOpen);
         Assert.InRange(sign * Get(presenter, axis), 3, 7);
         Assert.Equal(0, Get(presenter, across));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(PlacementMode.Left, 100, FlowDirection.RightToLeft)]
+    [InlineData(PlacementMode.Right, 100, FlowDirection.RightToLeft)]
+    [InlineData(PlacementMode.Left, 4, FlowDirection.RightToLeft)]
+    [InlineData(PlacementMode.Right, 236, FlowDirection.RightToLeft)]
+    [InlineData(PlacementMode.Right, 100, FlowDirection.LeftToRight)]
+    public void ThePresenterSlidesOutOfAndBackIntoItsAnchorInARightToLeftWindow(PlacementMode placement, double start, FlowDirection direction)
+    {
+        var anchor = new Button { Width = 60, Height = 30, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(start, 0, 0, 0) };
+        var window = new Window { Content = new Panel { FlowDirection = direction, Children = { anchor } }, Width = 300, Height = 200, FlowDirection = FlowDirection.RightToLeft };
+        window.Show();
+        Tick();
+        var flyout = new Flyout { Content = Lime(), Placement = placement };
+        Popover.SetOpen(flyout, Recipes.PopoverIn(distance: 10, duration: 200, ease: "linear"));
+        Popover.SetClose(flyout, Recipes.PopoverOut(distance: 10, duration: 200, ease: "linear"));
+        // The first open takes the host to be native, as above.
+        flyout.ShowAt(anchor);
+        Tick();
+        flyout.Hide();
+        Frames.Advance(300, 16);
+        Tick();
+
+        flyout.ShowAt(anchor);
+        var presenter = flyout.Popup.Child!;
+        var opening = Get(presenter, "X");
+        Frames.Advance(300, 16);
+        Tick();
+        var parent = presenter.GetVisualParent()!;
+        var toWindow = parent.TransformToVisual(window)!.Value;
+        var towardsAnchor = Math.Sign(Center(anchor, window).X - (presenter.Bounds.Center * toWindow).X);
+        Assert.Equal(10 * towardsAnchor, opening * toWindow.M11);
+
+        flyout.Hide();
+        Frames.Advance(100, 16);
+        Assert.InRange(towardsAnchor * Get(presenter, "X") * toWindow.M11, 3, 7);
     }
 
     [AvaloniaFact]

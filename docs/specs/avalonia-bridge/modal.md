@@ -54,8 +54,8 @@ A modal is **present** while it is attached to the visual tree and effectively v
 
 ### Opening
 
-- **BRIDGE-MODAL-004** — When `Open(from)` is called on a closed modal, it shall record the center of `from` in the modal's coordinates as the origin, through screen coordinates when `from` is under another visual root, and none when `from` is null or its root or the modal's has no top level, and set `IsOpen` true.
-  - Tests: `ModalTests.OpeningShowsTheScrimBlursTheBackdropAndRevealsFromTheOriginsCenter`, `ModalTests.OpeningFromAnElementUnderAnotherVisualRootMapsThroughTheScreen`
+- **BRIDGE-MODAL-004** — When `Open(from)` is called on a closed modal, it shall record the center of `from` as drawn, in the modal's coordinates and under either `FlowDirection` of the two, as the origin, through screen coordinates when `from` is under another visual root, and none when `from` is null or its root or the modal's has no top level, and set `IsOpen` true.
+  - Tests: `ModalTests.OpeningShowsTheScrimBlursTheBackdropAndRevealsFromTheOriginsCenter`, `ModalTests.OpeningFromAnElementUnderAnotherVisualRootMapsThroughTheScreen`, `ModalTests.ItRevealsFromTheOpenerAsDrawnUnderEitherFlowDirection`
 - **BRIDGE-MODAL-005** — When `Open(point)` is called on a closed modal, it shall use `point` as the origin and set `IsOpen` true.
   - Tests: `ModalTests.OpeningFromAPointRevealsAroundThatPoint`
 - **BRIDGE-MODAL-006** — When `Open` is called on an open modal, it shall only replace the origin with the one it was given (found as -004 does, none for a null `from` or one whose root has no top level), so the close shrinks into it.

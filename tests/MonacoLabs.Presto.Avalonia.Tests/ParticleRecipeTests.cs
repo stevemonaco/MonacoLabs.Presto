@@ -891,6 +891,33 @@ public sealed class ParticleRecipeTests : CompositorTestBase
         Assert.Equal(0.5, anchor.Opacity);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ABurstPlaysOnItsAnchorInARightToLeftWindow(bool into)
+    {
+        var anchor = new Border { Width = 40, Height = 20 };
+        Canvas.SetLeft(anchor, 30);
+        Canvas.SetTop(anchor, 40);
+        var canvas = into ? new CompositorCanvas { Scene = new ParticleScene(), Margin = new Thickness(10, 5, 20, 0), FlowDirection = FlowDirection.LeftToRight } : null;
+        var root = new Panel { Children = { new Canvas { Children = { anchor } } } };
+        if (canvas is not null)
+            root.Children.Add(canvas);
+        new Window { Content = root, Background = Brushes.Black, Width = 300, Height = 200, FlowDirection = FlowDirection.RightToLeft }.Show();
+        Tick();
+
+        var burst = Recipes.Burst(anchor, count: 4, color: Colors.White, into: canvas);
+        Tick();
+
+        var toWindow = (canvas ?? Assert.Single(Overlays(anchor))).TransformToVisual(WindowOf(anchor))!.Value;
+        Assert.Equal(into ? Matrix.CreateTranslation(20, 5) : Matrix.Identity, toWindow);
+        Assert.Equal([(230d, 50d), (250, 60), (270, 50), (250, 40)], burst.Systems.Select(system => (Math.Round(system.X + toWindow.M31, 6), Math.Round(system.Y + toWindow.M32, 6))));
+        TickFor(50);
+        var drawn = Extent(root, pixel => pixel != Colors.Black)!.Value;
+        Assert.Equal(250, drawn.Center.X, 3d);
+        Assert.Equal(50, drawn.Center.Y, 3d);
+    }
+
     private static int LiveOf(ParticleEffect effect) => effect.Formation?.Count ?? effect.Systems.Sum(system => system.Live);
 
     private static void AssertNothingDrawn(Visual visual) => Assert.Equal(0, CountPixels(visual, new Rect(visual.Bounds.Size), Colors.Black));

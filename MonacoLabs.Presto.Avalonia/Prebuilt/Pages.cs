@@ -26,6 +26,7 @@ public static class Pages
     private const double FadeSplit = 0.3;
 
     private static readonly ConditionalWeakTable<TopLevel, StrongBox<Point>> s_presses = new();
+    private static readonly ConditionalWeakTable<Panel, Animation> s_rises = new();
     private static bool s_tracking;
 
     /// <summary>
@@ -166,13 +167,16 @@ public static class Pages
             s_presses.Remove(top);
         if (Engine.Current.Defaults.ReducedMotion || host.GetVisualDescendants().OfType<Panel>().FirstOrDefault() is not { } tiles)
             return;
-        Presto.Build()
+        // The rise ends at the children's values, so one cut short has to put them back first.
+        if (s_rises.TryGetValue(tiles, out var rising) && !rising.Completed)
+            rising.Revert();
+        s_rises.AddOrUpdate(tiles, Presto.Build()
             .Y(from: tokens.Distance)
             .Opacity(from: 0)
             .Duration(tokens.Medium)
             .Ease(tokens.Ease)
             .Delay(Presto.Stagger(tokens.StaggerStep, new() { From = StaggerFrom.Center, Start = tokens.Long * BloomSwap }))
-            .Animate(tiles.Children);
+            .Animate(tiles.Children));
     }
 
     // The page on top travels a full size from or towards the edge; the one beneath shifts by a fraction of it under the scrim.

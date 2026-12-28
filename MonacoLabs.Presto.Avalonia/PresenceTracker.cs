@@ -515,21 +515,36 @@ internal sealed class PresenceTracker : IHideExit
         Withdrawn = null;
         IsOrigin = Presence.GetIsOrigin(_control) || OriginWithdrawn;
         OriginWithdrawn = false;
-        var leaving = _baseVisible && !left ? Presence.GetExit(_control) ?? withdrawn : null;
-        if (leaving is not null)
-            StandWhereDrawn();
-        if (leaving is { } exit && Presence.ClassifyDeparture(_control, e.AttachmentPoint) is (PresenceMoment.Exit, var position))
+        if (_baseVisible && !left && (Presence.GetExit(_control) ?? withdrawn) is { } exit)
         {
-            if (_slot is { } slot && e.AttachmentPoint!.FindAncestorOfType<VisualLayerManager>() is { } layer)
-                position = layer.TranslatePoint(slot, TopLevel.GetTopLevel(layer)!) ?? position;
-            _ghost = PlayGhost(e.AttachmentPoint!, position, exit, batched: true);
-            if (_ghost is { } ghost && _control.DataContext is { } item && ItemContainers.OwnerOfItem(e.AttachmentPoint) is { } owner && Animate.GetItemGroup(owner) is not null)
-                ItemTransfers.Claim(owner, item, ghost);
+            StandWhereDrawn();
+            Depart(exit, e.AttachmentPoint);
         }
         StopRecording();
         RevertArrival();
         ReturnStates();
         Presence.ReleaseUnused(_control);
+    }
+
+    private void Depart(AnimationBuilder exit, Visual? from)
+    {
+        // A container whose item was removed has lost its flow direction with its list, though it is still drawn in the panel.
+        var container = ItemContainers.ItemContainerOf(from) is { Parent: null } cleared ? cleared : null;
+        ((ISetInheritanceParent?)container)?.SetParent(container!.GetVisualParent());
+        try
+        {
+            if (Presence.ClassifyDeparture(_control, from) is not (PresenceMoment.Exit, var position))
+                return;
+            if (_slot is { } slot && from!.FindAncestorOfType<VisualLayerManager>() is { } layer)
+                position = layer.TranslatePoint(slot, TopLevel.GetTopLevel(layer)!) ?? position;
+            _ghost = PlayGhost(from!, position, exit, batched: true);
+            if (_ghost is { } ghost && _control.DataContext is { } item && ItemContainers.OwnerOfItem(from) is { } owner && Animate.GetItemGroup(owner) is not null)
+                ItemTransfers.Claim(owner, item, ghost);
+        }
+        finally
+        {
+            ((ISetInheritanceParent?)container)?.SetParent(null);
+        }
     }
 
     private ExitGhost? PlayGhost(Visual anchor, Point position, AnimationBuilder exit, bool batched)

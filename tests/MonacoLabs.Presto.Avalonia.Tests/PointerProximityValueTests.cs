@@ -46,6 +46,29 @@ public sealed class PointerProximityValueTests : BridgeTestBase
         Assert.Equal(0d, edge.Value);
     }
 
+    [AvaloniaTheory]
+    [InlineData(FlowDirection.LeftToRight, FlowDirection.RightToLeft, 1)]
+    [InlineData(FlowDirection.RightToLeft, FlowDirection.LeftToRight, 1)]
+    [InlineData(FlowDirection.LeftToRight, FlowDirection.LeftToRight, 2)]
+    public void TheyAreMeasuredFromTheControlAsDrawnOverAMirroredOrScaledSurfaceBesideIt(FlowDirection direction, FlowDirection surfaceDirection, double scale)
+    {
+        var box = Box();
+        var surface = new Border
+        {
+            Background = Brushes.White, Margin = new Thickness(10, 0, 0, 0), FlowDirection = surfaceDirection,
+            RenderTransform = new ScaleTransform(scale, scale), RenderTransformOrigin = RelativePoint.TopLeft,
+        };
+        var window = Show(new Panel { Children = { new Border { Child = box, Margin = new Thickness(40, 20, 0, 0) }, surface } });
+        window.FlowDirection = direction;
+        Dispatcher.UIThread.RunJobs();
+        var offset = PrestoAvalonia.PointerOffsetValue(box, Orientation.Horizontal, surface);
+        var proximity = PrestoAvalonia.PointerProximityValue(box, 40, surface, fromCenter: true);
+
+        window.MouseMove(Center(box, window));
+
+        Assert.Equal((0d, 1d), (offset.Value, proximity.Value));
+    }
+
     [AvaloniaFact]
     public void OffsetsAreThePointerMinusTheCenterOnEachAxis()
     {

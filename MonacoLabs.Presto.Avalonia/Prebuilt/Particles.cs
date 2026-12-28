@@ -174,7 +174,7 @@ public static class Particles
         var bounds = new Rect(anchor.Bounds.Size);
         if (into is not null)
         {
-            return TopLevel.GetTopLevel(anchor) is not null && anchor.TransformToVisual(into) is { } toCanvas
+            return OverlayLayers.Between(anchor, into) is { } toCanvas
                 ? new Stage(bounds, toCanvas, into.Bounds.Size, emitters => into.Emit(emitters).EndWith(anchor))
                 : null;
         }

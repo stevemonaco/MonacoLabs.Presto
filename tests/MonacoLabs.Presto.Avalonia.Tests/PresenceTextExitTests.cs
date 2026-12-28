@@ -42,8 +42,6 @@ public sealed class PresenceTextExitTests : BridgeTestBase
         return window;
     }
 
-    private static Rect WindowRect(Visual visual, Window window) => new(visual.TranslatePoint(default, window)!.Value, visual.Bounds.Size);
-
     [AvaloniaTheory]
     [InlineData(TextPieces.Chars)]
     [InlineData(TextPieces.Words)]
@@ -68,11 +66,26 @@ public sealed class PresenceTextExitTests : BridgeTestBase
         Assert.True(ghosts[0].X > 40, "the text was not centered");
     }
 
-    private static Point[] AssertGhostsInSlots(TextBlock block, TextPieces pieces)
+    [AvaloniaTheory]
+    [InlineData(TextPieces.Chars, false)]
+    [InlineData(TextPieces.Words, false)]
+    [InlineData(TextPieces.Lines, false)]
+    [InlineData(TextPieces.Words, true)]
+    public void EachGhostStandsOnItsPieceInARightToLeftWindow(TextPieces pieces, bool mask)
+    {
+        var block = TextRevealTests.Block(pieces);
+        TextReveal.SetMask(block, mask);
+
+        AssertGhostsInSlots(block, pieces, FlowDirection.RightToLeft);
+    }
+
+    private static Point[] AssertGhostsInSlots(TextBlock block, TextPieces pieces, FlowDirection direction = FlowDirection.LeftToRight)
     {
         Point[] slots = [];
         var window = Leave(block, Long, window =>
         {
+            window.FlowDirection = direction;
+            Dispatcher.UIThread.RunJobs();
             var split = PrestoAvalonia.SplitText(block, Split(pieces));
             Dispatcher.UIThread.RunJobs();
             slots = Pieces(split, pieces).Select(piece => piece.TranslatePoint(default, window)!.Value).ToArray();

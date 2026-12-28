@@ -38,7 +38,8 @@ public static partial class Recipes
     /// the block ends as plain text. Reduced, the block fades in.
     /// </summary>
     /// <remarks>
-    /// The block has to be laid out, and is plain text again however the timeline ends. A character with no outline, such as an emoji, fades in with the fill. With <paramref name="hold"/>
+    /// The block has to be laid out, and is plain text again however the timeline ends. A character with no outline, such as an emoji, fades in with the fill.
+    /// A change of the block's text or typography meanwhile completes it, or reverts it when it is held. With <paramref name="hold"/>
     /// the pieces stay when it completes, so the timeline can be sought, reversed and joined to another with <see cref="Timeline.Sync(Timer, TimelinePosition)"/>,
     /// until it is reverted, by itself or its scope, or the block leaves the visual tree.
     /// </remarks>
@@ -54,7 +55,7 @@ public static partial class Recipes
         }
 
         var width = textBlock.SetValue(Layoutable.WidthProperty, textBlock.Bounds.Width, BindingPriority.Animation);
-        var split = PrestoAvalonia.SplitText(textBlock, new() { Words = null, Chars = new(), Outlines = true });
+        var split = SplitChars(textBlock, outlines: true);
         var outlines = split.Chars.OfType<Path>().ToList();
         var others = split.Chars.Where(c => c is not Path).ToList();
         var foreground = textBlock.Foreground;
@@ -254,7 +255,7 @@ public static partial class Recipes
         CompleteTextMorph(textBlock);
         var tokens = Tokens;
         using var origin = PrestoDiagnostics.Origin("Recipe");
-        Canvas? layer = hold ? AdornerLayer.GetAdornerLayer(textBlock) : OverlayOf(textBlock);
+        Canvas? layer = hold ? AdornerLayer.GetAdornerLayer(textBlock) : OverlayLayers.Of(textBlock);
         if (Engine.Current.Defaults.ReducedMotion || IsDetached(textBlock) || layer is null)
         {
             return CompleteIfDetached(textBlock, TrackMorph(textBlock, HideTimeline(textBlock, tokens.Short, tokens.Ease, hold), hold: hold));
@@ -555,21 +556,11 @@ public static partial class Recipes
         }
     }
 
-    private static OverlayLayer? OverlayOf(TextBlock block)
-    {
-        var layer = OverlayLayers.Of(block);
-        // A layer made just now has no width yet, which a right-to-left window mirrors its points about.
-        if (layer is { IsArrangeValid: false })
-            layer.UpdateLayout();
-        return layer;
-    }
-
     private static (Canvas Host, Dictionary<int, Image> Ghosts) Ghosts(TextBlock block, TextSplitter split, IEnumerable<int> indices, Canvas? layer)
     {
         var host = new Canvas { IsHitTestVisible = false, FlowDirection = FlowDirection.LeftToRight };
         var ghosts = new Dictionary<int, Image>();
-        // Straight from the block, TranslatePoint is wrong where either side is mirrored or scaled.
-        if (TopLevel.GetTopLevel(block) is not { } top || layer is null || top.TranslatePoint(OriginInWindow(block), layer) is not { } at)
+        if (TopLevel.GetTopLevel(block) is not { } top || layer is null)
             return (host, ghosts);
         foreach (var i in indices)
         {
@@ -589,6 +580,7 @@ public static partial class Recipes
         }
         else
         {
+            var at = default(Point).Transform(OverlayLayers.ToLayer(block, (OverlayLayer)layer)!.Value);
             Canvas.SetLeft(host, at.X);
             Canvas.SetTop(host, at.Y);
         }
@@ -627,6 +619,14 @@ public static partial class Recipes
         return shards;
     }
 
+    // The effect plays on the pieces of this one split, so it ends where they would be replaced.
+    private static TextSplitter SplitChars(TextBlock textBlock, bool outlines)
+    {
+        var split = PrestoAvalonia.SplitText(textBlock, new() { Words = null, Chars = new(), Outlines = outlines });
+        split.InsteadOfResplit = () => CompleteTextMorph(textBlock);
+        return split;
+    }
+
     // However the timeline ends, it unsplits the block and dismisses the ghosts.
     private static (Timeline Morph, TextSplitter After, Vector Shift) Retext(TextBlock textBlock, string text, Point oldOrigin, bool outlines, Canvas host, Dictionary<int, Image> ghosts)
     {
@@ -634,9 +634,9 @@ public static partial class Recipes
         textBlock.SetCurrentValue(TextBlock.TextProperty, text);
         textBlock.UpdateLayout();
         var shift = (Vector)(TopLevel.GetTopLevel(textBlock)?.TranslatePoint(oldOrigin, textBlock) ?? default);
-        // A re-split detaches the pieces the morph plays on, which pauses it, so the width cannot change until it ends.
+        // A new width would end the morph, so it waits until the morph has ended.
         var hold = textBlock.SetValue(Layoutable.WidthProperty, textBlock.Bounds.Width, BindingPriority.Animation);
-        var after = PrestoAvalonia.SplitText(textBlock, new() { Words = null, Chars = new(), Outlines = outlines });
+        var after = SplitChars(textBlock, outlines);
         var morph = TrackMorph(textBlock, Presto.CreateTimeline(), reverted =>
         {
             after.Revert();

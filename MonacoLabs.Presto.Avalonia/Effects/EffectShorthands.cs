@@ -31,4 +31,9 @@ internal static class EffectShorthands
         "MaskSweepFeather" => MaskShorthand.MaskSweepFeather,
         _ => null,
     };
+
+    /// <summary>Whether one visual cannot animate both <paramref name="name"/> and <paramref name="other"/>: a blur with a shadow, or an inset clip with a circular one.</summary>
+    public static bool Exclude(string name, string other) =>
+        (Parse(name) is { } effect && Parse(other) is { } otherEffect && effect == EffectShorthand.Blur != (otherEffect == EffectShorthand.Blur))
+        || (ParseClip(name) is { } clip && ParseClip(other) is { } otherClip && clip == ClipShorthand.ClipInset != (otherClip == ClipShorthand.ClipInset));
 }

@@ -341,8 +341,8 @@ public static partial class Presence
     /// and plays <paramref name="exit"/> on it at once, in no batch, on <paramref name="thread"/>; see <see cref="ExitGhost.Place"/>.
     /// </summary>
     /// <returns>The exit animation, whose completion or cancellation removes the ghost; null when there is nothing to draw or nowhere to draw it.</returns>
-    internal static ThreadedAnimation? Ghost(Control element, Visual anchor, Point position, AnimationBuilder exit, AnimationThread? thread = null) =>
-        ExitGhost.Place(element, anchor, position, exit, null, thread)?.Start(0, null);
+    internal static ThreadedAnimation? Ghost(Control element, Visual anchor, Point position, AnimationBuilder exit, AnimationThread? thread = null, bool? mirrored = null) =>
+        ExitGhost.Place(element, anchor, position, exit, null, thread, mirrored)?.Start(0, null);
 
     // Send priority: after a collection change has detached all its containers, before layout.
     internal static void EndTurnLater()

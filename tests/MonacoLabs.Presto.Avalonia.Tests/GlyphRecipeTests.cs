@@ -4,7 +4,6 @@ using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
-using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -532,12 +531,9 @@ public sealed class GlyphRecipeTests : BridgeTestBase
     }
 
     [AvaloniaTheory]
-    [InlineData("WriteIn", false)]
     [InlineData("MorphGlyphs", false)]
     [InlineData("MorphGlyphs", true)]
-    [InlineData("MorphText", false)]
     [InlineData("MorphText", true)]
-    [InlineData("Typewriter", false)]
     [InlineData("RollDigits", false)]
     public void TextSetMeanwhileSurvivesACancel(string recipe, bool reduced)
     {
@@ -556,6 +552,48 @@ public sealed class GlyphRecipeTests : BridgeTestBase
             source.Text = "78";
             Assert.Equal("78", block.Text);
         }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("WriteIn")]
+    [InlineData("MorphText")]
+    [InlineData("Typewriter")]
+    public void ATextSetMidEffectCompletesItAndIsKept(string recipe)
+    {
+        // "34" is also the text MorphText is heading for.
+        foreach (var text in (string[])["56", "34"])
+        {
+            var source = new TextBlock { Text = "12" };
+            var (block, effect, _) = Started(recipe, false, 0.25, source);
+
+            source.Text = text;
+
+            Assert.True(effect.Completed);
+            AssertWhole(block, text);
+            effect.Revert();
+            AssertWhole(block, text);
+            source.Text = "78";
+            Assert.Equal("78", block.Text);
+        }
+    }
+
+    public static MatrixTheoryData<string, bool> PieceEffects => new(["WriteIn", "MorphText", "Typewriter"], [false, true]);
+
+    [AvaloniaTheory]
+    [MemberData(nameof(PieceEffects))]
+    public void AFontChangeMidEffectCompletesIt(string recipe, bool direction)
+    {
+        var (block, effect, _) = Started(recipe, false, 0.25);
+
+        if (direction)
+            block.FlowDirection = FlowDirection.RightToLeft;
+        else
+            block.FontSize = 30;
+        Assert.False(effect.Completed);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(effect.Completed);
+        AssertWhole(block, EndText(recipe));
     }
 
     [AvaloniaFact]
@@ -726,6 +764,44 @@ public sealed class GlyphRecipeTests : BridgeTestBase
         Assert.Equal("56", block.Text);
         source.Text = "78";
         Assert.Equal("78", block.Text);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AHeldWriteInRevertsToATextSetFromOutside(bool completed)
+    {
+        var source = new TextBlock { Text = "12" };
+        var block = new TextBlock { FontSize = 40, [!TextBlock.TextProperty] = source[!TextBlock.TextProperty] };
+        Show(block);
+        var write = Recipes.WriteIn(block, hold: true);
+        if (completed)
+            RunUntil(() => write.Completed);
+        else
+            Frames.Advance(100, 10);
+
+        source.Text = "56";
+
+        Assert.True(write.Canceled);
+        AssertWhole(block, "56");
+        write.Seek(0);
+        AssertWhole(block, "56");
+        source.Text = "78";
+        Assert.Equal("78", block.Text);
+    }
+
+    [AvaloniaFact]
+    public void AHeldWriteInRevertsWhenItsFontChanges()
+    {
+        var block = Shown("12");
+        var write = Recipes.WriteIn(block, hold: true);
+        RunUntil(() => write.Completed);
+
+        block.FontSize = 30;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(write.Canceled);
+        AssertWhole(block, "12");
     }
 
     [AvaloniaFact]
@@ -973,7 +1049,7 @@ public sealed class GlyphRecipeTests : BridgeTestBase
             var window = layer == "window" ? Show(block) : ShowNested(block, zoomed).Window;
             window.Background = Brushes.White;
             window.FlowDirection = FlowDirection.RightToLeft;
-            var plain = Drawn(window);
+            var plain = PixelsOf(window);
 
             Timer effect = recipe switch
             {
@@ -992,15 +1068,15 @@ public sealed class GlyphRecipeTests : BridgeTestBase
                 "Shatter" or "Shatter held" => 1,
                 _ => 0,
             });
-            AssertSameInk(plain, Drawn(window));
+            AssertSameInk(plain, PixelsOf(window));
             if (recipe is not ("MorphGlyphs" or "RollDigits") && !recipe.StartsWith("MorphText"))
                 continue;
 
             effect.Seek(effect.Duration - 0.01);
-            var end = Drawn(window);
+            var end = PixelsOf(window);
             effect.Complete();
             Assert.Equal(next, block.Text);
-            AssertSameInk(Drawn(window), end);
+            AssertSameInk(PixelsOf(window), end);
         }
     }
 
@@ -1027,14 +1103,6 @@ public sealed class GlyphRecipeTests : BridgeTestBase
         }
 
         static int Ink(byte[] pixels, int i) => 765 - pixels[i * 4] - pixels[(i * 4) + 1] - pixels[(i * 4) + 2];
-    }
-
-    private static (byte[] Pixels, int Stride) Drawn(Window window)
-    {
-        // What was taken out of the tree leaves the scene a frame later.
-        window.CaptureRenderedFrame()?.Dispose();
-        using var frame = window.CaptureRenderedFrame()!;
-        return PixelsOf(frame);
     }
 
     private const string OldText = "a😀b12";

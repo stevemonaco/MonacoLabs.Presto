@@ -405,7 +405,7 @@ public static partial class Recipes
         if (Engine.Current.Defaults.ReducedMotion)
             return TrackMorph(textBlock, Fade(delay: delay).Animate(textBlock));
         var step = charDelay ?? Tokens.StaggerStep;
-        var split = PrestoAvalonia.SplitText(textBlock, new() { Words = null, Chars = new() });
+        var split = SplitChars(textBlock, outlines: false);
         var type = Presto.Build()
             .Opacity(from: 0)
             .Duration(duration ?? step)
@@ -576,7 +576,7 @@ public static partial class Recipes
         if (Engine.Current.Defaults.ReducedMotion || IsDetached(textBlock))
             return CompleteIfDetached(textBlock, Crossfade(textBlock, text, tokens));
 
-        var layer = OverlayOf(textBlock);
+        var layer = OverlayLayers.Of(textBlock);
         var oldOrigin = OriginInWindow(textBlock);
         var before = PieceGhosts.Split(textBlock, TextPieces.Chars);
         var slots = new Rect[before.Chars.Count];
