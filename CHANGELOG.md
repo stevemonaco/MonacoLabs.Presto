@@ -105,6 +105,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - The DevTools inspector lets go of an animation and its targets once the selection is cleared, where it kept the last one alive until DevTools closed.
 - `Presto.Set` and `Timeline.Set` write their values at once when the ease, or the default one, is a `Spring`. The spring's settling time was used instead of an instant one. `Presto.Set` also takes a value with settings of its own (`new TweenParams { To = … }`), which threw.
 - A new animation takes its property over from one that is slowed (by its `Speed` or the engine's), was paused for a while, was seeked back or plays backwards. The older one could go on underneath and leave the property on its own end value once the new one finished or was canceled, such as an element stuck at a `Motion` state's scale after its thread changed in slow motion.
+- A looping timeline no longer takes a property back on its next iteration once a new animation has replaced it, as a looping animation does not. Its other children loop on.
 
 ## [0.7.0-preview.1] - 2026-12-26
 

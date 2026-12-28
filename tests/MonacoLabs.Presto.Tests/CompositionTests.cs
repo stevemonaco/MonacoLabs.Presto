@@ -1205,6 +1205,66 @@ public sealed class CompositionTests : EngineTestBase
         }
     }
 
+    [Theory]
+    [InlineData(10, false, false)]
+    [InlineData(10, false, true)]
+    [InlineData(10, true, false)]
+    [InlineData(10, true, true)]
+    [InlineData(28, false, false)]
+    [InlineData(28, false, true)]
+    [InlineData(28, true, false)]
+    [InlineData(28, true, true)]
+    [InlineData(50, false, false)]
+    [InlineData(50, false, true)]
+    [InlineData(50, true, false)]
+    [InlineData(50, true, true)]
+    public void ALoopingTimelineGivesAReplacedPropertyUpForTheIterationsToCome(int frames, bool alternate, bool canceled)
+    {
+        var target = new StyleTarget();
+        var other = new StyleTarget();
+        var timeline = Presto.CreateTimeline(new() { Loop = LoopCount.Infinite, Alternate = alternate })
+            .Add(target, new() { ["X"] = 100, Duration = 300 })
+            .Add(other, new() { ["X"] = 100, Duration = 300 });
+        Frames.Advance(frames * 16, 16);
+
+        var newer = Presto.Animate(target, new() { ["X"] = -50, Duration = canceled ? 600 : 48 });
+        Frames.Advance(48, 16);
+        if (canceled)
+            newer.Cancel();
+        else
+            RunUntil(() => newer.Completed);
+        var end = target.X;
+        var moved = new HashSet<double>();
+        for (var i = 0; i < 200; i++)
+        {
+            Frames.Advance(16);
+            moved.Add(other.X);
+            Assert.Equal(end, target.X);
+        }
+
+        Assert.True(canceled || end == -50);
+        Assert.False(timeline.Canceled);
+        Assert.True(moved.Count > 10);
+    }
+
+    [Fact]
+    public void ALoopingTimelineIsCanceledOnceEveryChildIsReplaced()
+    {
+        var target = new StyleTarget();
+        var timeline = Presto.CreateTimeline(new() { Loop = 5 })
+            .Add(target, new() { ["X"] = 100, Duration = 300 })
+            .Add(target, new() { ["Y"] = 100, Duration = 300 });
+        Frames.Advance(480, 16);
+
+        Presto.Animate(target, new() { ["X"] = -50, Duration = 48 });
+        Assert.False(timeline.Canceled);
+        Presto.Animate(target, new() { ["Y"] = -50, Duration = 48 });
+        Assert.True(timeline.Canceled);
+
+        Frames.Advance(5000, 16);
+        Assert.Equal((-50, -50), (target.X, target.Y));
+    }
+
     [Fact]
     public void ATimelinePlayingBackwardsGivesWayWithTheChildrenItHasCompleted()
     {

@@ -90,17 +90,21 @@ internal static class Composer
         var animation = tween.Parent;
         var root = animation;
         var backwards = animation.PlaysBackwards;
+        var playsAgain = animation._currentIteration < animation.IterationCount - 1;
         while (root.Parent is { } parent)
         {
             root = parent;
             backwards ^= root.PlaysBackwards;
+            playsAgain |= root._currentIteration < root.IterationCount - 1;
         }
         var cut = absoluteTime - tween._absoluteStartTime;
-        // A timeline playing backwards returns to the children it has completed.
-        if (cut <= 0 || animation._canceled || !Animation.IsPlaying(root) || (animation.Completed && !backwards))
+        if (cut <= 0 || animation._canceled || !Animation.IsPlaying(root))
             return false;
-        if (animation._currentIteration < animation.IterationCount - 1)
+        if (playsAgain)
             return true;
+        // A timeline playing backwards returns to the children it has completed.
+        if (animation.Completed && !backwards)
+            return false;
         var time = animation._iterationTime - tween._startTime;
         // A finished tween counts too, since it holds its end value until the playhead passes the takeover.
         return backwards ? time > 0 : Helpers.Round(cut - time, Globals.Precision) > 0;
