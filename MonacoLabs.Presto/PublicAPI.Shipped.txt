@@ -130,7 +130,6 @@ MonacoLabs.Presto.Composition.Additive = 2 -> MonacoLabs.Presto.Composition
 MonacoLabs.Presto.Composition.Overlap = 1 -> MonacoLabs.Presto.Composition
 MonacoLabs.Presto.Composition.Replace = 0 -> MonacoLabs.Presto.Composition
 MonacoLabs.Presto.Core.Clock
-MonacoLabs.Presto.Core.Clock.Clock(double initTime = 0) -> void
 MonacoLabs.Presto.Core.Clock.DeltaTime.get -> double
 MonacoLabs.Presto.Core.Clock.Fps.get -> double
 MonacoLabs.Presto.Core.Clock.Fps.set -> void
@@ -194,14 +193,12 @@ MonacoLabs.Presto.Diagnostics.EngineDiagnostics.RecentlyEnded.get -> System.Coll
 MonacoLabs.Presto.Diagnostics.EngineDiagnostics.Roots.get -> System.Collections.Generic.IReadOnlyList<MonacoLabs.Presto.Timer!>!
 MonacoLabs.Presto.Diagnostics.EngineDiagnostics.TimerCreated -> System.Action<MonacoLabs.Presto.Timer!>?
 MonacoLabs.Presto.Diagnostics.FrameStats
-MonacoLabs.Presto.Diagnostics.FrameStats.Deconstruct(out double EngineTime, out double Delta, out System.TimeSpan UpdateDuration, out int RootsTicked, out int TweensRendered, out int ValuesStepped, out int SinksFlushed) -> void
 MonacoLabs.Presto.Diagnostics.FrameStats.Delta.get -> double
 MonacoLabs.Presto.Diagnostics.FrameStats.Delta.init -> void
 MonacoLabs.Presto.Diagnostics.FrameStats.EngineTime.get -> double
 MonacoLabs.Presto.Diagnostics.FrameStats.EngineTime.init -> void
 MonacoLabs.Presto.Diagnostics.FrameStats.Equals(MonacoLabs.Presto.Diagnostics.FrameStats other) -> bool
 MonacoLabs.Presto.Diagnostics.FrameStats.FrameStats() -> void
-MonacoLabs.Presto.Diagnostics.FrameStats.FrameStats(double EngineTime, double Delta, System.TimeSpan UpdateDuration, int RootsTicked, int TweensRendered, int ValuesStepped, int SinksFlushed) -> void
 MonacoLabs.Presto.Diagnostics.FrameStats.RootsTicked.get -> int
 MonacoLabs.Presto.Diagnostics.FrameStats.RootsTicked.init -> void
 MonacoLabs.Presto.Diagnostics.FrameStats.SinksFlushed.get -> int
@@ -237,14 +234,12 @@ MonacoLabs.Presto.EmitterParams.Burst.get -> int
 MonacoLabs.Presto.EmitterParams.Burst.init -> void
 MonacoLabs.Presto.EmitterParams.ColorMix.get -> MonacoLabs.Presto.ParticleCurve?
 MonacoLabs.Presto.EmitterParams.ColorMix.init -> void
-MonacoLabs.Presto.EmitterParams.Colors.get -> System.Collections.Generic.IReadOnlyList<MonacoLabs.Presto.Values.PrestoColor>!
 MonacoLabs.Presto.EmitterParams.Colors.init -> void
 MonacoLabs.Presto.EmitterParams.Drag.get -> double
 MonacoLabs.Presto.EmitterParams.Drag.init -> void
 MonacoLabs.Presto.EmitterParams.Duration.get -> double
 MonacoLabs.Presto.EmitterParams.Duration.init -> void
 MonacoLabs.Presto.EmitterParams.EmitterParams() -> void
-MonacoLabs.Presto.EmitterParams.EndColor.get -> MonacoLabs.Presto.Values.PrestoColor?
 MonacoLabs.Presto.EmitterParams.EndColor.init -> void
 MonacoLabs.Presto.EmitterParams.Equals(MonacoLabs.Presto.EmitterParams? other) -> bool
 MonacoLabs.Presto.EmitterParams.Flutter.get -> double
@@ -437,8 +432,6 @@ MonacoLabs.Presto.ParticleCurve.ParticleCurve(double from, double to, MonacoLabs
 MonacoLabs.Presto.ParticleCurve.To.get -> double
 MonacoLabs.Presto.ParticleState
 MonacoLabs.Presto.ParticleState.Age.get -> double
-MonacoLabs.Presto.ParticleState.BaseColor.get -> MonacoLabs.Presto.Values.PrestoColor
-MonacoLabs.Presto.ParticleState.Color.get -> MonacoLabs.Presto.Values.PrestoColor
 MonacoLabs.Presto.ParticleState.FlutterPhase.get -> double
 MonacoLabs.Presto.ParticleState.Lifetime.get -> double
 MonacoLabs.Presto.ParticleState.Opacity.get -> double
@@ -685,7 +678,6 @@ MonacoLabs.Presto.StaggerParams.Total.get -> int?
 MonacoLabs.Presto.StaggerParams.Total.init -> void
 MonacoLabs.Presto.StaggerParams.Use.get -> System.Func<object!, int, int, double>?
 MonacoLabs.Presto.StaggerParams.Use.init -> void
-MonacoLabs.Presto.StaggerParams.UseProperty.get -> string?
 MonacoLabs.Presto.StaggerParams.UseProperty.init -> void
 MonacoLabs.Presto.StopwatchFrameSource
 MonacoLabs.Presto.StopwatchFrameSource.Now.get -> double
@@ -708,10 +700,6 @@ MonacoLabs.Presto.Targets.ITargetAdapter.Resolve(object! target, string! propert
 MonacoLabs.Presto.Targets.IValueCodec
 MonacoLabs.Presto.Targets.IValueCodec.Encode(double number, MonacoLabs.Presto.Tween! tween) -> object!
 MonacoLabs.Presto.Targets.IValueCodec.TryDecode(object! value, MonacoLabs.Presto.Values.DecomposedValue! into) -> bool
-MonacoLabs.Presto.Targets.ObjectTargetAdapter
-MonacoLabs.Presto.Targets.ObjectTargetAdapter.ObjectTargetAdapter() -> void
-MonacoLabs.Presto.Targets.ObjectTargetAdapter.Resolve(object! target, string! property) -> MonacoLabs.Presto.Targets.IPropertyAccessor!
-MonacoLabs.Presto.Targets.TargetParser
 MonacoLabs.Presto.Timeline
 MonacoLabs.Presto.Timeline.Add(MonacoLabs.Presto.TimerParams! parameters, MonacoLabs.Presto.TimelinePosition position = default(MonacoLabs.Presto.TimelinePosition)) -> MonacoLabs.Presto.Timeline!
 MonacoLabs.Presto.Timeline.Add(object? targets, MonacoLabs.Presto.AnimationBuilder! builder, MonacoLabs.Presto.Stagger! position) -> MonacoLabs.Presto.Timeline!
@@ -725,7 +713,6 @@ MonacoLabs.Presto.Timeline.Composition.get -> bool
 MonacoLabs.Presto.Timeline.Label(MonacoLabs.Presto.TimelineLabel! label, MonacoLabs.Presto.TimelinePosition position = default(MonacoLabs.Presto.TimelinePosition)) -> MonacoLabs.Presto.Timeline!
 MonacoLabs.Presto.Timeline.Label(string! name, MonacoLabs.Presto.TimelinePosition position = default(MonacoLabs.Presto.TimelinePosition)) -> MonacoLabs.Presto.Timeline!
 MonacoLabs.Presto.Timeline.Label(string! name, out MonacoLabs.Presto.TimelineLabel! label, MonacoLabs.Presto.TimelinePosition position = default(MonacoLabs.Presto.TimelinePosition)) -> MonacoLabs.Presto.Timeline!
-MonacoLabs.Presto.Timeline.Labels.get -> System.Collections.Generic.Dictionary<string!, double>!
 MonacoLabs.Presto.Timeline.Refresh() -> MonacoLabs.Presto.Timeline!
 MonacoLabs.Presto.Timeline.Remove(object? targets, MonacoLabs.Presto.PropertyKey? property = null) -> MonacoLabs.Presto.Timeline!
 MonacoLabs.Presto.Timeline.Seek(MonacoLabs.Presto.TimelineLabel! label, bool muteCallbacks = false) -> MonacoLabs.Presto.Timeline!
@@ -755,7 +742,6 @@ MonacoLabs.Presto.Timer.Backwards.get -> bool
 MonacoLabs.Presto.Timer.Began.get -> bool
 MonacoLabs.Presto.Timer.Cancel() -> MonacoLabs.Presto.Timer!
 MonacoLabs.Presto.Timer.Canceled.get -> bool
-MonacoLabs.Presto.Timer.Canceled.set -> void
 MonacoLabs.Presto.Timer.Children.get -> MonacoLabs.Presto.TimerChildren
 MonacoLabs.Presto.Timer.Complete(bool muteCallbacks = false) -> MonacoLabs.Presto.Timer!
 MonacoLabs.Presto.Timer.Completed.get -> bool
@@ -804,8 +790,6 @@ MonacoLabs.Presto.Timer.Priority.get -> int
 MonacoLabs.Presto.Timer.Progress.get -> double
 MonacoLabs.Presto.Timer.Progress.set -> void
 MonacoLabs.Presto.Timer.ProgressValue.get -> MonacoLabs.Presto.MotionValue!
-MonacoLabs.Presto.Timer.Reset(bool softReset = false) -> MonacoLabs.Presto.Timer!
-MonacoLabs.Presto.Timer.ResetTime() -> MonacoLabs.Presto.Timer!
 MonacoLabs.Presto.Timer.Restart() -> MonacoLabs.Presto.Timer!
 MonacoLabs.Presto.Timer.Resume() -> MonacoLabs.Presto.Timer!
 MonacoLabs.Presto.Timer.Reverse() -> MonacoLabs.Presto.Timer!
@@ -813,7 +797,6 @@ MonacoLabs.Presto.Timer.Reversed.get -> bool
 MonacoLabs.Presto.Timer.Reversed.set -> void
 MonacoLabs.Presto.Timer.Scope.get -> MonacoLabs.Presto.Scope?
 MonacoLabs.Presto.Timer.Scrub(MonacoLabs.Presto.MotionValue? progress, bool relative = false) -> MonacoLabs.Presto.Timer!
-MonacoLabs.Presto.Timer.Seek(double time, bool muteCallbacks = false, bool internalRender = false) -> MonacoLabs.Presto.Timer!
 MonacoLabs.Presto.Timer.Settle(MonacoLabs.Presto.SettleParams? settings = null) -> System.Threading.Tasks.Task<double>!
 MonacoLabs.Presto.Timer.Then(System.Action<MonacoLabs.Presto.Timer!>? callback = null) -> System.Threading.Tasks.Task<MonacoLabs.Presto.Timer!>!
 MonacoLabs.Presto.Timer.ThenOrCancel(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MonacoLabs.Presto.Timer!>!
@@ -822,11 +805,9 @@ MonacoLabs.Presto.TimerChildren
 MonacoLabs.Presto.TimerChildren.Enumerator
 MonacoLabs.Presto.TimerChildren.Enumerator.Current.get -> MonacoLabs.Presto.Timer!
 MonacoLabs.Presto.TimerChildren.Enumerator.Enumerator() -> void
-MonacoLabs.Presto.TimerChildren.Enumerator.Enumerator(MonacoLabs.Presto.Timer? head) -> void
 MonacoLabs.Presto.TimerChildren.Enumerator.MoveNext() -> bool
 MonacoLabs.Presto.TimerChildren.GetEnumerator() -> MonacoLabs.Presto.TimerChildren.Enumerator
 MonacoLabs.Presto.TimerChildren.TimerChildren() -> void
-MonacoLabs.Presto.TimerChildren.TimerChildren(MonacoLabs.Presto.Timer! timer) -> void
 MonacoLabs.Presto.TimerParams
 MonacoLabs.Presto.TimerParams.Alternate.get -> bool?
 MonacoLabs.Presto.TimerParams.Alternate.init -> void
@@ -868,11 +849,9 @@ MonacoLabs.Presto.TimerTweens
 MonacoLabs.Presto.TimerTweens.Enumerator
 MonacoLabs.Presto.TimerTweens.Enumerator.Current.get -> MonacoLabs.Presto.Tween!
 MonacoLabs.Presto.TimerTweens.Enumerator.Enumerator() -> void
-MonacoLabs.Presto.TimerTweens.Enumerator.Enumerator(MonacoLabs.Presto.Tween? head) -> void
 MonacoLabs.Presto.TimerTweens.Enumerator.MoveNext() -> bool
 MonacoLabs.Presto.TimerTweens.GetEnumerator() -> MonacoLabs.Presto.TimerTweens.Enumerator
 MonacoLabs.Presto.TimerTweens.TimerTweens() -> void
-MonacoLabs.Presto.TimerTweens.TimerTweens(MonacoLabs.Presto.Timer! timer) -> void
 MonacoLabs.Presto.TimeUnit
 MonacoLabs.Presto.TimeUnit.Milliseconds = 0 -> MonacoLabs.Presto.TimeUnit
 MonacoLabs.Presto.TimeUnit.Seconds = 1 -> MonacoLabs.Presto.TimeUnit
@@ -897,8 +876,6 @@ MonacoLabs.Presto.Tween.Target.get -> object!
 MonacoLabs.Presto.Tween.Unit.get -> string?
 MonacoLabs.Presto.Tween.ValueKind.get -> MonacoLabs.Presto.Values.ValueKind
 MonacoLabs.Presto.TweenKeyframesBuilder
-MonacoLabs.Presto.TweenKeyframesBuilder.Color(MonacoLabs.Presto.TweenValue from, MonacoLabs.Presto.TweenValue to, MonacoLabs.Presto.Values.ColorSpace space = MonacoLabs.Presto.Values.ColorSpace.Oklab, MonacoLabs.Presto.Values.HueInterpolation hue = MonacoLabs.Presto.Values.HueInterpolation.Shorter, MonacoLabs.Presto.TweenValue? duration = null, MonacoLabs.Presto.TweenValue? delay = null, MonacoLabs.Presto.EaseValue? ease = null, int? segments = null) -> MonacoLabs.Presto.TweenKeyframesBuilder!
-MonacoLabs.Presto.TweenKeyframesBuilder.Color(MonacoLabs.Presto.TweenValue to, MonacoLabs.Presto.Values.ColorSpace space = MonacoLabs.Presto.Values.ColorSpace.Oklab, MonacoLabs.Presto.Values.HueInterpolation hue = MonacoLabs.Presto.Values.HueInterpolation.Shorter, MonacoLabs.Presto.TweenValue? duration = null, MonacoLabs.Presto.TweenValue? delay = null, MonacoLabs.Presto.EaseValue? ease = null, int? segments = null) -> MonacoLabs.Presto.TweenKeyframesBuilder!
 MonacoLabs.Presto.TweenKeyframesBuilder.To(MonacoLabs.Presto.TweenValue to, MonacoLabs.Presto.TweenValue? duration = null, MonacoLabs.Presto.TweenValue? delay = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.TweenKeyframesBuilder!
 MonacoLabs.Presto.TweenParams
 MonacoLabs.Presto.TweenParams.Composition.get -> MonacoLabs.Presto.Composition?
@@ -923,22 +900,15 @@ MonacoLabs.Presto.TweenParams.TweenParams() -> void
 MonacoLabs.Presto.TweenSnapshot
 MonacoLabs.Presto.TweenSnapshot.Channels.get -> double[]!
 MonacoLabs.Presto.TweenSnapshot.Channels.init -> void
-MonacoLabs.Presto.TweenSnapshot.Deconstruct(out double Number, out double[]! Channels, out string! Text) -> void
 MonacoLabs.Presto.TweenSnapshot.Equals(MonacoLabs.Presto.TweenSnapshot other) -> bool
 MonacoLabs.Presto.TweenSnapshot.Number.get -> double
 MonacoLabs.Presto.TweenSnapshot.Number.init -> void
 MonacoLabs.Presto.TweenSnapshot.Text.get -> string!
 MonacoLabs.Presto.TweenSnapshot.Text.init -> void
 MonacoLabs.Presto.TweenSnapshot.TweenSnapshot() -> void
-MonacoLabs.Presto.TweenSnapshot.TweenSnapshot(double Number, double[]! Channels, string! Text) -> void
 MonacoLabs.Presto.TweenValue
 MonacoLabs.Presto.TweenValue.TweenValue() -> void
 MonacoLabs.Presto.Utils
-MonacoLabs.Presto.Values.ColorSpace
-MonacoLabs.Presto.Values.ColorSpace.LinearSrgb = 1 -> MonacoLabs.Presto.Values.ColorSpace
-MonacoLabs.Presto.Values.ColorSpace.Oklab = 2 -> MonacoLabs.Presto.Values.ColorSpace
-MonacoLabs.Presto.Values.ColorSpace.Oklch = 3 -> MonacoLabs.Presto.Values.ColorSpace
-MonacoLabs.Presto.Values.ColorSpace.Srgb = 0 -> MonacoLabs.Presto.Values.ColorSpace
 MonacoLabs.Presto.Values.DecomposedValue
 MonacoLabs.Presto.Values.DecomposedValue.DecomposedValue() -> void
 MonacoLabs.Presto.Values.DecomposedValue.Discrete.get -> object?
@@ -961,66 +931,15 @@ MonacoLabs.Presto.Values.DiscreteCodec.DiscreteCodec(System.Type! type, MonacoLa
 MonacoLabs.Presto.Values.DiscreteCodec.Encode(double number, MonacoLabs.Presto.Tween! tween) -> object!
 MonacoLabs.Presto.Values.DiscreteCodec.Rule.get -> MonacoLabs.Presto.DiscreteRule
 MonacoLabs.Presto.Values.DiscreteCodec.TryDecode(object! value, MonacoLabs.Presto.Values.DecomposedValue! into) -> bool
-MonacoLabs.Presto.Values.HueInterpolation
-MonacoLabs.Presto.Values.HueInterpolation.Decreasing = 3 -> MonacoLabs.Presto.Values.HueInterpolation
-MonacoLabs.Presto.Values.HueInterpolation.Increasing = 2 -> MonacoLabs.Presto.Values.HueInterpolation
-MonacoLabs.Presto.Values.HueInterpolation.Longer = 1 -> MonacoLabs.Presto.Values.HueInterpolation
-MonacoLabs.Presto.Values.HueInterpolation.Shorter = 0 -> MonacoLabs.Presto.Values.HueInterpolation
-MonacoLabs.Presto.Values.OklabColor
-MonacoLabs.Presto.Values.OklabColor.A.get -> double
-MonacoLabs.Presto.Values.OklabColor.A.init -> void
-MonacoLabs.Presto.Values.OklabColor.Alpha.get -> double
-MonacoLabs.Presto.Values.OklabColor.Alpha.init -> void
-MonacoLabs.Presto.Values.OklabColor.B.get -> double
-MonacoLabs.Presto.Values.OklabColor.B.init -> void
-MonacoLabs.Presto.Values.OklabColor.Deconstruct(out double L, out double A, out double B, out double Alpha) -> void
-MonacoLabs.Presto.Values.OklabColor.Equals(MonacoLabs.Presto.Values.OklabColor other) -> bool
-MonacoLabs.Presto.Values.OklabColor.L.get -> double
-MonacoLabs.Presto.Values.OklabColor.L.init -> void
-MonacoLabs.Presto.Values.OklabColor.OklabColor() -> void
-MonacoLabs.Presto.Values.OklabColor.OklabColor(double L, double A, double B, double Alpha = 1) -> void
-MonacoLabs.Presto.Values.OklchColor
-MonacoLabs.Presto.Values.OklchColor.A.get -> double
-MonacoLabs.Presto.Values.OklchColor.A.init -> void
-MonacoLabs.Presto.Values.OklchColor.C.get -> double
-MonacoLabs.Presto.Values.OklchColor.C.init -> void
-MonacoLabs.Presto.Values.OklchColor.Deconstruct(out double L, out double C, out double H, out double A) -> void
-MonacoLabs.Presto.Values.OklchColor.Equals(MonacoLabs.Presto.Values.OklchColor other) -> bool
-MonacoLabs.Presto.Values.OklchColor.H.get -> double
-MonacoLabs.Presto.Values.OklchColor.H.init -> void
-MonacoLabs.Presto.Values.OklchColor.L.get -> double
-MonacoLabs.Presto.Values.OklchColor.L.init -> void
-MonacoLabs.Presto.Values.OklchColor.OklchColor() -> void
-MonacoLabs.Presto.Values.OklchColor.OklchColor(double L, double C, double H, double A = 1) -> void
-MonacoLabs.Presto.Values.PrestoColor
-MonacoLabs.Presto.Values.PrestoColor.A.get -> double
-MonacoLabs.Presto.Values.PrestoColor.A.init -> void
-MonacoLabs.Presto.Values.PrestoColor.B.get -> double
-MonacoLabs.Presto.Values.PrestoColor.B.init -> void
-MonacoLabs.Presto.Values.PrestoColor.Deconstruct(out double R, out double G, out double B, out double A) -> void
-MonacoLabs.Presto.Values.PrestoColor.Equals(MonacoLabs.Presto.Values.PrestoColor other) -> bool
-MonacoLabs.Presto.Values.PrestoColor.G.get -> double
-MonacoLabs.Presto.Values.PrestoColor.G.init -> void
-MonacoLabs.Presto.Values.PrestoColor.PrestoColor() -> void
-MonacoLabs.Presto.Values.PrestoColor.PrestoColor(double R, double G, double B, double A = 1) -> void
-MonacoLabs.Presto.Values.PrestoColor.R.get -> double
-MonacoLabs.Presto.Values.PrestoColor.R.init -> void
-MonacoLabs.Presto.Values.PrestoColor.ShiftOklch(double dl = 0, double dc = 0, double dh = 0) -> MonacoLabs.Presto.Values.PrestoColor
-MonacoLabs.Presto.Values.PrestoColor.ToChannels() -> double[]!
-MonacoLabs.Presto.Values.PrestoColor.ToOklab() -> MonacoLabs.Presto.Values.OklabColor
-MonacoLabs.Presto.Values.PrestoColor.ToOklch() -> MonacoLabs.Presto.Values.OklchColor
-MonacoLabs.Presto.Values.PrestoColor.WithOklch(double? l = null, double? c = null, double? h = null) -> MonacoLabs.Presto.Values.PrestoColor
 MonacoLabs.Presto.Values.StructCodec<T>
 MonacoLabs.Presto.Values.StructCodec<T>.Encode(double number, MonacoLabs.Presto.Tween! tween) -> object!
 MonacoLabs.Presto.Values.StructCodec<T>.StructCodec(System.Func<T, double[]!>! decompose, System.Func<double[]!, T>! compose) -> void
 MonacoLabs.Presto.Values.StructCodec<T>.TryDecode(object! value, MonacoLabs.Presto.Values.DecomposedValue! into) -> bool
-MonacoLabs.Presto.Values.UnitConverter
 MonacoLabs.Presto.Values.ValueKind
 MonacoLabs.Presto.Values.ValueKind.Color = 2 -> MonacoLabs.Presto.Values.ValueKind
 MonacoLabs.Presto.Values.ValueKind.Complex = 3 -> MonacoLabs.Presto.Values.ValueKind
 MonacoLabs.Presto.Values.ValueKind.Number = 0 -> MonacoLabs.Presto.Values.ValueKind
 MonacoLabs.Presto.Values.ValueKind.Unit = 1 -> MonacoLabs.Presto.Values.ValueKind
-MonacoLabs.Presto.Values.ValueParser
 MonacoLabs.Presto.VelocityTracker
 MonacoLabs.Presto.VelocityTracker.Add(double value, double time) -> void
 MonacoLabs.Presto.VelocityTracker.Reset() -> void
@@ -1079,7 +998,6 @@ override MonacoLabs.Presto.SettleParams.ToString() -> string!
 override MonacoLabs.Presto.StaggerParams.Equals(object? obj) -> bool
 override MonacoLabs.Presto.StaggerParams.GetHashCode() -> int
 override MonacoLabs.Presto.StaggerParams.ToString() -> string!
-override MonacoLabs.Presto.Timeline.Init(bool internalRender = false) -> MonacoLabs.Presto.Timeline!
 override MonacoLabs.Presto.Timeline.Revert() -> MonacoLabs.Presto.Timeline!
 override MonacoLabs.Presto.Timeline.Stretch(double newDuration) -> MonacoLabs.Presto.Timeline!
 override MonacoLabs.Presto.TimelineParams.<Clone>$() -> MonacoLabs.Presto.TimelineParams!
@@ -1093,10 +1011,6 @@ override MonacoLabs.Presto.TimerParams.Equals(object? obj) -> bool
 override MonacoLabs.Presto.TimerParams.GetHashCode() -> int
 override MonacoLabs.Presto.TimerParams.ToString() -> string!
 override MonacoLabs.Presto.TweenSnapshot.GetHashCode() -> int
-override MonacoLabs.Presto.Values.OklabColor.GetHashCode() -> int
-override MonacoLabs.Presto.Values.OklchColor.GetHashCode() -> int
-override MonacoLabs.Presto.Values.PrestoColor.GetHashCode() -> int
-override MonacoLabs.Presto.Values.PrestoColor.ToString() -> string!
 override sealed MonacoLabs.Presto.AnimationParams.Equals(MonacoLabs.Presto.TimerParams? other) -> bool
 override sealed MonacoLabs.Presto.TimelineParams.Equals(MonacoLabs.Presto.TimerParams? other) -> bool
 static MonacoLabs.Presto.AnimatableParams.operator !=(MonacoLabs.Presto.AnimatableParams? left, MonacoLabs.Presto.AnimatableParams? right) -> bool
@@ -1217,7 +1131,6 @@ static MonacoLabs.Presto.Presto.Get(object? targets, MonacoLabs.Presto.PropertyK
 static MonacoLabs.Presto.Presto.Get(object? targets, MonacoLabs.Presto.PropertyKey property, string! unit) -> string?
 static MonacoLabs.Presto.Presto.GetAnimations(object! target, MonacoLabs.Presto.PropertyKey? property = null) -> System.Collections.Generic.IReadOnlyList<MonacoLabs.Presto.Animation!>!
 static MonacoLabs.Presto.Presto.RegisterTarget<T>() -> void
-static MonacoLabs.Presto.Presto.Remove(object? targets, MonacoLabs.Presto.Timer? renderable = null, MonacoLabs.Presto.PropertyKey? property = null) -> System.Collections.Generic.IReadOnlyList<object!>!
 static MonacoLabs.Presto.Presto.ScrambleText(MonacoLabs.Presto.ScrambleTextParams? parameters = null) -> MonacoLabs.Presto.ChainedFunctionValue!
 static MonacoLabs.Presto.Presto.Set(object? targets, MonacoLabs.Presto.AnimationParams! parameters) -> MonacoLabs.Presto.Animation!
 static MonacoLabs.Presto.Presto.Set(object? targets, System.Action<MonacoLabs.Presto.AnimationBuilder!>! build) -> MonacoLabs.Presto.Animation!
@@ -1249,7 +1162,6 @@ static MonacoLabs.Presto.StaggerFrom.Last.get -> MonacoLabs.Presto.StaggerFrom
 static MonacoLabs.Presto.StaggerFrom.Random.get -> MonacoLabs.Presto.StaggerFrom
 static MonacoLabs.Presto.StaggerParams.operator !=(MonacoLabs.Presto.StaggerParams? left, MonacoLabs.Presto.StaggerParams? right) -> bool
 static MonacoLabs.Presto.StaggerParams.operator ==(MonacoLabs.Presto.StaggerParams? left, MonacoLabs.Presto.StaggerParams? right) -> bool
-static MonacoLabs.Presto.Targets.TargetParser.Parse(object? targets) -> System.Collections.Generic.IReadOnlyList<object!>!
 static MonacoLabs.Presto.TimelineLabel.implicit operator MonacoLabs.Presto.TimelinePosition(MonacoLabs.Presto.TimelineLabel! label) -> MonacoLabs.Presto.TimelinePosition
 static MonacoLabs.Presto.TimelineLabel.operator +(MonacoLabs.Presto.TimelineLabel! label, double offset) -> MonacoLabs.Presto.TimelinePosition
 static MonacoLabs.Presto.TimelineLabel.operator -(MonacoLabs.Presto.TimelineLabel! label, double offset) -> MonacoLabs.Presto.TimelinePosition
@@ -1283,7 +1195,6 @@ static MonacoLabs.Presto.TweenValue.implicit operator MonacoLabs.Presto.TweenVal
 static MonacoLabs.Presto.TweenValue.implicit operator MonacoLabs.Presto.TweenValue(MonacoLabs.Presto.TweenParams! value) -> MonacoLabs.Presto.TweenValue
 static MonacoLabs.Presto.TweenValue.implicit operator MonacoLabs.Presto.TweenValue(MonacoLabs.Presto.TweenParams![]! value) -> MonacoLabs.Presto.TweenValue
 static MonacoLabs.Presto.TweenValue.implicit operator MonacoLabs.Presto.TweenValue(MonacoLabs.Presto.TweenValue[]! value) -> MonacoLabs.Presto.TweenValue
-static MonacoLabs.Presto.TweenValue.implicit operator MonacoLabs.Presto.TweenValue(MonacoLabs.Presto.Values.PrestoColor value) -> MonacoLabs.Presto.TweenValue
 static MonacoLabs.Presto.TweenValue.implicit operator MonacoLabs.Presto.TweenValue(string! value) -> MonacoLabs.Presto.TweenValue
 static MonacoLabs.Presto.TweenValue.implicit operator MonacoLabs.Presto.TweenValue(string![]! value) -> MonacoLabs.Presto.TweenValue
 static MonacoLabs.Presto.TweenValue.Keyframes(params MonacoLabs.Presto.TweenValue[]! frames) -> MonacoLabs.Presto.TweenValue
@@ -1315,26 +1226,6 @@ static MonacoLabs.Presto.Utils.Snap(double[]! points) -> MonacoLabs.Presto.Chain
 static MonacoLabs.Presto.Utils.Sync(System.Action<MonacoLabs.Presto.Timer!>? callback = null) -> MonacoLabs.Presto.Timer!
 static MonacoLabs.Presto.Utils.Wrap(double min, double max) -> MonacoLabs.Presto.ChainedUtil
 static MonacoLabs.Presto.Utils.Wrap(double v, double min, double max) -> double
-static MonacoLabs.Presto.Values.OklabColor.operator !=(MonacoLabs.Presto.Values.OklabColor left, MonacoLabs.Presto.Values.OklabColor right) -> bool
-static MonacoLabs.Presto.Values.OklabColor.operator ==(MonacoLabs.Presto.Values.OklabColor left, MonacoLabs.Presto.Values.OklabColor right) -> bool
-static MonacoLabs.Presto.Values.OklchColor.operator !=(MonacoLabs.Presto.Values.OklchColor left, MonacoLabs.Presto.Values.OklchColor right) -> bool
-static MonacoLabs.Presto.Values.OklchColor.operator ==(MonacoLabs.Presto.Values.OklchColor left, MonacoLabs.Presto.Values.OklchColor right) -> bool
-static MonacoLabs.Presto.Values.PrestoColor.FormatRgba(System.ReadOnlySpan<double> channels) -> string!
-static MonacoLabs.Presto.Values.PrestoColor.FromChannels(System.ReadOnlySpan<double> channels) -> MonacoLabs.Presto.Values.PrestoColor
-static MonacoLabs.Presto.Values.PrestoColor.FromOklab(double l, double a, double b, double alpha = 1) -> MonacoLabs.Presto.Values.PrestoColor
-static MonacoLabs.Presto.Values.PrestoColor.FromOklch(double l, double c, double h, double alpha = 1) -> MonacoLabs.Presto.Values.PrestoColor
-static MonacoLabs.Presto.Values.PrestoColor.Mix(MonacoLabs.Presto.Values.PrestoColor from, MonacoLabs.Presto.Values.PrestoColor to, double t, MonacoLabs.Presto.Values.ColorSpace space = MonacoLabs.Presto.Values.ColorSpace.Oklab, MonacoLabs.Presto.Values.HueInterpolation hue = MonacoLabs.Presto.Values.HueInterpolation.Shorter) -> MonacoLabs.Presto.Values.PrestoColor
-static MonacoLabs.Presto.Values.PrestoColor.operator !=(MonacoLabs.Presto.Values.PrestoColor left, MonacoLabs.Presto.Values.PrestoColor right) -> bool
-static MonacoLabs.Presto.Values.PrestoColor.operator ==(MonacoLabs.Presto.Values.PrestoColor left, MonacoLabs.Presto.Values.PrestoColor right) -> bool
-static MonacoLabs.Presto.Values.PrestoColor.Parse(string! s) -> MonacoLabs.Presto.Values.PrestoColor
-static MonacoLabs.Presto.Values.PrestoColor.TryParse(string! s, out MonacoLabs.Presto.Values.PrestoColor color) -> bool
-static MonacoLabs.Presto.Values.UnitConverter.Convert(MonacoLabs.Presto.Values.DecomposedValue! value, string! unit) -> void
-static MonacoLabs.Presto.Values.ValueParser.Decompose(object? raw, MonacoLabs.Presto.Values.DecomposedValue! into, MonacoLabs.Presto.Targets.IValueCodec? codec = null) -> void
-static MonacoLabs.Presto.Values.ValueParser.DecomposeTween(MonacoLabs.Presto.Tween! tween, MonacoLabs.Presto.Values.DecomposedValue! into) -> void
-static MonacoLabs.Presto.Values.ValueParser.GetRelativeValue(double x, double y, char op) -> double
-static MonacoLabs.Presto.Values.ValueParser.IndexOfRelativeOperator(string! text) -> int
-static MonacoLabs.Presto.Values.ValueParser.IsColor(string! s) -> bool
-static MonacoLabs.Presto.Values.ValueParser.TryParseUnit(string! s, out double number, out string? unit) -> bool
 virtual MonacoLabs.Presto.AnimatableParams.<Clone>$() -> MonacoLabs.Presto.AnimatableParams!
 virtual MonacoLabs.Presto.AnimatableParams.EqualityContract.get -> System.Type!
 virtual MonacoLabs.Presto.AnimatableParams.Equals(MonacoLabs.Presto.AnimatableParams? other) -> bool
@@ -1352,7 +1243,6 @@ virtual MonacoLabs.Presto.ScopeParams.EqualityContract.get -> System.Type!
 virtual MonacoLabs.Presto.ScopeParams.Equals(MonacoLabs.Presto.ScopeParams? other) -> bool
 virtual MonacoLabs.Presto.ScopeParams.PrintMembers(System.Text.StringBuilder! builder) -> bool
 virtual MonacoLabs.Presto.TimelineParams.Equals(MonacoLabs.Presto.TimelineParams? other) -> bool
-virtual MonacoLabs.Presto.Timer.Init(bool internalRender = false) -> MonacoLabs.Presto.Timer!
 virtual MonacoLabs.Presto.Timer.Revert() -> MonacoLabs.Presto.Timer!
 virtual MonacoLabs.Presto.Timer.Stretch(double newDuration) -> MonacoLabs.Presto.Timer!
 virtual MonacoLabs.Presto.TimerParams.<Clone>$() -> MonacoLabs.Presto.TimerParams!
@@ -1366,11 +1256,6 @@ virtual MonacoLabs.Presto.TimerParams.PrintMembers(System.Text.StringBuilder! bu
 ~override MonacoLabs.Presto.PropertyKey.Equals(object obj) -> bool
 ~override MonacoLabs.Presto.TweenSnapshot.Equals(object obj) -> bool
 ~override MonacoLabs.Presto.TweenSnapshot.ToString() -> string
-~override MonacoLabs.Presto.Values.OklabColor.Equals(object obj) -> bool
-~override MonacoLabs.Presto.Values.OklabColor.ToString() -> string
-~override MonacoLabs.Presto.Values.OklchColor.Equals(object obj) -> bool
-~override MonacoLabs.Presto.Values.OklchColor.ToString() -> string
-~override MonacoLabs.Presto.Values.PrestoColor.Equals(object obj) -> bool
 MonacoLabs.Presto.MotionValue.Dispose() -> void
 static MonacoLabs.Presto.StaggerFrom.Parse(string! text) -> MonacoLabs.Presto.StaggerFrom
 static MonacoLabs.Presto.StaggerFrom.Point(double x, double y) -> MonacoLabs.Presto.StaggerFrom
@@ -1396,12 +1281,10 @@ MonacoLabs.Presto.EmitterPath
 MonacoLabs.Presto.EmitterPath.<Clone>$() -> MonacoLabs.Presto.EmitterPath!
 MonacoLabs.Presto.EmitterPath.AlignAngle.get -> bool
 MonacoLabs.Presto.EmitterPath.AlignAngle.init -> void
-MonacoLabs.Presto.EmitterPath.Deconstruct(out MonacoLabs.Presto.MotionPath! Path, out double Duration, out MonacoLabs.Presto.EaseValue Ease, out bool AlignAngle) -> void
 MonacoLabs.Presto.EmitterPath.Duration.get -> double
 MonacoLabs.Presto.EmitterPath.Duration.init -> void
 MonacoLabs.Presto.EmitterPath.Ease.get -> MonacoLabs.Presto.EaseValue
 MonacoLabs.Presto.EmitterPath.Ease.init -> void
-MonacoLabs.Presto.EmitterPath.EmitterPath(MonacoLabs.Presto.MotionPath! Path, double Duration, MonacoLabs.Presto.EaseValue Ease = default(MonacoLabs.Presto.EaseValue), bool AlignAngle = false) -> void
 MonacoLabs.Presto.EmitterPath.Equals(MonacoLabs.Presto.EmitterPath? other) -> bool
 override MonacoLabs.Presto.EmitterPath.Equals(object? obj) -> bool
 override MonacoLabs.Presto.EmitterPath.GetHashCode() -> int
@@ -1414,13 +1297,11 @@ MonacoLabs.Presto.ParticleCurve.Stops.get -> System.Collections.Generic.IReadOnl
 static MonacoLabs.Presto.ParticleCurve.Through(params System.ReadOnlySpan<MonacoLabs.Presto.ParticleStop<double>> stops) -> MonacoLabs.Presto.ParticleCurve!
 MonacoLabs.Presto.ParticleGradient
 MonacoLabs.Presto.ParticleGradient.<Clone>$() -> MonacoLabs.Presto.ParticleGradient!
-MonacoLabs.Presto.ParticleGradient.At(double age) -> MonacoLabs.Presto.Values.PrestoColor
 MonacoLabs.Presto.ParticleGradient.Equals(MonacoLabs.Presto.ParticleGradient? other) -> bool
 override MonacoLabs.Presto.ParticleGradient.Equals(object? obj) -> bool
 override MonacoLabs.Presto.ParticleGradient.GetHashCode() -> int
 static MonacoLabs.Presto.ParticleGradient.operator !=(MonacoLabs.Presto.ParticleGradient? left, MonacoLabs.Presto.ParticleGradient? right) -> bool
 static MonacoLabs.Presto.ParticleGradient.operator ==(MonacoLabs.Presto.ParticleGradient? left, MonacoLabs.Presto.ParticleGradient? right) -> bool
-MonacoLabs.Presto.ParticleGradient.ParticleGradient(params System.ReadOnlySpan<MonacoLabs.Presto.ParticleStop<MonacoLabs.Presto.Values.PrestoColor>> stops) -> void
 override MonacoLabs.Presto.ParticleGradient.ToString() -> string!
 MonacoLabs.Presto.ParticleStop<T>
 MonacoLabs.Presto.ParticleStop<T>.Age.get -> double
@@ -1454,3 +1335,103 @@ MonacoLabs.Presto.Timeline.TweenFromTo(MonacoLabs.Presto.TimelinePosition from, 
 MonacoLabs.Presto.Timeline.TweenTo(MonacoLabs.Presto.TimelinePosition time, double? duration = null, MonacoLabs.Presto.EaseValue? ease = null) -> MonacoLabs.Presto.Animation!
 MonacoLabs.Presto.Targets.IAdditiveValueCodec
 MonacoLabs.Presto.Targets.IAdditiveValueCodec.Reshape(MonacoLabs.Presto.Values.DecomposedValue! baseValue, MonacoLabs.Presto.Values.DecomposedValue! value, bool amount) -> void
+MonacoLabs.Presto.AnimationBuilder.PreserveVelocity(bool preserveVelocity = true) -> MonacoLabs.Presto.AnimationBuilder!
+MonacoLabs.Presto.AnimationParams.PreserveVelocity.get -> bool?
+MonacoLabs.Presto.AnimationParams.PreserveVelocity.init -> void
+MonacoLabs.Presto.DefaultsParams.PreserveVelocity.get -> bool?
+MonacoLabs.Presto.DefaultsParams.PreserveVelocity.init -> void
+MonacoLabs.Presto.PrestoDefaults.PreserveVelocity.get -> bool
+MonacoLabs.Presto.PrestoDefaults.PreserveVelocity.set -> void
+MonacoLabs.Presto.EmitterParams.Colors.get -> System.Collections.Generic.IReadOnlyList<MonacoLabs.Presto.PrestoColor>!
+MonacoLabs.Presto.EmitterParams.EndColor.get -> MonacoLabs.Presto.PrestoColor?
+MonacoLabs.Presto.ParticleState.BaseColor.get -> MonacoLabs.Presto.PrestoColor
+MonacoLabs.Presto.ParticleState.Color.get -> MonacoLabs.Presto.PrestoColor
+MonacoLabs.Presto.TweenKeyframesBuilder.Color(MonacoLabs.Presto.TweenValue from, MonacoLabs.Presto.TweenValue to, MonacoLabs.Presto.ColorSpace space = MonacoLabs.Presto.ColorSpace.Oklab, MonacoLabs.Presto.HueInterpolation hue = MonacoLabs.Presto.HueInterpolation.Shorter, MonacoLabs.Presto.TweenValue? duration = null, MonacoLabs.Presto.TweenValue? delay = null, MonacoLabs.Presto.EaseValue? ease = null, int? segments = null) -> MonacoLabs.Presto.TweenKeyframesBuilder!
+MonacoLabs.Presto.TweenKeyframesBuilder.Color(MonacoLabs.Presto.TweenValue to, MonacoLabs.Presto.ColorSpace space = MonacoLabs.Presto.ColorSpace.Oklab, MonacoLabs.Presto.HueInterpolation hue = MonacoLabs.Presto.HueInterpolation.Shorter, MonacoLabs.Presto.TweenValue? duration = null, MonacoLabs.Presto.TweenValue? delay = null, MonacoLabs.Presto.EaseValue? ease = null, int? segments = null) -> MonacoLabs.Presto.TweenKeyframesBuilder!
+MonacoLabs.Presto.ColorSpace
+MonacoLabs.Presto.ColorSpace.LinearSrgb = 1 -> MonacoLabs.Presto.ColorSpace
+MonacoLabs.Presto.ColorSpace.Oklab = 2 -> MonacoLabs.Presto.ColorSpace
+MonacoLabs.Presto.ColorSpace.Oklch = 3 -> MonacoLabs.Presto.ColorSpace
+MonacoLabs.Presto.ColorSpace.Srgb = 0 -> MonacoLabs.Presto.ColorSpace
+MonacoLabs.Presto.HueInterpolation
+MonacoLabs.Presto.HueInterpolation.Decreasing = 3 -> MonacoLabs.Presto.HueInterpolation
+MonacoLabs.Presto.HueInterpolation.Increasing = 2 -> MonacoLabs.Presto.HueInterpolation
+MonacoLabs.Presto.HueInterpolation.Longer = 1 -> MonacoLabs.Presto.HueInterpolation
+MonacoLabs.Presto.HueInterpolation.Shorter = 0 -> MonacoLabs.Presto.HueInterpolation
+MonacoLabs.Presto.OklabColor
+MonacoLabs.Presto.OklabColor.A.get -> double
+MonacoLabs.Presto.OklabColor.A.init -> void
+MonacoLabs.Presto.OklabColor.Alpha.get -> double
+MonacoLabs.Presto.OklabColor.Alpha.init -> void
+MonacoLabs.Presto.OklabColor.B.get -> double
+MonacoLabs.Presto.OklabColor.B.init -> void
+MonacoLabs.Presto.OklabColor.Deconstruct(out double L, out double A, out double B, out double Alpha) -> void
+MonacoLabs.Presto.OklabColor.Equals(MonacoLabs.Presto.OklabColor other) -> bool
+MonacoLabs.Presto.OklabColor.L.get -> double
+MonacoLabs.Presto.OklabColor.L.init -> void
+MonacoLabs.Presto.OklabColor.OklabColor() -> void
+MonacoLabs.Presto.OklabColor.OklabColor(double L, double A, double B, double Alpha = 1) -> void
+MonacoLabs.Presto.OklchColor
+MonacoLabs.Presto.OklchColor.Alpha.get -> double
+MonacoLabs.Presto.OklchColor.Alpha.init -> void
+MonacoLabs.Presto.OklchColor.C.get -> double
+MonacoLabs.Presto.OklchColor.C.init -> void
+MonacoLabs.Presto.OklchColor.Deconstruct(out double L, out double C, out double H, out double Alpha) -> void
+MonacoLabs.Presto.OklchColor.Equals(MonacoLabs.Presto.OklchColor other) -> bool
+MonacoLabs.Presto.OklchColor.H.get -> double
+MonacoLabs.Presto.OklchColor.H.init -> void
+MonacoLabs.Presto.OklchColor.L.get -> double
+MonacoLabs.Presto.OklchColor.L.init -> void
+MonacoLabs.Presto.OklchColor.OklchColor() -> void
+MonacoLabs.Presto.OklchColor.OklchColor(double L, double C, double H, double Alpha = 1) -> void
+MonacoLabs.Presto.PrestoColor
+MonacoLabs.Presto.PrestoColor.A.get -> double
+MonacoLabs.Presto.PrestoColor.A.init -> void
+MonacoLabs.Presto.PrestoColor.B.get -> double
+MonacoLabs.Presto.PrestoColor.B.init -> void
+MonacoLabs.Presto.PrestoColor.Deconstruct(out double R, out double G, out double B, out double A) -> void
+MonacoLabs.Presto.PrestoColor.Equals(MonacoLabs.Presto.PrestoColor other) -> bool
+MonacoLabs.Presto.PrestoColor.G.get -> double
+MonacoLabs.Presto.PrestoColor.G.init -> void
+MonacoLabs.Presto.PrestoColor.PrestoColor() -> void
+MonacoLabs.Presto.PrestoColor.PrestoColor(double R, double G, double B, double A = 1) -> void
+MonacoLabs.Presto.PrestoColor.R.get -> double
+MonacoLabs.Presto.PrestoColor.R.init -> void
+MonacoLabs.Presto.PrestoColor.ShiftOklch(double dl = 0, double dc = 0, double dh = 0) -> MonacoLabs.Presto.PrestoColor
+MonacoLabs.Presto.PrestoColor.ToChannels() -> double[]!
+MonacoLabs.Presto.PrestoColor.ToOklab() -> MonacoLabs.Presto.OklabColor
+MonacoLabs.Presto.PrestoColor.ToOklch() -> MonacoLabs.Presto.OklchColor
+MonacoLabs.Presto.PrestoColor.WithOklch(double? l = null, double? c = null, double? h = null) -> MonacoLabs.Presto.PrestoColor
+override MonacoLabs.Presto.OklabColor.GetHashCode() -> int
+override MonacoLabs.Presto.OklchColor.GetHashCode() -> int
+override MonacoLabs.Presto.PrestoColor.GetHashCode() -> int
+override MonacoLabs.Presto.PrestoColor.ToString() -> string!
+static MonacoLabs.Presto.TweenValue.implicit operator MonacoLabs.Presto.TweenValue(MonacoLabs.Presto.PrestoColor value) -> MonacoLabs.Presto.TweenValue
+static MonacoLabs.Presto.OklabColor.operator !=(MonacoLabs.Presto.OklabColor left, MonacoLabs.Presto.OklabColor right) -> bool
+static MonacoLabs.Presto.OklabColor.operator ==(MonacoLabs.Presto.OklabColor left, MonacoLabs.Presto.OklabColor right) -> bool
+static MonacoLabs.Presto.OklchColor.operator !=(MonacoLabs.Presto.OklchColor left, MonacoLabs.Presto.OklchColor right) -> bool
+static MonacoLabs.Presto.OklchColor.operator ==(MonacoLabs.Presto.OklchColor left, MonacoLabs.Presto.OklchColor right) -> bool
+static MonacoLabs.Presto.PrestoColor.FormatRgba(System.ReadOnlySpan<double> channels) -> string!
+static MonacoLabs.Presto.PrestoColor.FromChannels(System.ReadOnlySpan<double> channels) -> MonacoLabs.Presto.PrestoColor
+static MonacoLabs.Presto.PrestoColor.FromOklab(double l, double a, double b, double alpha = 1) -> MonacoLabs.Presto.PrestoColor
+static MonacoLabs.Presto.PrestoColor.FromOklch(double l, double c, double h, double alpha = 1) -> MonacoLabs.Presto.PrestoColor
+static MonacoLabs.Presto.PrestoColor.Mix(MonacoLabs.Presto.PrestoColor from, MonacoLabs.Presto.PrestoColor to, double t, MonacoLabs.Presto.ColorSpace space = MonacoLabs.Presto.ColorSpace.Oklab, MonacoLabs.Presto.HueInterpolation hue = MonacoLabs.Presto.HueInterpolation.Shorter) -> MonacoLabs.Presto.PrestoColor
+static MonacoLabs.Presto.PrestoColor.operator !=(MonacoLabs.Presto.PrestoColor left, MonacoLabs.Presto.PrestoColor right) -> bool
+static MonacoLabs.Presto.PrestoColor.operator ==(MonacoLabs.Presto.PrestoColor left, MonacoLabs.Presto.PrestoColor right) -> bool
+static MonacoLabs.Presto.PrestoColor.Parse(string! s) -> MonacoLabs.Presto.PrestoColor
+static MonacoLabs.Presto.PrestoColor.TryParse(string! s, out MonacoLabs.Presto.PrestoColor color) -> bool
+~override MonacoLabs.Presto.OklabColor.Equals(object obj) -> bool
+~override MonacoLabs.Presto.OklabColor.ToString() -> string
+~override MonacoLabs.Presto.OklchColor.Equals(object obj) -> bool
+~override MonacoLabs.Presto.OklchColor.ToString() -> string
+~override MonacoLabs.Presto.PrestoColor.Equals(object obj) -> bool
+MonacoLabs.Presto.ParticleGradient.At(double age) -> MonacoLabs.Presto.PrestoColor
+MonacoLabs.Presto.ParticleGradient.ParticleGradient(params System.ReadOnlySpan<MonacoLabs.Presto.ParticleStop<MonacoLabs.Presto.PrestoColor>> stops) -> void
+MonacoLabs.Presto.StaggerParams.UseProperty.get -> MonacoLabs.Presto.PropertyKey?
+MonacoLabs.Presto.EmitterPath.EmitterPath() -> void
+MonacoLabs.Presto.Timeline.Labels.get -> System.Collections.Generic.IReadOnlyDictionary<string!, double>!
+MonacoLabs.Presto.Timer.Reset() -> MonacoLabs.Presto.Timer!
+MonacoLabs.Presto.Timer.Seek(double time, bool muteCallbacks = false) -> MonacoLabs.Presto.Timer!
+override MonacoLabs.Presto.Timeline.Init() -> MonacoLabs.Presto.Timeline!
+static MonacoLabs.Presto.Presto.Remove(object? targets, MonacoLabs.Presto.Timer? timer = null, MonacoLabs.Presto.PropertyKey? property = null) -> System.Collections.Generic.IReadOnlyList<object!>!
+virtual MonacoLabs.Presto.Timer.Init() -> MonacoLabs.Presto.Timer!

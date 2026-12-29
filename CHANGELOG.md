@@ -6,6 +6,10 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 
 ## [Unreleased]
 
+## [0.8.0-preview.1] - 2026-12-28
+
+The ready-made controls in a package of their own, `MonacoLabs.Presto.Avalonia.Controls`, a pass over the public API before 1.0 (hence the many breaking changes), springs that keep their speed when interrupted with `PreserveVelocity`, controls that screen readers can name, an experimental shader cache on Windows, `LottieComposition.LoadAsync`, and many fixes to playback, gestures, scrolling and right-to-left layout. An app that uses a ready-made control has to add the new package.
+
 ### Added
 
 - `Restart`, `Reverse`, `Alternate`, `Seek`, `Complete`, `CurrentTime`, `Progress`, `Speed`, `Began` and `Completed` on `ThreadedAnimation`, which act on the live animation whichever thread it plays on, where code had to branch on `OnCompositor` to reach them. `ThreadedAnimation` is an `IRevertible`.
