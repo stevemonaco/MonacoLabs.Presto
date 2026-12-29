@@ -30,7 +30,6 @@ MonacoLabs.Presto.Lottie.LottieView.Frame.get -> double
 MonacoLabs.Presto.Lottie.LottieView.Frame.set -> void
 MonacoLabs.Presto.Lottie.LottieView.LottieView() -> void
 MonacoLabs.Presto.Lottie.LottieView.Play(bool loop = false, bool reverse = false, double speed = 1) -> MonacoLabs.Presto.Animation!
-MonacoLabs.Presto.Lottie.LottieView.Play(string! marker, bool loop = false, bool reverse = false, double speed = 1) -> MonacoLabs.Presto.Animation!
 MonacoLabs.Presto.Lottie.LottieView.PlaySegment(double from, double to, bool loop = false, double speed = 1) -> MonacoLabs.Presto.Animation!
 MonacoLabs.Presto.Lottie.LottieView.Progress.get -> double
 MonacoLabs.Presto.Lottie.LottieView.Progress.set -> void
@@ -102,3 +101,5 @@ override MonacoLabs.Presto.Lottie.LottiePlaybackExtension.ProvideValue(System.IS
 static MonacoLabs.Presto.Lottie.LottiePlayback.operator !=(MonacoLabs.Presto.Lottie.LottiePlayback? left, MonacoLabs.Presto.Lottie.LottiePlayback? right) -> bool
 static MonacoLabs.Presto.Lottie.LottiePlayback.operator ==(MonacoLabs.Presto.Lottie.LottiePlayback? left, MonacoLabs.Presto.Lottie.LottiePlayback? right) -> bool
 static readonly MonacoLabs.Presto.Lottie.LottieView.PlaybackProperty -> Avalonia.StyledProperty<MonacoLabs.Presto.Lottie.LottiePlayback?>!
+static MonacoLabs.Presto.Lottie.LottieComposition.LoadAsync(System.Uri! uri, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MonacoLabs.Presto.Lottie.LottieComposition!>!
+MonacoLabs.Presto.Lottie.LottieView.Play(string! segment, bool loop = false, bool reverse = false, double speed = 1) -> MonacoLabs.Presto.Animation!
