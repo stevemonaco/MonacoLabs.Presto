@@ -615,6 +615,9 @@ internal static partial class Program
         Check(RenderWarmUp.LayersDrawn == 9 && ElementComposition.GetElementChildVisual(window) is null, $"the warm-up drew {RenderWarmUp.LayersDrawn} layers");
     }
 
+    private static void ShaderCacheAttach() =>
+        AngleShaderCache.Attach(ElementComposition.GetElementVisual(Show(new Border()))!.Compositor);
+
     private static void SkiaBindings()
     {
         Check(AvaloniaSkia.DrawsWithSkiaSharp, "Avalonia.Skia does not count as drawing with SkiaSharp");

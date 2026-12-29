@@ -40,8 +40,8 @@ public partial class ShadersPage : ShowcasePage
     private readonly ShaderEffect _lens = new(Lens) { ["radius"] = 56 };
     #endregion
 
-    private readonly Bitmap[] _photos = [.. new[] { "mongolia.jpg", "margarita-sunset.jpg", "port-blanc.jpg" }
-        .Select(file => new Bitmap(AssetLoader.Open(new Uri($"avares://PrestoGallery/Assets/Photos/{file}"))))];
+    private static readonly string[] Files = ["mongolia.jpg", "margarita-sunset.jpg", "port-blanc.jpg"];
+    private readonly Bitmap?[] _photos = new Bitmap?[Files.Length];
     private int _photo;
 
     public ShadersPage()
@@ -90,6 +90,22 @@ public partial class ShadersPage : ShowcasePage
 
         FallbackNotice.IsVisible = !Array.TrueForAll([Grade, VignetteMask, Swirl, NoiseFieldProgram, Lens, transition], ShaderSupport.CanDraw);
         SupportCode.Code = Snippets.ShadersSupport;
+        LoadPhotos();
+    }
+
+    // Decoding the three takes longer than the rest of the page, so the page shows without them first.
+    private async void LoadPhotos()
+    {
+        var files = Files.Select(file => AssetLoader.Open(new Uri($"avares://PrestoGallery/Assets/Photos/{file}"))).ToArray();
+        var photos = await Task.Run(() => Array.ConvertAll(files, file =>
+        {
+            using (file)
+                return new Bitmap(file);
+        }));
+        photos.CopyTo(_photos, 0);
+        Twisted.Source = photos[1];
+        Graded.Source = photos[2];
+        Show(_photo);
     }
 
     protected override void OnAttached()

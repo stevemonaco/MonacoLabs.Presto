@@ -60,6 +60,7 @@ internal static partial class Program
         Case("shader-source", ShaderSource);
         Case("shader-transition", ShaderTransition);
         Case("render-warm-up", RenderWarmUpArm);
+        Case("shader-cache", ShaderCacheAttach);
         Case("glyph-shards", GlyphShardsOf);
         Case("glyph-morph", GlyphMorph);
         Case("reorder-move", ReorderMove);

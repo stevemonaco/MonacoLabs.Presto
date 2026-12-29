@@ -43,6 +43,7 @@ public sealed class MothFigure : Control
     {
         Width = X * 2;
         Height = 200;
+        CacheMode = new BitmapCache();
     }
 
     public override void Render(DrawingContext context)

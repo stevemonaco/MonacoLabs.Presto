@@ -46,6 +46,7 @@ public sealed class MorphoFigure : Control
     {
         Width = CardArt.Face.Width;
         Height = CardArt.Face.Height;
+        CacheMode = new BitmapCache();
     }
 
     public override void Render(DrawingContext context)

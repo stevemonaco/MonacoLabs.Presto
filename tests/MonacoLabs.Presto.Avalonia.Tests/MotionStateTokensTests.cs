@@ -18,7 +18,7 @@ public sealed class MotionStateTokensTests : BridgeTestBase
         return (view, model);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void NewMotionTokensAreTheStandardOnes()
     {
         var tokens = new MotionTokens();

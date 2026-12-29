@@ -42,7 +42,7 @@ samples/PrestoGallery/reel/record.ps1; samples/PrestoGallery/reel/compose.ps1   
 
 A head (gallery Desktop, Tempo.Desktop) publishes with NativeAOT through `-p:PublishAot=true`; the probe sets it in its csproj. When ILC finds no platform linker, point `PATH` and `LIB` at an installed MSVC toolset and Windows SDK and pass `-p:IlcUseEnvironmentalTools=true`.
 
-The Desktop head takes launch options after `--`, such as `-- --page carousel --motion reduced --size 1400x1000`. `--page` takes a slug or title (`--list-pages` prints the slugs) and `--motion` is `full|reduced|system`; `--frame-pacing on|off`, `--swapchain composition|default` and `--warm-up on|off` are for A/B checks. Start checks on a page this way instead of navigating the sidebar. It is a WinExe, so launched directly its output appears only when redirected.
+The Desktop head takes launch options after `--`, such as `-- --page carousel --motion reduced --size 1400x1000`. `--page` takes a slug or title (`--list-pages` prints the slugs) and `--motion` is `full|reduced|system`; `--frame-pacing on|off`, `--swapchain composition|default`, `--warm-up on|off` and `--shader-cache on|off` are for A/B checks. Start checks on a page this way instead of navigating the sidebar. It is a WinExe, so launched directly its output appears only when redirected.
 
 CI (`.github/workflows/ci.yml`, on PRs and by hand) checks formatting, builds, runs the four suites, packs, and runs the AOT probe; `main` requires it to pass. Markdown-only changes outside `docs/specs/` skip it. `release.yml` publishes to nuget.org on a `v*` tag once approved, then `samples.yml` publishes the samples to the release and GitHub Pages.
 
