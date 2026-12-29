@@ -28,7 +28,8 @@ namespace MonacoLabs.Presto.Tests;
 /// <summary>The render backend seam: which backend a context gets, what the effects ask of it, and what the Skia one draws.</summary>
 public sealed partial class RenderBackendTests : CompositorTestBase
 {
-    [GeneratedRegex(@"SkiaSharp|Avalonia\.Skia|\bSK[A-Z]")]
+    // The bridge names the assembly of its own Skia project, to find it.
+    [GeneratedRegex(@"SkiaSharp|(?<!MonacoLabs\.Presto\.)Avalonia\.Skia|\bSK[A-Z]")]
     private static partial Regex SkiaReference();
 
     [Fact]
@@ -38,11 +39,17 @@ public sealed partial class RenderBackendTests : CompositorTestBase
         var files = projects
             .SelectMany(project => Directory.EnumerateFiles(Path.Combine(SpecCatalog.Root, project), "*.cs", SearchOption.AllDirectories))
             .Select(path => Path.GetRelativePath(SpecCatalog.Root, path).Replace('\\', '/'))
-            .Where(file => !file.Contains("/bin/", StringComparison.Ordinal) && !file.Contains("/obj/", StringComparison.Ordinal)
-                && !file.StartsWith("MonacoLabs.Presto.Avalonia/Rendering/Skia/", StringComparison.Ordinal))
+            .Where(file => !file.Contains("/bin/", StringComparison.Ordinal) && !file.Contains("/obj/", StringComparison.Ordinal))
             .Where(file => SkiaReference().IsMatch(File.ReadAllText(Path.Combine(SpecCatalog.Root, file))));
 
-        SpecCatalog.AssertNone(files.Select(file => $"{file}: references Skia outside Rendering/Skia/"));
+        Assembly[] assemblies = [typeof(PrestoAvalonia).Assembly, typeof(ShaderCanvas).Assembly];
+        var references = assemblies.SelectMany(assembly => assembly.GetReferencedAssemblies(), (assembly, reference) => (assembly, reference))
+            .Where(pair => pair.reference.Name is "SkiaSharp" or "Avalonia.Skia");
+
+        SpecCatalog.AssertNone([
+            .. files.Select(file => $"{file}: names a Skia type"),
+            .. references.Select(pair => $"{pair.assembly.GetName().Name}: references {pair.reference.Name}"),
+        ]);
     }
 
     [AvaloniaFact]
@@ -107,6 +114,109 @@ public sealed partial class RenderBackendTests : CompositorTestBase
             "get_Transform" => Matrix.Identity,
             _ => null,
         };
+    }
+
+    [AvaloniaFact]
+    public void ARegisteredProviderDrawsItsOwnContextsAndLeavesTheOthersToSkia()
+    {
+        var own = DistortTests.NoLease.Create([]);
+        var provider = new PartialProvider { DrawsInto = context => context == own };
+        using var registration = RenderBackends.Register(provider);
+        IRenderBackend? shown = null;
+        Show(context => shown = RenderBackends.For(context));
+
+        Assert.Same(provider.Backend, RenderBackends.For(own));
+        Assert.IsType<SkiaRenderBackend>(shown);
+        Assert.IsType<NeutralRenderBackend>(RenderBackends.For(DistortTests.NoLease.Create([])));
+    }
+
+    [AvaloniaFact]
+    public void AProviderThatOnlyDrawsLeavesOutlinesToSkia()
+    {
+        var provider = new PartialProvider { DrawsInto = _ => true };
+        using var registration = RenderBackends.Register(provider);
+        using var foreign = ForeignRenderer.Enter(borrowsGeometries: true);
+
+        Assert.Same(provider.Backend, RenderBackends.For(DistortTests.NoLease.Create([])));
+        Assert.IsType<SkiaRenderBackend>(RenderBackends.For(new StreamGeometry()));
+    }
+
+    [AvaloniaFact]
+    public void TheLastRegisteredProviderIsAskedFirst()
+    {
+        var shared = DistortTests.NoLease.Create([]);
+        var first = new PartialProvider { DrawsInto = _ => true };
+        var last = new PartialProvider { DrawsInto = context => context == shared };
+        using var firstRegistration = RenderBackends.Register(first);
+        using var lastRegistration = RenderBackends.Register(last);
+
+        Assert.Same(last.Backend, RenderBackends.For(shared));
+        Assert.Same(first.Backend, RenderBackends.For(DistortTests.NoLease.Create([])));
+    }
+
+    [AvaloniaFact]
+    public void ADisposedRegistrationIsNoLongerAsked()
+    {
+        var context = DistortTests.NoLease.Create([]);
+        var first = new PartialProvider { DrawsInto = _ => true };
+        var last = new PartialProvider { DrawsInto = _ => true };
+        using var firstRegistration = RenderBackends.Register(first);
+        using var lastRegistration = RenderBackends.Register(last);
+
+        lastRegistration.Dispose();
+        Assert.Same(first.Backend, RenderBackends.For(context));
+
+        firstRegistration.Dispose();
+        Assert.IsType<NeutralRenderBackend>(RenderBackends.For(context));
+    }
+
+    [AvaloniaFact]
+    public void WithoutTheSkiaAssemblyTheNeutralBackendDrawsAndProgramsBuild()
+    {
+        var program = ShaderProgram.Shader(LeftOfEdge);
+        IRenderBackend? shown = null;
+        RenderBackends.SimulateMissingSkia = true;
+        try
+        {
+            Show(context => shown = RenderBackends.For(context));
+
+            Assert.IsType<NeutralRenderBackend>(shown);
+            Assert.IsType<NeutralRenderBackend>(RenderBackends.For(new StreamGeometry()));
+            Assert.False(ShaderSupport.CanDraw(program));
+            Assert.Equal("edge", Assert.Single(ShaderProgram.Shader("uniform float edge; half4 main(float2 p) { return nothing; }").Uniforms).Name);
+        }
+        finally
+        {
+            RenderBackends.SimulateMissingSkia = false;
+        }
+    }
+
+    /// <summary>The provider of a renderer that reads no outlines, draws into the contexts it is told to, and rejects a program without a <c>main</c>.</summary>
+    internal sealed class PartialProvider : IRenderBackendProvider
+    {
+        public IRenderBackend Backend { get; } = new RecordingBackend([]);
+
+        public Func<ImmediateDrawingContext, bool> DrawsInto { get; init; } = _ => false;
+
+        public bool DrawsShaders { get; init; }
+
+        /// <summary>Every program the provider was given to compile, in order.</summary>
+        public List<ShaderProgram> Given { get; } = [];
+
+        public IRenderBackend? TryCreate(ImmediateDrawingContext context) => DrawsInto(context) ? Backend : null;
+
+        public IRenderBackend? TryCreate(Geometry geometry) => null;
+
+        public bool PlatformDrawsShaders() => DrawsShaders;
+
+        public bool HasCompiled(ShaderProgram program) => Given.Contains(program) && program.Sksl!.Contains("main");
+
+        public void Compile(ShaderProgram program, string sksl)
+        {
+            Given.Add(program);
+            if (!sksl.Contains("main"))
+                throw new FormatException();
+        }
     }
 
     [AvaloniaFact]

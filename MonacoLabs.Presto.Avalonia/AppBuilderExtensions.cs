@@ -18,6 +18,8 @@ public static class AppBuilderExtensions
         PrestoAvalonia.EnsureInitialized();
         var options = new PrestoOptions();
         configure(options);
+        if (options.ShaderCacheDirectory is { } directory)
+            AngleShaderCache.Use(directory);
         RenderWarmUp.Arm(options);
     });
 }

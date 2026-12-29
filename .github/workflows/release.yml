@@ -39,29 +39,17 @@ jobs:
           dotnet pack MonacoLabs.Presto.Avalonia.Controls -c Release -o artifacts/packages
           dotnet pack MonacoLabs.Presto.Avalonia.Lottie -c Release -o artifacts/packages
           dotnet pack MonacoLabs.Presto.Avalonia.DevTools -c Release -o artifacts/packages
-      # The exact-pin check guards PinSiblingPackages, which hooks a NuGet-internal item.
-      - name: Check the tag and sibling pins
+      - name: Check the packages' contents
+        run: .github/workflows/check-packages.ps1
+      # Not in check-packages.ps1: CI also runs under the tag, with a .ci.N version.
+      - name: Check the tag
         id: check
         run: |
-          $failures = @()
-          foreach ($package in Get-ChildItem artifacts/packages/*.nupkg) {
-            $zip = [IO.Compression.ZipFile]::OpenRead($package.FullName)
-            try {
-              $reader = [IO.StreamReader]::new(($zip.Entries | Where-Object FullName -like '*.nuspec').Open())
-              [xml]$nuspec = $reader.ReadToEnd()
-              $reader.Dispose()
-            } finally { $zip.Dispose() }
-            $version = $nuspec.package.metadata.version
-            if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
-              $failures += "$($package.Name): tag $env:GITHUB_REF_NAME does not match version $version"
-            }
-            foreach ($dependency in $nuspec.SelectNodes("//*[local-name()='dependency'][starts-with(@id, 'MonacoLabs.')]")) {
-              if ($dependency.version -notmatch '^\[[^,]+\]$') {
-                $failures += "$($package.Name): $($dependency.id) is $($dependency.version), not an exact [x] range"
-              }
-            }
+          $version = (Get-Item artifacts/packages/MonacoLabs.Presto.[0-9]*.nupkg).BaseName -replace '^MonacoLabs\.Presto\.'
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            Write-Output "::error::Tag $env:GITHUB_REF_NAME does not match version $version"
+            exit 1
           }
-          if ($failures) { $failures | ForEach-Object { Write-Output "::error::$_" }; exit 1 }
           "version=$version" >> $env:GITHUB_OUTPUT
       # CI's prerelease packages already hold the name `packages` in this run.
       - uses: actions/upload-artifact@v4

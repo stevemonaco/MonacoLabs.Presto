@@ -35,12 +35,6 @@ internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia, Immedia
     /// <summary>The backend without a context, or null when SkiaSharp cannot read <paramref name="geometry"/>.</summary>
     public static SkiaRenderBackend? TryCreate(Geometry geometry) => SkiaOutlineReader.CanRead(geometry) ? s_withoutContext : null;
 
-    /// <summary>Whether the platform renders through Skia and its native library loads, so every context it draws into draws programs.</summary>
-    public static bool PlatformDrawsShaders() => AvaloniaSkia.IsPlatform && AvaloniaSkia.DrawsWithSkiaSharp && SkiaShaderCompiler.LibraryLoads;
-
-    /// <summary>Whether <paramref name="program"/> compiled when it was built.</summary>
-    public static bool HasCompiled(ShaderProgram program) => SkiaShaderCompiler.EffectOf(program) != null;
-
     public bool Supports(RenderFeature feature) => feature switch
     {
         RenderFeature.Outlines => true,
@@ -50,7 +44,7 @@ internal sealed class SkiaRenderBackend(ISkiaSharpApiLeaseFeature? skia, Immedia
         _ => skia != null,
     };
 
-    public bool Draws(ShaderProgram program) => Supports(RenderFeature.Shaders) && HasCompiled(program);
+    public bool Draws(ShaderProgram program) => Supports(RenderFeature.Shaders) && SkiaShaderCompiler.EffectOf(program) != null;
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_IsBackdropSamplingSafe")]
     private static extern bool IsBackdropSamplingSafe(IDrawingContextImplWithBackdropSupport impl);

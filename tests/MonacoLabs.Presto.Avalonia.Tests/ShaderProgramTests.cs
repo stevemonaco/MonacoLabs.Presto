@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Threading;
 using MonacoLabs.Presto.Platform;
+using MonacoLabs.Presto.Rendering;
 using MonacoLabs.Presto.Rendering.Skia;
 using MonacoLabs.Presto.Shaders;
 
@@ -163,6 +164,26 @@ public sealed class ShaderProgramTests
         Assert.NotNull(effects[0]);
         Assert.All(effects, effect => Assert.Same(SkiaShaderCompiler.EffectOf(program), effect));
         Assert.NotSame(effects[0], SkiaShaderCompiler.EffectOf(ShaderProgram.Shader(Gradient)));
+    }
+
+    [AvaloniaFact]
+    public void AProviderRegisteredLaterAnswersForAProgramBuiltBefore()
+    {
+        var before = ShaderProgram.Shader(Gradient);
+        var rejected = WithoutTheNativeLibrary(() => ShaderProgram.Shader("half4 shade(float2 p) { return half4(1); }"));
+        var provider = new RenderBackendTests.PartialProvider { DrawsShaders = true };
+        using var registration = RenderBackends.Register(provider);
+        var after = ShaderProgram.Shader(Gradient);
+        Assert.Equal([after], provider.Given);
+
+        for (var asked = 0; asked < 2; asked++)
+        {
+            Assert.True(ShaderSupport.CanDraw(before));
+            Assert.True(ShaderSupport.CanDraw(after));
+            Assert.False(ShaderSupport.CanDraw(rejected));
+        }
+
+        Assert.Equal([after, before, rejected], provider.Given);
     }
 
     [AvaloniaFact]

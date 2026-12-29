@@ -48,6 +48,7 @@ internal static partial class Program
         Case("follow-channels", FollowChannels);
         Case("distort-redraw", DistortRedraw);
         Case("skia-bindings", SkiaBindings);
+        Case("skia-lookup", SkiaLookup);
         Case("hidden-peers", HiddenPeers);
         Case("neutral-blend", NeutralBlend);
         Case("scene-batches", SceneBatches);
@@ -59,6 +60,7 @@ internal static partial class Program
         Case("shader-source", ShaderSource);
         Case("shader-transition", ShaderTransition);
         Case("render-warm-up", RenderWarmUpArm);
+        Case("shader-cache", ShaderCacheAttach);
         Case("glyph-shards", GlyphShardsOf);
         Case("glyph-morph", GlyphMorph);
         Case("reorder-move", ReorderMove);

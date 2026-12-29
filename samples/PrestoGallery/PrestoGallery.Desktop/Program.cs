@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using Avalonia;
 using Avalonia.Logging;
 using MonacoLabs.Presto;
@@ -34,6 +35,10 @@ sealed class Program
             builder = builder.With(new Win32PlatformOptions { UseCompositionSwapChain = true });
         if (options.WarmUp)
             builder = builder.UsePresto(o => o.WarmUpFilters().WarmUpShaders(ImageEffectsPage.WarmCool, LanternLakePage.WaterProgram, TitleSequencePage.BackdropProgram));
+#pragma warning disable PRESTO001
+        if (options.ShaderCache)
+            builder = builder.UsePresto(o => o.CacheShaders(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PrestoGallery", "ShaderCache")));
+#pragma warning restore PRESTO001
         return builder.StartWithClassicDesktopLifetime(args);
     }
 

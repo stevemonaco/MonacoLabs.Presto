@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MonacoLabs.Presto.Avalonia\MonacoLabs.Presto.Avalonia.csproj" />
+    <ProjectReference Include="..\MonacoLabs.Presto.Avalonia.Skia\MonacoLabs.Presto.Avalonia.Skia.csproj" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>

@@ -9,6 +9,8 @@ public sealed class MorphoBody : Control
 {
     private static readonly IBrush Velvet = Pigment.Vertical(0, 1, ("#FF5C7FB8", 0), ("#FF1C2C5C", .4), ("#FF0A1026", 1));
 
+    public MorphoBody() => CacheMode = new BitmapCache();
+
     public override void Render(DrawingContext context)
     {
         using var bank = context.PushTransform(MorphoFigure.Bank);

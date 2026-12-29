@@ -37,7 +37,7 @@
             <Border Classes="stage" MinHeight="0">
                 <showcase:SplitPanel Widths="*,240" Spacing="24" Breakpoint="560">
                     <Border Classes="frame" HorizontalAlignment="Left">
-                        <presto:FilteredImage x:Name="Graded" Source="/Assets/Photos/port-blanc.jpg" />
+                        <presto:FilteredImage x:Name="Graded" />
                     </Border>
                     <StackPanel Spacing="2" VerticalAlignment="Center">
                         <ToggleSwitch x:Name="MaskToggle" OffContent="ColorFilter grade" OnContent="Shader mask"
@@ -62,7 +62,7 @@
             <Border Classes="stage" MinHeight="0">
                 <showcase:SplitPanel Widths="*,Auto" Spacing="0" Breakpoint="560">
                     <Border Classes="frame" HorizontalAlignment="Left">
-                        <presto:FilteredImage x:Name="Twisted" Source="/Assets/Photos/margarita-sunset.jpg" />
+                        <presto:FilteredImage x:Name="Twisted" />
                     </Border>
                     <Button Content="Twist" Click="TwistClicked" VerticalAlignment="Center" />
                 </showcase:SplitPanel>
@@ -130,7 +130,7 @@
             <Border Classes="stage" MinHeight="0">
                 <showcase:SplitPanel Widths="*,Auto" Spacing="0" Breakpoint="560">
                     <Border Classes="frame" HorizontalAlignment="Left">
-                        <presto:FilteredImage x:Name="Swap" Source="/Assets/Photos/mongolia.jpg" />
+                        <presto:FilteredImage x:Name="Swap" />
                     </Border>
                     <WrapPanel ItemSpacing="8" LineSpacing="6" VerticalAlignment="Center">
                         <Button Content="Previous" Click="PreviousClicked" />

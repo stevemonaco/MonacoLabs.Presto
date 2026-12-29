@@ -11,7 +11,7 @@ namespace PrestoGallery;
 /// <summary>Command-line options that open the gallery in a known state, so manual and automated checks start from the same place.</summary>
 /// <param name="SoftwareRendering">Set by the Browser head when the page has no WebGL, never parsed: the Title sequence then plays without its shaders.</param>
 public sealed record LaunchOptions(GalleryPage? Page = null, MotionPreference? Motion = null, int? Width = null, int? Height = null, bool? FramePacing = null,
-    bool CompositionSwapChain = false, bool WarmUp = false, bool SoftwareRendering = false)
+    bool CompositionSwapChain = false, bool WarmUp = false, bool ShaderCache = true, bool SoftwareRendering = false)
 {
     public static string Usage =>
         """
@@ -26,6 +26,8 @@ public sealed record LaunchOptions(GalleryPage? Page = null, MotionPreference? M
           --warm-up on|off             Warm the built-in filters, the Image effects grade program and the Lantern lake
                                        water in the first window's render pass (off by default), for first-frame A/B
                                        checks.
+          --shader-cache on|off        On Windows, keep compiled shaders in the local application data for the next
+                                       launch (on by default), for first-frame A/B checks.
           --list-pages                 Print every page's slug and title, then exit.
         """;
 
@@ -44,7 +46,7 @@ public sealed record LaunchOptions(GalleryPage? Page = null, MotionPreference? M
                 listPages = true;
                 continue;
             }
-            if (name is not ("--page" or "--motion" or "--size" or "--frame-pacing" or "--swapchain" or "--warm-up"))
+            if (name is not ("--page" or "--motion" or "--size" or "--frame-pacing" or "--swapchain" or "--warm-up" or "--shader-cache"))
             {
                 error = $"Unknown argument '{args[i]}'.";
                 return false;
@@ -96,6 +98,14 @@ public sealed record LaunchOptions(GalleryPage? Page = null, MotionPreference? M
                         return false;
                     }
                     options = options with { WarmUp = value == "on" };
+                    break;
+                case "--shader-cache":
+                    if (value is not ("on" or "off"))
+                    {
+                        error = $"--shader-cache must be on or off, not '{value}'.";
+                        return false;
+                    }
+                    options = options with { ShaderCache = value == "on" };
                     break;
                 default:
                     if (value.Split('x', 'X') is not [var w, var h]

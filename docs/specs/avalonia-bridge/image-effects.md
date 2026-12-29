@@ -13,7 +13,7 @@ sources:
   - MonacoLabs.Presto.Avalonia.Controls/Controls/ImageTransition.cs
   - MonacoLabs.Presto.Avalonia.Controls/Controls/ImageTransitionKind.cs
   - MonacoLabs.Presto.Avalonia/ColorMatrix.cs
-  - MonacoLabs.Presto.Avalonia/Rendering/Skia/SkiaFilterCompiler.cs
+  - MonacoLabs.Presto.Avalonia.Skia/SkiaFilterCompiler.cs
 types:
   - PrestoImageBase
   - FilteredImage

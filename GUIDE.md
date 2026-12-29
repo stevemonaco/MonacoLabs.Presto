@@ -2642,6 +2642,22 @@ AppBuilder.Configure<App>()
 `Distort` frame's stall, and `WarmUpShaders()` the first `ShaderEffect`'s member-table build (measured in the distort
 and shaders specs). The gallery's Desktop head turns this on with `--warm-up on`.
 
+**Shader cache (experimental).** On Windows, Avalonia draws through ANGLE, which compiles every shader again at each
+launch: 100 to 200 ms on the render thread for a page with a large one. `CacheShaders` keeps the compiled shaders in a
+folder of your app's, so later launches load them:
+
+```csharp
+#pragma warning disable PRESTO001
+var shaders = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MyApp", "ShaderCache");
+AppBuilder.Configure<App>()
+    .UsePlatformDetect()
+    .UsePresto(o => o.CacheShaders(shaders));
+```
+
+It covers all that Avalonia draws, not only Presto's shaders. The first launch is as slow as before, and so is the first
+after a GPU driver update. With another renderer, or on another platform, it does nothing. It relies on Avalonia's internals and may
+change or go away, hence the `PRESTO001` diagnostic. The gallery's Desktop head uses it; `--shader-cache off` turns it off.
+
 #### Glass
 
 `Glass` (in [the controls package](#the-controls-package)) is a decorator whose background is the live content behind it, bent through a rounded

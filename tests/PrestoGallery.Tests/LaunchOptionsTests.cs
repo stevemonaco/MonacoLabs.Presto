@@ -34,6 +34,25 @@ public sealed class LaunchOptionsTests
         Assert.Contains("on or off", error);
     }
 
+    [Theory]
+    [InlineData(new[] { "--shader-cache", "on" }, true)]
+    [InlineData(new[] { "--shader-cache=off" }, false)]
+    [InlineData(new string[0], true)]
+    public void TheShaderCacheIsOnUnlessTurnedOff(string[] args, bool cached)
+    {
+        Assert.True(LaunchOptions.TryParse(args, out var options, out _, out var error), error);
+
+        Assert.Equal(cached, options.ShaderCache);
+    }
+
+    [Fact]
+    public void AnUnknownShaderCacheIsAnError()
+    {
+        Assert.False(LaunchOptions.TryParse(["--shader-cache", "yes"], out _, out _, out var error));
+
+        Assert.Contains("on or off", error);
+    }
+
     [Fact]
     public void AnUnknownSwapChainIsAnError()
     {

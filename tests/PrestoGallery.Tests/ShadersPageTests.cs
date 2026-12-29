@@ -86,6 +86,19 @@ public sealed class ShadersPageTests
         SceneHarness.Close(window);
     }
 
+    [AvaloniaFact]
+    public void EachPhotoCardShowsItsPhotoOnceTheyHaveLoaded()
+    {
+        var page = new ShadersPage();
+        var window = SceneHarness.Show(page, 1100, 3000);
+        var images = new[] { "Graded", "Twisted", "Swap" }.Select(name => page.GetControl<FilteredImage>(name)).ToArray();
+
+        Assert.True(SceneHarness.WaitFor(() => images.All(image => image.Source is not null)), "the photos did not load");
+
+        Assert.Equal(3, images.Select(image => image.Source).Distinct().Count());
+        SceneHarness.Close(window);
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -95,6 +108,7 @@ public sealed class ShadersPageTests
         var page = new ShadersPage();
         var window = SceneHarness.Show(page, 1100, 3000);
         var swap = page.GetControl<FilteredImage>("Swap");
+        Assert.True(SceneHarness.WaitFor(() => swap.Source is not null), "the photos did not load");
         var first = swap.Source;
 
         SceneHarness.Click(window, Button(page, "Next"));

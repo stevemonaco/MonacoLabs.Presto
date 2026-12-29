@@ -17,6 +17,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - `LottieComposition.LoadAsync`, which does what `Load` does on a thread pool thread. In the browser, which has one thread, it still blocks while it parses.
 - The Presto DevTools panel shows a line under its list that counts the compositor scenes, `ShaderCanvas`es included, and the `LottieView`s playing on the render thread in the inspected window, which freeze and speed do not affect. Clicking it lists each with the control that hosts it, and hovering an entry outlines that control. While there are any, an empty list says "Nothing is animating on the UI thread." instead of "Nothing is animating."
 - The ready-made controls tell screen readers what they are. `Modal`, `Sheet` and `Drawer` are windows or panes that are there only while open, `ProgressRing` has a value, or is a button without Invoke while it is held to confirm, `Pager` has a position that can be set and offers only its selected slide, and `ToastHost` announces each toast, on Windows alone in Avalonia 12.2. `FilteredImage`, `SpriteSheet`, `ImageSequence` and `LottieView` are images once named. Presto adds no text of its own, so an app names them with `AutomationProperties.Name`.
+- `PrestoOptions.CacheShaders(directory)`, for `UsePresto(o => ...)`, which keeps the shaders ANGLE compiles on Windows in a folder, so later launches do not freeze to compile them again. It is experimental: using it reports `PRESTO001`, and it does nothing on other platforms and renderers.
 - `Sheet.Closed`, on `Drawer` too, raised once per close when the sheet has gone off screen, where `Modal.Closed` is raised as the modal starts to close.
 
 ### Changed
@@ -57,6 +58,7 @@ All notable changes to the MonacoLabs.Presto packages are recorded here. The for
 - The `ArgumentException` for a member a target does not have also says that a UI bridge may not have been initialized yet, where animating a control's `X` before `UsePresto()` only suggested `RegisterTarget<T>()`.
 - The timer that keeps a touch scroll coasting while other timers run is installed on Android only, the one platform that needs it. It ran every 16 ms during a coast on all of them.
 - **Behavior change:** `CompositorAnimation.Restart` plays from the beginning, as on the UI thread: forwards after a `Reverse`, and through the delay, so a staggered animation staggers again. It kept the reversed direction, and skipped the delay, which started every target at once.
+- The `MonacoLabs.Presto.Avalonia` package holds a second assembly, `MonacoLabs.Presto.Avalonia.Skia`, with the code that draws through Skia. Apps need no change.
 - `CreateTransformable` throws `ArgumentOutOfRangeException` for a `MinScale` that is not positive or a `MaxScale` below `MinScale`. A scale of 0 left the target's position at NaN for good, and reversed limits threw in the middle of the first gesture.
 
 ### Fixed

@@ -81,6 +81,8 @@ jobs:
           dotnet pack MonacoLabs.Presto.Avalonia.Controls -c Release -p:PrestoCiBuild=${{ github.run_number }} -o artifacts/packages
           dotnet pack MonacoLabs.Presto.Avalonia.Lottie -c Release -p:PrestoCiBuild=${{ github.run_number }} -o artifacts/packages
           dotnet pack MonacoLabs.Presto.Avalonia.DevTools -c Release -p:PrestoCiBuild=${{ github.run_number }} -o artifacts/packages
+      - name: Check the packages' contents
+        run: .github/workflows/check-packages.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: packages

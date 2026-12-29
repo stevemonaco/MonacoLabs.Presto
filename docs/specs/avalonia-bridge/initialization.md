@@ -10,11 +10,13 @@ sources:
   - MonacoLabs.Presto.Avalonia/PrestoAvalonia.cs
   - MonacoLabs.Presto.Avalonia/PrestoOptions.cs
   - MonacoLabs.Presto.Avalonia/Platform/ActivationHook.cs
+  - MonacoLabs.Presto.Avalonia/Platform/AngleShaderCache.cs
   - MonacoLabs.Presto.Avalonia/Platform/FramePacer.cs
   - MonacoLabs.Presto.Avalonia/Platform/HiddenSignal.cs
   - MonacoLabs.Presto.Avalonia/Platform/IToolWindow.cs
   - MonacoLabs.Presto.Avalonia/Platform/InertiaWake.cs
   - MonacoLabs.Presto.Avalonia/Platform/RenderWarmUp.cs
+  - MonacoLabs.Presto.Avalonia/Platform/ShaderCacheFiles.cs
 types:
   - AppBuilderExtensions
   - AvaloniaFrameSource
@@ -33,6 +35,7 @@ tests:
   - RippleTests
   - WhenDetachedTests
   - ShaderProgramTests
+  - ShaderCacheTests
 upstream:
   - src/engine/engine.js
   - tests/suites/engine.test.js
@@ -51,7 +54,7 @@ depends:
 
 ## Purpose
 
-Installs the bridge into the core's statics: points `Presto.Engine` at an `AvaloniaFrameSource`, registers the Avalonia target adapter (BRIDGE-TARGETS) and value codecs (BRIDGE-CODECS), sets `Engine.Hidden` while the app cannot be seen, and hooks the detach tracker (BRIDGE-HELPERS). `UsePresto(configure)` can also name first-use work (`PrestoOptions`) to pay when the first window or view loads: the compositor warm-up (BRIDGE-THREAD), and one unseen frame through the built-in filters and named shader programs. The frame source is the bridge's `requestAnimationFrame`: it pumps the engine (CORE-ENGINE) from `TopLevel.RequestAnimationFrame`, or from a render-priority `DispatcherTimer` while no `TopLevel` can be found. On Android, while a touch scroll coasts, the bridge also runs the dispatcher's `Input`-priority jobs itself, working around an Avalonia dispatcher stall. Also specifies `PrestoAvalonia.EnsureInitialized`.
+Installs the bridge into the core's statics: points `Presto.Engine` at an `AvaloniaFrameSource`, registers the Avalonia target adapter (BRIDGE-TARGETS) and value codecs (BRIDGE-CODECS), sets `Engine.Hidden` while the app cannot be seen, and hooks the detach tracker (BRIDGE-HELPERS). `UsePresto(configure)` can also name first-use work (`PrestoOptions`) to pay when the first window or view loads: the compositor warm-up (BRIDGE-THREAD), and one unseen frame through the built-in filters and named shader programs. It can also name a folder that keeps the shaders ANGLE compiles for later launches (experimental). The frame source is the bridge's `requestAnimationFrame`: it pumps the engine (CORE-ENGINE) from `TopLevel.RequestAnimationFrame`, or from a render-priority `DispatcherTimer` while no `TopLevel` can be found. On Android, while a touch scroll coasts, the bridge also runs the dispatcher's `Input`-priority jobs itself, working around an Avalonia dispatcher stall. Also specifies `PrestoAvalonia.EnsureInitialized`.
 
 ## Requirements
 
@@ -86,6 +89,21 @@ Installs the bridge into the core's statics: points `Presto.Engine` at an `Avalo
   - Tests: `PrestoAvaloniaTests.OptionsNamingNothingRunNothingAndAddNoVisual`
 - **BRIDGE-INIT-042** — The warm-up visual shall be a 1×1 composition custom visual set as the `TopLevel`'s element child visual. In the first frame that renders it, it shall draw, through the backend's warm-up (BRIDGE-BACKENDS-028) and never into the window: one layer through each named color filter or shader program that `ShaderSupport.CanDraw` is true for, as a `Program` element, and one through each built-in filter element when filters are named. Programs it is false for shall be skipped, and blenders, since no host draws one yet. It shall be removed once the batch that added it has rendered. With nothing left to draw no visual shall be added.
   - Tests: `PrestoAvaloniaTests.TheWarmUpVisualDrawsInOneRenderedFrameAndIsGoneAfter`, `ShaderProgramTests.AWarmedProgramIsDrawnUnseenInTheFirstWindowsRenderPass`
+
+### Shader cache
+
+- **BRIDGE-INIT-043** — When the options name a folder with `CacheShaders` and Avalonia draws through ANGLE, `UsePresto(configure)` shall register a cache in that folder with the EGL display of the GPU context Avalonia has, and with that of each context that replaces it after a device loss, so ANGLE loads a program compiled in an earlier launch instead of compiling it. With another renderer, or on another platform, it shall do nothing.
+  - Tests: `ShaderCacheTests.AttachingToACompositorThatDoesNotDrawThroughAngleDoesNothing`
+- **BRIDGE-INIT-044** — The cache shall keep one file per program, holding ANGLE's value and its checksum, and shall load the folder into memory off the UI and render threads when it is registered. A lookup shall answer from memory, and from the file only while the folder is loading.
+  - Tests: `ShaderCacheTests.AShaderIsReadBackByTheNextLaunch`, `ShaderCacheTests.OnceLoadedAShaderIsReadFromMemory`, `ShaderCacheTests.AShaderIsReadBackBeforeItIsWritten`
+- **BRIDGE-INIT-045** — A new value shall be written on the thread pool to a file of its own and moved over the old one, so no process reads half a file.
+  - Tests: `ShaderCacheTests.AShaderWrittenAgainReplacesTheOldOne`
+- **BRIDGE-INIT-046** — A file that is damaged or cannot be read shall count as absent, and one that cannot be written shall be dropped, without an exception.
+  - Tests: `ShaderCacheTests.ACutShortFileIsAMiss`, `ShaderCacheTests.AChangedFileIsAMiss`, `ShaderCacheTests.AFolderThatCannotBeMadeCachesNothingAndDoesNotThrow`
+- **BRIDGE-INIT-047** — When the cache's files take more than 8 MB as it loads, it shall delete the oldest written ones over that, and never a file that is not its own.
+  - Tests: `ShaderCacheTests.ALaunchDeletesTheOldestShadersOverTheLimitAndNoOtherFile`
+- **BRIDGE-INIT-048** — `CacheShaders` shall throw `ArgumentException` for an empty folder name, and shall name no warm-up (BRIDGE-INIT-041).
+  - Tests: `ShaderCacheTests.CacheShadersNeedsAFolderAndAddsNoWarmUp`
 
 ### Frame source
 
@@ -167,6 +185,8 @@ Installs the bridge into the core's statics: points `Presto.Engine` at an `Avalo
 - Android's activity lifetime publishes no view, so the timer pumps until the first visual is animated (BRIDGE-INIT-013).
 - When the first `TopLevel` already has an element child visual of the app's, the filter and shader warm-ups are skipped; the compositor warm-up still runs.
 - On a context without a Skia lease the warm-up visual draws nothing, and is still removed after its frame.
+- A launch after the first can still compile a few programs: a program differs by how it is drawn (opacity, a rounded clip, an antialiased edge), and the freezes of a cold launch skip some of those states.
+- When Avalonia's internals that lead to the GPU context have changed, the cache is off and nothing else is affected.
 - A minimized Win32 window keeps delivering animation frames (`LifetimeSpikeTests.AMinimizedHeadlessWindowStillDeliversAnimationFrames` shows the headless equivalent); stopping them is the core's job once `Hidden` is set.
 - A hidden window can hold the frame request, which is delivered all the same: requests queue on the global `MediaContext`, not on the window.
 - A closing window stops being visible while the lifetime still lists it, so closing the last shown window holds `Hidden` true until the re-evaluation posted for the close.
@@ -178,6 +198,7 @@ Installs the bridge into the core's statics: points `Presto.Engine` at an `Avalo
 - UI thread only: the pump, the timer and the hidden-signal handlers run on `Dispatcher.UIThread`, and the source has no locks.
 - The last animated visual and the last top level are held through `WeakReference`s, so the source never keeps a control or window alive.
 - The hidden signal's class handlers are static and live for the process. The warm-up's `Loaded` class handler is disposed when it runs.
+- ANGLE calls the cache on the render thread, under a lock of its own; the cache's files are read and written on the thread pool. A program compiled just before the process ends may not be saved.
 - The warm-up visual draws on the render thread, from chains built on the UI thread; it is removed on the UI thread.
 
 ## Reduced motion
@@ -213,6 +234,9 @@ Installs the bridge into the core's statics: points `Presto.Engine` at an `Avalo
 - **The first `TopLevel` is found by a `Loaded` class handler.** Reason: `Loaded` is raised by a window and by a single-view top level alike, once its composition visual exists, and the class handler is the one hook that needs no lifetime; the lifetime gives no view on Android (BRIDGE-INIT-013). Rejected: the lifetime's `MainWindow` or `MainView`, which is not set when `AfterSetup` runs and differs per lifetime.
 - **The warm-up visual is opaque and draws into a scratch surface.** Reason: Avalonia skips a visual at opacity 0.003 or less before calling its handler, so a visual at opacity 0 never draws, and anything drawn into the window shows. The scratch surface is made on the window's GPU context during its render pass, where the filters' intermediate layers are drawn anyway. Rejected: a visual at opacity 0 (never drawn); drawing into the window and clearing it after, which leaves the GPU backend free to drop a draw the clear covers.
 - **The warm-up visual is the `TopLevel`'s element child visual, and stands aside for the app's.** Reason: it is the only place a composition visual joins a control's subtree without Avalonia's renderer rebuilding the child list over it. An app's own child visual on its first window is rare, and replacing it, even for a frame, would lose it. Rejected: wrapping the app's visual in a container for the frame, which costs more code than the case is worth.
+- **Compiled shaders are cached in ANGLE, through `EGL_ANDROID_blob_cache`.** Reason: the freezes when a shader page opens are ANGLE compiling each program Skia makes, from HLSL to D3D11 bytecode, and Skia's own cache option is not in SkiaSharp. Measured on one machine (Desktop, Release, Arc B580), worst gap between frames as each page opens, without the cache and on the third launch with it: Lantern lake 164 to 39 ms, Shaders 160 to 50, Shader lab 115 to 13, Foil cards 355 to 93. ANGLE's key holds its version, the GPU and the driver's version, so a changed driver misses instead of loading a wrong program. Rejected: warming more programs, which moves the wait to startup and misses the states a page draws in; shipping the bytecode with the app, since it differs per GPU and driver.
+- **`CacheShaders` is experimental (`PRESTO001`), and takes the folder from the app.** Reason: it reaches the GPU context through Avalonia's internals, and Avalonia plans an option of its own (AvaloniaUI/Avalonia#21443), which would replace it. Only the app knows a folder that is its own and that its installer clears. Rejected: a default folder named after the process, which two apps can share.
+- **The cache is held in memory.** Reason: read on the render thread, a file the last launch wrote took up to 12 ms (a virus scanner reads it first) and a missing one cost an exception. The folder of a run through the gallery's shader pages is under 1 MB. Rejected: reading each file when ANGLE asks.
 - **Bridge builder extensions self-initialize.** See BRIDGE-HELPERS.
 - **Hidden pauses the engine.** See CORE-ENGINE.
 - **A hidden window counts as minimized.** `HiddenSignal` counts a window as shown only when it `IsVisible` and is not minimized. Reason: `Window.Hide` leaves the window in the lifetime's `Windows` with its `WindowState` unchanged, so an app in the tray kept a looping engine ticking; nobody can see either window, and the reason for pausing is the same. Rejected: teaching `AvaloniaFrameSource` to skip hidden windows, since a request made through one is delivered like any other, and the source is stopped while every window is hidden.
@@ -225,5 +249,6 @@ Installs the bridge into the core's statics: points `Presto.Engine` at an `Avalo
 
 ## Open items
 
-- `UsePresto` and `UsePresto(configure)` have no test (BRIDGE-INIT-009, BRIDGE-INIT-039): headless tests cannot run `AfterSetup`. The warm-ups `UsePresto(configure)` arms are tested through `RenderWarmUp.Arm`.
+- `UsePresto` and `UsePresto(configure)` have no test (BRIDGE-INIT-009, BRIDGE-INIT-039, BRIDGE-INIT-043): headless tests cannot run `AfterSetup`. The warm-ups `UsePresto(configure)` arms are tested through `RenderWarmUp.Arm`.
+- That ANGLE uses the cache (BRIDGE-INIT-043) is checked by hand, since the headless platform draws without ANGLE: start the gallery's Desktop head on Windows with `--page lantern-lake` a few times. `%LOCALAPPDATA%/PrestoGallery/ShaderCache` fills, and the page opens with a shorter freeze than with `--shader-cache off`.
 - The single-view `ApplicationLifetime` branch of BRIDGE-INIT-012 and the open/close re-evaluation of the hidden signal are untested: the headless platform has no application lifetime (multi-window desktop selection in BRIDGE-INIT-012 is tested through an internal seam).

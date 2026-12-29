@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>MonacoLabs.Presto.Rendering.Skia</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <DebugType>embedded</DebugType>
+    <IsTrimmable>true</IsTrimmable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Skia" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MonacoLabs.Presto.Avalonia\MonacoLabs.Presto.Avalonia.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MonacoLabs.Presto.Avalonia.Lottie" />
+    <InternalsVisibleTo Include="MonacoLabs.Presto.Avalonia.Tests" />
+    <InternalsVisibleTo Include="MonacoLabs.Presto.AotProbe" />
+    <InternalsVisibleTo Include="PrestoGallery.Tests" />
+  </ItemGroup>
+
+</Project>

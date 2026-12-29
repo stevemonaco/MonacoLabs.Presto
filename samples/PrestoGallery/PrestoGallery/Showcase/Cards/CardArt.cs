@@ -4,7 +4,10 @@ using Avalonia.Media;
 
 namespace PrestoGallery.Showcase.Cards;
 
-/// <summary>The printed part of a card: whatever lies under its foil, drawn at <see cref="Face"/>'s size.</summary>
+/// <summary>
+/// The printed part of a card: whatever lies under its foil, drawn at <see cref="Face"/>'s size. It is kept as a bitmap, as each
+/// figure is, so a card that tilts does not draw its hundreds of shapes again every frame.
+/// </summary>
 public abstract class CardArt : Control
 {
     public static readonly Size Face = new(260, 364);
@@ -15,6 +18,7 @@ public abstract class CardArt : Control
     {
         Width = Face.Width;
         Height = Face.Height;
+        CacheMode = new BitmapCache();
     }
 
     public sealed override void Render(DrawingContext context)
